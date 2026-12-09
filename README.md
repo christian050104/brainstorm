@@ -7,6 +7,54 @@ Seluruh kode aplikasi berbasis **komponen React (`.jsx`)** dan dilengkapi penyim
 
 ## Flowchart Penggunaan Aplikasi
 
+### Menelusuri dan membaca issue
+
+**Workspace harian per PIC:** halaman Monitoring Progres & Checklist memisahkan **Tugas Saya / tugas satu PIC** dari **Ringkasan Tim**. PIC/Analyst mulai pada tugas PIC aktif; OM/Management mulai pada ringkasan tim jika tidak ada PIC yang dipilih secara khusus. Ringkasan Tim menampilkan PIC yang memiliki penugasan dalam tabel 8 baris per halaman; tombol **Lihat tugas** membuka workspace PIC tersebut.
+
+Daftar tugas default hanya **Perlu dikerjakan**. **Terlambat** dan **Terhambat** adalah penanda untuk tugas aktif yang bisa saling tumpang tindih. **Menunggu verifikasi**, **Action selesai**, dan **Arsip Closed** dipisahkan berdasarkan status action dan issue induknya. Satu checklist yang dicentang tidak memindahkan action ke selesai; action harus ditandai Selesai melalui form update. Tugas pada issue review/Closed terkunci.
+
+Tugas memakai pagination 8 action, pencarian action/issue/checklist, serta urutan perhatian/tenggat/prioritas. Satu checklist tugas dibuka pada satu waktu. PIC dapat mencentang langkah, menambah checklist, membuka **Update status / kendala**, atau masuk ke modal detail issue untuk evaluasi. Hak ubah mengikuti **Peran Aktif**, bukan sekadar nama PIC yang dipilih. **Siapkan pengingat PIC** membuka draf pengingat untuk PIC tersebut, bukan mengirim pesan otomatis.
+
+- **Papan Alur:** tinggi kolom dibatasi dan hanya daftar kartu di dalamnya yang dapat digulir; judul status serta navigasi halaman tetap terlihat. Tiap status memiliki pagination sendiri, default **8 kartu**, dengan pilihan **4 / 8 / 12 kartu**. Berpindah halaman pada satu kolom tidak mengubah kolom lain. Klik chip status untuk fokus pada satu status dengan area kartu lebih lebar, atau **Semua Status** untuk kembali. Tersedia **Hanya terlambat**, urutan prioritas/tenggat/update terbaru, serta **Reset semua filter**. Angka keterlambatan menghitung tenggat issue sebelum hari ini dan mengecualikan Closed. Filter/pengurutan baru mengembalikan pagination ke halaman pertama. Klik kartu untuk modal detail; menutup modal mempertahankan halaman dan posisi daftar kartu.
+- Kartu menampilkan ID/prioritas, judul, PIC, satu progres checklist, aktual terhadap target jika sudah dievaluasi, dan tenggat. Sumber temuan, ritme, lokasi, dan rincian indikator tersedia pada modal detail. Checklist dan pencapaian hasil tetap dibedakan; hasil tanpa evaluasi ditulis **Hasil belum diukur**.
+- **Detail issue:** klik judul atau kartu issue dari dashboard, register, Kanban, peta, atau matriks untuk membuka **modal Detail Issue** di atas halaman saat ini. Tutup melalui tombol X, **Tutup Detail**, atau Escape. Halaman, filter, kategori terpilih, dan posisi scroll tetap dipertahankan. Tombol ubah issue/action, evaluasi, dan keputusan membuka form; setelah form ditutup atau disimpan, modal detail ditampilkan kembali.
+- **Peta Sebaran:** klik kategori, lokasi/site, akar masalah, atau sumber temuan untuk membuka **modal daftar issue**, tanpa scroll otomatis ke bagian bawah halaman. Kelompok kosong tidak dapat diklik. Daftar mengikuti seluruh filter aktif, termasuk status, dan memakai pagination 8 baris. Klik judul issue untuk membuka modal detail di atasnya; menutup detail mengembalikan modal daftar. Tombol **Kembali ke Peta**, X, Escape, atau klik latar modal daftar mengembalikan peta dengan filter yang sama.
+- **Prioritas & Dampak Action:** empat kuadran tampil 2×2 pada layar lebar dan satu kolom pada layar kecil. Tinggi panel dibatasi; header dan pagination tetap terlihat ketika daftar kartu digulir. Default 4 action per halaman kuadran, bisa diubah menjadi 8; pagination tiap kuadran berdiri sendiri. Klik chip kuadran untuk fokus pada satu kelompok. Cari berdasarkan ID/judul action, issue, PIC, lokasi, estimasi, atau checklist; gabungkan dengan filter PIC. Default menyembunyikan action selesai dan issue Closed; centang **Sertakan action selesai / issue Closed** untuk menyertakannya. Kartu menunjukkan ID, prioritas issue, judul action, PIC, dampak/effort, estimasi, satu progres checklist, status, dan tenggat. Klik kartu untuk membuka modal detail issue. **Reset filter matriks** mengembalikan semua pengaturan matriks ke default.
+
+Pencarian mencakup seluruh data sebelum pagination: ID/judul issue, lokasi/kategori, sumber temuan, akar masalah, indikator, nama/jabatan PIC, judul/ID action, blocker, langkah berikutnya, serta teks checklist. Kata kunci dapat digabung dengan spasi (semuanya harus cocok), tidak membedakan kapital/aksen, dan ID seperti `ISS-001` atau `iss001` menghasilkan issue yang sama. Tombol **Hapus pencarian** hanya mengosongkan kata kunci.
+
+Pada Papan Alur, status dipilih lewat chip di atas kolom; dropdown status ganda dihapus. Pilihan ini tersinkron dengan status pada Register/Peta saat berpindah tampilan. Filter sumber, kategori, PIC terkait, prioritas, kata kunci, dan keterlambatan digabung dengan aturan AND. **PIC terkait** berarti pemilik issue, pemeriksa, atau PIC action; daftar hanya menawarkan anggota yang memiliki keterkaitan pada workspace. Ringkasan hasil mengikuti seluruh filter aktif, termasuk fokus status dan keterlambatan. **Reset semua filter** sekaligus mengembalikan pencarian, dropdown, status, keterlambatan, urutan, dan ukuran halaman ke default. Mengubah filter/urutan mengembalikan halaman dan scroll dalam kolom ke awal.
+
+### Komponen modal bersama
+
+Semua modal memakai `src/components/ConfirmationModal.jsx`: daftar kelompok Peta Sebaran, detail issue, form issue/action/evaluasi, keputusan close, ekspor, dan konfirmasi tindakan. Isi ditentukan melalui `children`; tidak perlu membuat overlay atau penguncian scroll baru.
+
+```jsx
+import { useState } from 'react';
+import ConfirmationModal from './ConfirmationModal';
+
+function ContohKontenModal() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Buka informasi</button>
+      {open && (
+        <ConfirmationModal
+          title="Informasi Issue"
+          subtitle="Ringkasan dan tindak lanjut"
+          onClose={() => setOpen(false)}
+          maxWidth="max-w-4xl"
+        >
+          <div className="p-5">Letakkan konten detail, daftar, atau form di sini.</div>
+        </ConfirmationModal>
+      )}
+    </>
+  );
+}
+```
+
+Properti opsional: `subtitle`, `footer`, `maxWidth`, `id`, dan `closeOnBackdrop` (default `false`, agar form tidak tertutup karena klik latar). Komponen memakai portal ke `document.body`, mengunci scroll, menonaktifkan halaman/modal di belakang, menjaga fokus keyboard, dan mengembalikan fokus ketika ditutup. Untuk modal bertingkat, hanya modal paling atas yang menangani Escape dan Tab.
+
 Flowchart ditampilkan sebagai gambar PNG agar dapat dilihat langsung tanpa dukungan Mermaid. Alur operasional mengikuti **fitur yang tersedia saat ini**; rancangan login ditampilkan terpisah.
 
 ### Alur operasional saat ini
@@ -51,13 +99,13 @@ Laporan memakai tampilan tabel sederhana mengikuti referensi: satu baris kosong 
 
 Aktual kosong berarti belum ada evaluasi; aktual **0** tetap angka nol. Target tetap angka, dengan arah dan satuan pada kolom terpisah. Tanggal memakai format tanggal Excel; waktu snapshot/update ditampilkan dalam **WIB**. Teks pengguna disimpan sebagai teks, bukan formula Excel. Riwayat audit tidak disertakan; gunakan **Ekspor Snapshot Tim (JSON)** untuk salinan workspace lengkap.
 
-File CSV lama tidak memperoleh format baru secara otomatis. **Unduh ulang laporan .xlsx dari aplikasi** untuk mendapatkan susunan yang rapi. Fungsi CSV lama tetap tersedia pada modul domain untuk kompatibilitas, tetapi tombol laporan aplikasi sekarang menghasilkan Excel .xlsx.
+Gunakan **Unduh Laporan** untuk menghasilkan file Excel .xlsx terbaru dari data tersimpan. Ekspor CSV lama sudah dihapus; laporan dibuat langsung saat diunduh, tanpa menyimpan salinan statis di folder proyek.
 
 ## Pembaruan Alur & Tampilan (9 Desember 2026)
 
 Tampilan mengikuti palet referensi Straza: merah untuk identitas dan navigasi aktif, navy untuk teks dan ringkasan, teal untuk progres positif, serta latar abu muda dan kartu putih. Sidebar tetap tersedia di desktop dan menjadi drawer di ponsel. Tabel lebar dapat digeser di dalam panel; dialog memiliki area gulir, navigasi keyboard, tombol Escape, dan pengembalian fokus.
 
-Data contoh berisi **12 issue**. Tabel register issue, daftar issue aktif pada dashboard, dan agenda evaluasi menampilkan maksimal **8 baris per halaman**, dengan tombol Sebelumnya/Berikutnya dan rentang baris. Filter mengembalikan daftar ke halaman pertama. Kanban dan peta sebaran tetap menghitung seluruh hasil filter.
+Workspace bawaan berisi **60 issue** (12 kasus inti dan tambahan skenario untuk meninjau papan dengan banyak data), tersebar 12 issue per status. Data workspace yang sudah ada dipertahankan saat penambahan skenario; data tambahan ditandai pada sumber/bukti sebagai skenario awal. Tabel register issue, daftar issue aktif pada dashboard, dan agenda evaluasi menampilkan maksimal **8 baris per halaman**, dengan tombol Sebelumnya/Berikutnya dan rentang baris. Filter mengembalikan daftar ke halaman pertama. Kanban dan peta sebaran tetap menghitung seluruh hasil filter.
 
 Alur penggunaan:
 
@@ -229,7 +277,7 @@ D:\brainstorm
     │       └── workspace/
     │           └── route.js            # Endpoint REST API (GET & PUT) penyimpanan workspace
     ├── domain/
-    │   ├── opsEngine.js                # Mesin aturan bisnis: skor prioritas, kuadran dampak, evaluasi, AI draft, CSV
+    │   ├── opsEngine.js                # Mesin aturan bisnis: skor prioritas, kuadran dampak, evaluasi, AI draft
     │   ├── seedData.js                 # Data simulasi operasional (termasuk kasus SDM Lokasi A) & workspace bersih
     │   ├── workspaceStore.js           # Modul baca/tulis atomik database JSON server
     │   └── opsEngine.test.js           # Pengujian unit & render seluruh komponen React (Vitest)

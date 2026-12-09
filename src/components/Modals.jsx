@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import ConfirmationModal from './ConfirmationModal';
+import React, { useEffect, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
   ACTION_STATUS,
   CADENCE_OPTIONS,
@@ -19,57 +20,6 @@ import {
   validDay,
   validateWorkspaceState,
 } from '../domain/opsEngine';
-
-function ModalShell({ title, subtitle, onClose, children, maxWidth = 'max-w-2xl' }) {
-  const dialogRef = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusable = () => Array.from(dialogRef.current?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]') || []).filter((el) => el.getClientRects().length);
-    focusable()[0]?.focus();
-    const keydown = (event) => {
-      if (event.key === 'Escape') closeRef.current();
-      if (event.key !== 'Tab') return;
-      const items = focusable();
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    };
-    document.addEventListener('keydown', keydown);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keydown); previous?.focus(); };
-  }, []);
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-4 overflow-y-auto"
-      ref={dialogRef}
-      aria-label={title}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className={`w-full ${maxWidth} rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden my-8`}>
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4 bg-slate-50/70">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup dialog"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function ExportReportModal({ pendingSaves, hasUnsavedChanges, onClose, onDownload }) {
   const [report, setReport] = useState(null);
@@ -107,7 +57,7 @@ export function ExportReportModal({ pendingSaves, hasUnsavedChanges, onClose, on
     finally { setDownloading(false); }
   };
   return (
-    <ModalShell title="Unduh Laporan Excel (.xlsx)" subtitle="Rekap untuk rapat, follow-up PIC, dan arsip progres operasional." onClose={onClose}>
+    <ConfirmationModal title="Unduh Laporan Excel (.xlsx)" subtitle="Rekap untuk rapat, follow-up PIC, dan arsip progres operasional." onClose={onClose}>
       <div className="space-y-4 p-6 text-xs text-slate-700">
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
           <p><strong>Sumber:</strong> data workspace yang sudah tersimpan di server aplikasi.</p>
@@ -145,7 +95,7 @@ export function ExportReportModal({ pendingSaves, hasUnsavedChanges, onClose, on
         {error && <button type="button" onClick={() => setAttempt((value) => value + 1)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold">Coba Lagi</button>}
         <button type="button" disabled={!report || !workspace.issues.length || downloading} onClick={handleDownload} className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">{downloading ? 'Menyiapkan Excel…' : 'Unduh Excel (.xlsx)'}</button>
       </div>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }
 
@@ -263,7 +213,7 @@ export function IssueModal({ state, actor, today, existingIssue = null, onClose,
   };
 
   return (
-    <ModalShell
+    <ConfirmationModal
       title={existingIssue ? `Ubah Pemetaan Issue (${existingIssue.id})` : 'Catat & Petakan Issue Operasional Baru'}
       subtitle="Mulai dari sumber temuan data/interview, akar masalah, hingga target indikator terukur"
       onClose={onClose}
@@ -588,7 +538,7 @@ export function IssueModal({ state, actor, today, existingIssue = null, onClose,
           </button>
         </div>
       </form>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }
 
@@ -700,7 +650,7 @@ export function ActionModal({ state, issue, actor, existingAction = null, onClos
   };
 
   return (
-    <ModalShell
+    <ConfirmationModal
       title={existingAction ? `Update Action (${existingAction.id})` : `Tambah Action Improvement untuk ${issue.id}`}
       subtitle={issue.title}
       onClose={onClose}
@@ -920,7 +870,7 @@ export function ActionModal({ state, issue, actor, existingAction = null, onClos
           </button>
         </div>
       </form>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }
 
@@ -982,7 +932,7 @@ export function EvaluationModal({ state, issue, today, onClose, onSave }) {
   };
 
   return (
-    <ModalShell
+    <ConfirmationModal
       title={`Catat Evaluasi Hasil (${issue.id})`}
       subtitle={issue.title}
       onClose={onClose}
@@ -1095,7 +1045,7 @@ export function EvaluationModal({ state, issue, today, onClose, onSave }) {
           </button>
         </div>
       </form>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }
 
@@ -1138,7 +1088,7 @@ export function DecisionModal({ issue, kind, onClose, onConfirm }) {
   };
 
   return (
-    <ModalShell title={meta.title} subtitle={meta.subtitle} onClose={onClose} maxWidth="max-w-md">
+    <ConfirmationModal title={meta.title} subtitle={meta.subtitle} onClose={onClose} maxWidth="max-w-md">
       <form onSubmit={handleSubmit}>
         <div className="p-6 space-y-3 text-xs">
           {error && (
@@ -1171,13 +1121,13 @@ export function DecisionModal({ issue, kind, onClose, onConfirm }) {
           </button>
         </div>
       </form>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }
 
 export function ConfirmModal({ title, message, confirmLabel = 'Ya, Lanjutkan', danger = false, onClose, onConfirm }) {
   return (
-    <ModalShell title={title} onClose={onClose} maxWidth="max-w-md">
+    <ConfirmationModal title={title} onClose={onClose} maxWidth="max-w-md">
       <div className="p-6 text-xs text-slate-700 leading-relaxed">{message}</div>
       <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
         <button
@@ -1197,6 +1147,6 @@ export function ConfirmModal({ title, message, confirmLabel = 'Ya, Lanjutkan', d
           {confirmLabel}
         </button>
       </div>
-    </ModalShell>
+    </ConfirmationModal>
   );
 }

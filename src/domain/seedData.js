@@ -1,3 +1,4 @@
+import { expandBoardWorkspace } from './boardSeed';
 import { localDay, shiftDay } from './opsEngine';
 
 // Organization Setup — Telkomsel Segment 3 x Infomedia Area 1
@@ -804,4 +805,9 @@ export function createCleanWorkspace(existingUsers = DEFAULT_USERS, today = loca
     evaluations: [],
     logs: [],
   };
+}
+
+// Keep the original twelve core cases available for focused unit tests and examples.
+export function createBoardSeed(today = localDay()) {
+  return expandBoardWorkspace(createDemoSeed(today), today, 60);
 }

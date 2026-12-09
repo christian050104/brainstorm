@@ -45,6 +45,7 @@ export default function IssueDetailView({
   issueId,
   actor,
   today,
+  embedded = false,
   onBack,
   onEditIssue,
   onNewAction,
@@ -100,7 +101,7 @@ export default function IssueDetailView({
             onClick={onBack}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-700"
           >
-            <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Issue
+            <ArrowLeft className="h-4 w-4" /> {embedded ? 'Tutup Detail' : 'Kembali ke Daftar Issue'}
           </button>
           <div className="flex flex-wrap items-center gap-2 no-print">
             {manage && !locked && (

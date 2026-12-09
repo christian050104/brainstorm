@@ -1,363 +1,71 @@
-import React, { useState } from 'react';
-import {
-  AlertCircle,
-  BellRing,
-  CheckSquare,
-  Clock,
-  Edit3,
-  Plus,
-  Square,
-  UserCheck,
-} from 'lucide-react';
-import {
-  canEditAction,
-  computePicSummary,
-  findUser,
-  formatDateTimeID,
-} from '../domain/opsEngine';
-import {
-  ActionStatusBadge,
-  DueBadge,
-  IssueStatusBadge,
-  PriorityBadge,
-  QuadrantBadge,
-  RoleBadge,
-} from './Badge';
+import React, { useMemo, useState } from 'react';
+import { BellRing, Search, UserCheck, Users, X } from 'lucide-react';
+import { findUser } from '../domain/opsEngine';
+import { normalizeIssueQuery } from '../domain/issueFilters';
+import { PIC_TASK_TABS, buildPicTasks, countPicTasks, matchesPicTaskTab, sortPicTasks } from '../domain/picTasks';
+import Pagination, { usePagination } from './Pagination';
+import PicTaskCard from './PicTaskCard';
 
-export default function PicChecklistView({
-  state,
-  actor,
-  today,
-  selectedPicId,
-  onSelectPic,
-  onOpenIssue,
-  onEditAction,
-  onToggleChecklist,
-  onAddChecklistItem,
-  onJumpAiReminder,
-}) {
-  const [statusTab, setStatusTab] = useState('all'); // 'all' | 'open' | 'closed' | 'attention'
-  const [newCheckInputs, setNewCheckInputs] = useState({});
-
-  const picSummaries = computePicSummary(state, today);
-  const issueMap = new Map(state.issues.map((i) => [i.id, i]));
-
-  const visibleActions = state.actions
-    .filter((a) => {
-      const parent = issueMap.get(a.issue);
-      if (!parent) return false;
-      if (selectedPicId && a.pic !== selectedPicId) return false;
-      if (statusTab === 'open') return a.checklist.some((c) => !c.done) && parent.status !== 'closed';
-      if (statusTab === 'closed') return a.checklist.some((c) => c.done);
-      if (statusTab === 'attention') {
-        return parent.status !== 'closed' && a.status !== 'done' && (a.due < today || a.status === 'blocked');
-      }
-      return true;
-    })
-    .sort((a, b) => a.due.localeCompare(b.due));
-
-  const selectedPic = selectedPicId ? findUser(state.users, selectedPicId) : null;
-
-  const handleQuickAdd = (e, actionId) => {
-    e.preventDefault();
-    const text = (newCheckInputs[actionId] || '').trim();
-    if (!text) return;
-    onAddChecklistItem(actionId, text);
-    setNewCheckInputs((prev) => ({ ...prev, [actionId]: '' }));
-  };
-
+export default function PicChecklistView({ state, actor, today, selectedPicId, onSelectPic, onOpenIssue, onEditAction, onToggleChecklist, onAddChecklistItem, onJumpAiReminder }) {
+  const [view, setView] = useState(() => !selectedPicId && ['OM','Management'].includes(actor.role) ? 'team' : 'tasks');
+  const [tab, setTab] = useState('work');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('attention');
+  const [teamSearch, setTeamSearch] = useState('');
+  const [expanded, setExpanded] = useState(null);
+  const tasks = useMemo(() => buildPicTasks(state,today), [state,today]);
+  const picId = state.users.some((user) => user.id === selectedPicId) ? selectedPicId : actor.id;
+  const pic = findUser(state.users,picId);
+  const assignedIds = useMemo(() => new Set(tasks.map((task) => task.action.pic)), [tasks]);
+  const selectedTasks = tasks.filter((task) => task.action.pic === picId);
+  const query = /^(ISS|ACT)[\s-]*\d+$/i.test(search.trim()) ? search.replace(/[\s-]/g, '').toLowerCase() : normalizeIssueQuery(search);
+  const terms = query.split(/\s+/).filter(Boolean);
+  const searched = selectedTasks.filter((task) => terms.every((term) => task.search.includes(term)));
+  const counts = countPicTasks(searched);
+  const totals = countPicTasks(selectedTasks);
+  const visible = sortPicTasks(searched.filter((task) => matchesPicTaskTab(task,tab)),sort);
+  const filterKey = JSON.stringify([picId,tab,search,sort]);
+  const pagination = usePagination(visible,filterKey);
+  const expansionKey = `${filterKey}:${pagination.page}`;
+  const expandedId = expanded?.key === expansionKey ? expanded.id : pagination.rows[0]?.action.id;
+  const remaining = selectedTasks.filter((task) => task.working).reduce((sum,task) => sum + task.remainingChecks,0);
+  const teamTerms = normalizeIssueQuery(teamSearch).split(/\s+/).filter(Boolean);
+  const team = state.users.filter((user) => assignedIds.has(user.id)).map((user) => ({ user, counts:countPicTasks(tasks.filter((task) => task.action.pic === user.id)) }))
+    .filter(({user}) => teamTerms.every((term) => normalizeIssueQuery([user.name,user.title,user.site,user.role].join(' ')).includes(term)))
+    .sort((a,b) => b.counts.overdue-a.counts.overdue || b.counts.blocked-a.counts.blocked || b.counts.work-a.counts.work || a.user.name.localeCompare(b.user.name));
+  const teamPagination = usePagination(team,teamSearch);
+  const selectPic = (id) => { onSelectPic(id); setView('tasks'); setTab('work'); setSearch(''); setExpanded(null); };
+  const reset = () => { setSearch(''); setSort('attention'); setTab('work'); setExpanded(null); };
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            Akuntabilitas Perorangan · SPV, TL &amp; Agent
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900 mt-0.5">
-            Monitoring Progres &amp; Checklist per PIC
-          </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Memastikan setiap TL, SPV, dan Agent mengetahui secara transparan daftar checklist mereka — mana yang{' '}
-            <strong>masih terbuka (belum selesai)</strong> dan mana yang <strong>sudah close</strong>.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <button
-            onClick={() => onSelectPic(actor.id)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              selectedPicId === actor.id
-                ? 'border-teal-600 bg-teal-600 text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <UserCheck className="h-3.5 w-3.5" /> Checklist Saya ({actor.name})
-          </button>
-          <button
-            onClick={() => onSelectPic('')}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              !selectedPicId
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Semua Tim
-          </button>
-        </div>
-      </div>
-
-      {/* PIC Scorecards Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {picSummaries.map((s) => {
-          const isSelected = selectedPicId === s.user.id;
-          return (
-            <div
-              key={s.user.id}
-              onClick={() => onSelectPic(isSelected ? '' : s.user.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectPic(isSelected ? '' : s.user.id);
-              }}
-              className={`rounded-xl border p-4 text-left transition cursor-pointer ${
-                isSelected
-                  ? 'border-teal-600 bg-teal-50/40 ring-2 ring-teal-500/30'
-                  : 'border-slate-200 bg-white hover:border-teal-300 shadow-2xs'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                    {s.user.name}
-                  </div>
-                  <div className="text-[11px] font-medium text-teal-800 mt-0.5">
-                    {s.user.title || s.user.role}
-                  </div>
-                  <div className="text-[11px] text-slate-500">{s.user.site}</div>
-                </div>
-                <RoleBadge role={s.user.role} />
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-                <div className="rounded-lg bg-amber-50 border border-amber-200/80 py-1.5 px-2">
-                  <div className="text-base font-extrabold text-amber-900">{s.openChecks}</div>
-                  <div className="text-[10px] font-semibold uppercase text-amber-800">Belum Close</div>
-                </div>
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200/80 py-1.5 px-2">
-                  <div className="text-base font-extrabold text-emerald-900">{s.closedChecks}</div>
-                  <div className="text-[10px] font-semibold uppercase text-emerald-800">Sudah Close</div>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                <div className="flex justify-between text-[11px] text-slate-600 mb-1">
-                  <span>{s.activeActionsCount} action aktif</span>
-                  <span className="font-bold">{s.checkPct}%</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                  <div className="h-full bg-teal-600 rounded-full" style={{ width: `${s.checkPct}%` }} />
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                {s.overdueCount > 0 ? (
-                  <span className="font-bold text-rose-700">{s.overdueCount} Terlambat</span>
-                ) : s.blockedCount > 0 ? (
-                  <span className="font-bold text-amber-700">{s.blockedCount} Terhambat</span>
-                ) : (
-                  <span className="text-emerald-700 font-medium">Jadwal Aman</span>
-                )}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onJumpAiReminder(s.user.id);
-                  }}
-                  className="inline-flex items-center gap-1 text-indigo-700 font-semibold hover:underline no-print"
-                >
-                  <BellRing className="h-3 w-3" /> Ingatkan
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Checklist Filter Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          {selectedPic ? (
-            <>
-              Daftar Tugas &amp; Checklist: <span className="text-teal-700">{selectedPic.name}</span>
-            </>
-          ) : (
-            'Daftar Tugas & Checklist Seluruh PIC'
-          )}
-        </div>
-
-        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold gap-1 no-print">
-          {[
-            ['all', 'Semua Checklist'],
-            ['open', 'Belum Close (Terbuka)'],
-            ['closed', 'Sudah Close (Selesai)'],
-            ['attention', 'Terlambat / Terhambat'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setStatusTab(key)}
-              className={`rounded-md px-3 py-1.5 transition ${
-                statusTab === key ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-200/60'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Action & Checklist Cards */}
-      {visibleActions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Tidak ada item checklist pada filter ini.
-        </div>
+    <div className="space-y-4">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Workspace Harian</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Monitoring Progres &amp; Checklist per PIC</h1><p className="mt-2 text-sm text-slate-500">Pilih PIC, kerjakan tugas aktif, lalu perbarui checklist dan kendalanya.</p></div>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => selectPic(actor.id)} aria-pressed={view==='tasks' && picId===actor.id} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-800"><UserCheck size={15} /> Tugas Saya</button><button type="button" onClick={() => setView('team')} aria-pressed={view==='team'} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"><Users size={15} /> Ringkasan Tim</button></div>
+      </header>
+      {view === 'team' ? (
+        <section aria-label="Ringkasan tugas tim" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Ringkasan tanggung jawab tim</h2><p className="mt-1 text-xs text-slate-500">Hanya PIC dengan penugasan. Klik Lihat tugas untuk masuk ke workspace PIC tersebut.</p></div><input type="search" aria-label="Cari PIC tim" value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} placeholder="Cari nama PIC atau lokasi..." className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs sm:w-64" /></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-slate-200 text-slate-500">{['PIC','Perlu dikerjakan','Terlambat','Terhambat','Verifikasi','Action selesai','Arsip Closed','Tugas'].map((label)=><th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{teamPagination.rows.map(({user,counts:summary})=><tr key={user.id} className="hover:bg-slate-50"><td className="px-3 py-3"><p className="font-bold text-slate-900">{user.name}</p><p className="mt-1 text-[11px] text-slate-500">{user.title || user.role}</p></td>{['work','overdue','blocked','review','done','archive'].map((key)=><td key={key} className={`px-3 py-3 font-semibold ${key==='overdue'&&summary[key]?'text-rose-700':'text-slate-700'}`}>{summary[key]}</td>)}<td className="px-3 py-3"><button type="button" aria-label={`Lihat tugas ${user.name}`} onClick={()=>selectPic(user.id)} className="whitespace-nowrap font-semibold text-teal-700 hover:underline">Lihat tugas</button></td></tr>)}</tbody></table></div>
+          {!team.length && <p className="py-8 text-center text-sm text-slate-500">Tidak ada PIC sesuai pencarian.</p>}
+          <p className="mt-3 text-[11px] text-slate-500">Terlambat dan Terhambat adalah penanda pada tugas yang perlu dikerjakan; satu tugas dapat memiliki keduanya.</p>
+          <Pagination {...teamPagination} itemLabel="PIC" ariaLabel="Halaman ringkasan PIC" />
+        </section>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {visibleActions.map((act) => {
-            const parent = issueMap.get(act.issue);
-            const pic = findUser(state.users, act.pic);
-            const locked = ['review', 'closed'].includes(parent.status);
-            const editable = canEditAction(parent, act, actor) && !locked;
-
-            const filteredChecks = act.checklist.filter((c) => {
-              if (statusTab === 'open') return !c.done;
-              if (statusTab === 'closed') return c.done;
-              return true;
-            });
-
-            const doneCount = act.checklist.filter((c) => c.done).length;
-            const openCount = act.checklist.length - doneCount;
-
-            return (
-              <div
-                key={act.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">{act.id}</span>
-                      <QuadrantBadge action={act} />
-                      <ActionStatusBadge status={act.status} />
-                    </div>
-                    <DueBadge dateStr={act.due} done={act.status === 'done'} today={today} />
-                  </div>
-
-                  <h3 className="mt-2 text-base font-bold text-slate-900">{act.title}</h3>
-
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                    <span>Issue:</span>
-                    <button
-                      onClick={() => onOpenIssue(parent.id)}
-                      className="font-bold text-teal-700 hover:underline text-left"
-                    >
-                      {parent.id} · {parent.title}
-                    </button>
-                    <PriorityBadge issue={parent} />
-                    <IssueStatusBadge status={parent.status} />
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs">
-                    <span className="font-semibold text-slate-800">
-                      PIC: {pic.name} <span className="text-slate-500 font-normal">({pic.role})</span>
-                    </span>
-                    <span className="font-bold">
-                      <span className="text-amber-700">{openCount} belum</span> ·{' '}
-                      <span className="text-emerald-700">{doneCount} close</span>
-                    </span>
-                  </div>
-
-                  {/* Individual Checklist Items */}
-                  <ul className="mt-3 divide-y divide-slate-100">
-                    {filteredChecks.map((chk) => (
-                      <li key={chk.id} className="py-2 flex items-start justify-between gap-2">
-                        <label className="flex items-start gap-2.5 text-xs cursor-pointer flex-1">
-                          <input
-                            type="checkbox"
-                            checked={chk.done}
-                            disabled={!editable}
-                            onChange={(e) => onToggleChecklist(act.id, chk.id, e.target.checked)}
-                            className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
-                          />
-                          <span className={chk.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}>
-                            {chk.text}
-                          </span>
-                        </label>
-                        {chk.done ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                            <CheckSquare className="h-3 w-3" /> CLOSE
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                            <Square className="h-3 w-3" /> BELUM
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-
-                  {editable && (
-                    <form
-                      onSubmit={(e) => handleQuickAdd(e, act.id)}
-                      className="mt-2.5 flex items-center gap-2 no-print"
-                    >
-                      <input
-                        type="text"
-                        value={newCheckInputs[act.id] || ''}
-                        onChange={(e) => setNewCheckInputs((prev) => ({ ...prev, [act.id]: e.target.value }))}
-                        placeholder="+ Tambah item checklist..."
-                        className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:bg-white focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Plus className="h-3 w-3" /> Tambah
-                      </button>
-                    </form>
-                  )}
-
-                  {act.blocker && (
-                    <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900 flex items-start gap-2">
-                      <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-                      <div>
-                        <strong>Kendala:</strong> {act.blocker}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> Update: {formatDateTimeID(act.updatedAt)}
-                  </span>
-                  {editable ? (
-                    <button
-                      onClick={() => onEditAction(parent.id, act.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 no-print"
-                    >
-                      <Edit3 className="h-3 w-3" /> Update Status / Kendala
-                    </button>
-                  ) : (
-                    <span className="text-[11px] text-slate-400">
-                      {locked ? 'Terkunci saat verifikasi/close' : 'Mode lihat'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          <section aria-label="Pilihan workspace PIC" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Tugas {pic.name}</h2><p className="mt-1 text-xs text-slate-500">{pic.title || pic.role} · {pic.site}</p><p className="mt-2 text-xs text-slate-600"><strong>{totals.work}</strong> action perlu dikerjakan · <strong>{remaining}</strong> checklist tersisa · <strong>{totals.review}</strong> menunggu verifikasi</p></div><button type="button" onClick={()=>onJumpAiReminder(picId)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-800"><BellRing size={14} /> Siapkan pengingat PIC</button></div>
+            <div className="pic-task-filters mt-4">
+              <select aria-label="Pilih PIC tugas" value={picId} onChange={(event)=>selectPic(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs">{state.users.filter((user)=>assignedIds.has(user.id)||user.id===actor.id||user.id===picId).map((user)=><option key={user.id} value={user.id}>{user.name} - {user.title || user.role}</option>)}</select>
+              <div className="relative min-w-0"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" aria-label="Cari tugas PIC" value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="Cari action, issue, atau checklist..." className="h-11 w-full min-w-0 rounded-lg border border-slate-200 pl-9 pr-9 text-xs" />{search && <button type="button" aria-label="Hapus pencarian tugas" onClick={()=>setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400"><X size={14} /></button>}</div>
+              <select aria-label="Urutkan tugas PIC" value={sort} onChange={(event)=>setSort(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="attention">Perlu perhatian dahulu</option><option value="due">Tenggat terdekat</option><option value="priority">Prioritas issue</option></select>
+            </div>
+            <nav aria-label="Status tugas PIC" className="mt-4 flex gap-2 overflow-x-auto pb-1">{PIC_TASK_TABS.map(([key,label])=><button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${tab===key?'border-teal-600 bg-teal-600 text-white':'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{label} <span className="ml-1 opacity-75">{counts[key]}</span></button>)}</nav>
+          </section>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" aria-label="Hasil tugas PIC" className="text-xs text-slate-500">{visible.length} action sesuai tab dan pencarian · Akses mengikuti Peran Aktif: {actor.name}</p>{(search||sort!=='attention'||tab!=='work')&&<button type="button" onClick={reset} className="text-xs font-semibold text-teal-700 hover:underline">Reset daftar tugas</button>}</div>
+          <div className="space-y-3">{pagination.rows.map((task)=><PicTaskCard key={task.action.id} task={task} actor={actor} today={today} expanded={expandedId===task.action.id} onExpand={()=>setExpanded({key:expansionKey,id:expandedId===task.action.id?null:task.action.id})} onOpenIssue={onOpenIssue} onEditAction={onEditAction} onToggleChecklist={onToggleChecklist} onAddChecklistItem={onAddChecklistItem} />)}</div>
+          {!visible.length && <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><p className="text-sm font-semibold text-slate-700">Tidak ada tugas pada pilihan ini.</p><p className="mt-2 text-xs text-slate-500">Pilih tab lain, ubah PIC, atau hapus kata pencarian. Action yang selesai sebagian tetap berada di Perlu dikerjakan.</p></div>}
+          <Pagination {...pagination} itemLabel="action" ariaLabel="Halaman tugas PIC" />
+        </>
       )}
     </div>
   );

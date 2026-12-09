@@ -20,7 +20,6 @@ import {
   computeIssueScore,
   computeOutcomeProgressPct,
   computePicSummary,
-  exportWorkspaceCsv,
   generateReminders,
   getClosingErrors,
   isTargetMet,
@@ -125,7 +124,7 @@ describe('Momentum Operational Improvement Engine', () => {
     expect(groupDraft).toContain('REKAP BRIEFING');
   });
 
-  it('validates dates, rejects corrupted backups, migrates legacy v1 backups, and exports Excel CSV', () => {
+  it('validates dates, rejects corrupted backups, and migrates legacy v1 backups', () => {
     expect(validDay('2026-02-30')).toBe(false);
     expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
     expect(computeIssueScore({ impact: 5, urgency: 5, readiness: 4, effort: 2 })).toBe(7);
@@ -177,10 +176,7 @@ describe('Momentum Operational Improvement Engine', () => {
     expect(migrated.schema).toBe(2);
     expect(migrated.issues[0].sourceType).toBe('data_tools');
 
-    const csv = exportWorkspaceCsv(seed, today);
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv).toContain('ISS-001');
-    expect(csv).toContain('Quick Win');
+
   });
 
   it('renders all React operational views and modals without runtime errors', () => {

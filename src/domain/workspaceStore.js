@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { localDay, normalizeLegacyOrV2State } from './opsEngine';
-import { DEFAULT_USERS, createDemoSeed } from './seedData';
+import { DEFAULT_USERS, createBoardSeed as createDemoSeed } from './seedData';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'workspace.json');

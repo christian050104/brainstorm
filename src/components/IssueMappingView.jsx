@@ -1,5 +1,8 @@
 import Pagination, { usePagination } from './Pagination';
-import React, { useState } from 'react';
+import IssueKanbanBoard from './IssueKanbanBoard';
+import IssueGroupDetail from './IssueGroupDetail';
+import { buildIssueSearchIndex, filterIssueList } from '../domain/issueFilters';
+import React, { useMemo, useState } from 'react';
 import { Filter, Kanban, LayoutList, MapPin, PieChart, Plus, Search, X } from 'lucide-react';
 import {
   ISSUE_CATEGORIES,
@@ -10,7 +13,6 @@ import {
   computeIssueProgress,
   computeIssueScore,
   findUser,
-  getIssueActions,
 } from '../domain/opsEngine';
 import {
   CadenceBadge,
@@ -31,39 +33,21 @@ export default function IssueMappingView({
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'kanban' | 'map'
   const [search, setSearch] = useState(initialFilters.search || '');
   const [statusFilter, setStatusFilter] = useState(initialFilters.status || '');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [sourceFilter, setSourceFilter] = useState('');
-  const [picFilter, setPicFilter] = useState('');
-  const [prioFilter, setPrioFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState(initialFilters.category || '');
+  const [sourceFilter, setSourceFilter] = useState(initialFilters.source || '');
+  const [picFilter, setPicFilter] = useState(initialFilters.pic || '');
+  const [prioFilter, setPrioFilter] = useState(initialFilters.priority || '');
+  const [selectedGroup, setSelectedGroup] = useState(null);
 
-  const filteredIssues = state.issues
-    .filter((i) => {
-      if (search.trim()) {
-        const hay = [i.id, i.title, i.location, i.category, i.sourceDetail, i.rootCause, i.metric]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(search.trim().toLowerCase())) return false;
-      }
-      if (statusFilter && i.status !== statusFilter) return false;
-      if (categoryFilter && i.category !== categoryFilter) return false;
-      if (sourceFilter && i.sourceType !== sourceFilter) return false;
-      if (prioFilter && computeIssuePriority(i) !== prioFilter) return false;
-      if (picFilter) {
-        const involved =
-          i.owner === picFilter ||
-          i.reviewer === picFilter ||
-          getIssueActions(state, i.id).some((a) => a.pic === picFilter);
-        if (!involved) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      const pa = computeIssuePriority(a);
-      const pb = computeIssuePriority(b);
-      return pa.localeCompare(pb) || computeIssueScore(b) - computeIssueScore(a) || a.due.localeCompare(b.due);
-    });
+  const [boardReset, setBoardReset] = useState(0);
+  const searchIndex = useMemo(() => buildIssueSearchIndex(state), [state.issues, state.actions, state.users]);
+  const relatedUserIds = useMemo(() => new Set([...searchIndex.values()].flatMap((entry) => [...entry.pics])), [searchIndex]);
+  const filteredIssues = useMemo(() => filterIssueList(state, {
+    search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter,
+  }, { ignoreStatus: viewMode === 'kanban', index: searchIndex }), [state, searchIndex, search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, viewMode]);
 
-  const pagination = usePagination(filteredIssues, JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter]));
+  const filterKey = JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter]);
+  const pagination = usePagination(filteredIssues, filterKey);
 
   const hasFilters = Boolean(search || statusFilter || categoryFilter || sourceFilter || picFilter || prioFilter);
 
@@ -74,9 +58,28 @@ export default function IssueMappingView({
     setSourceFilter('');
     setPicFilter('');
     setPrioFilter('');
+    setSelectedGroup(null);
+    setBoardReset((value) => value + 1);
   };
 
-  const locations = Array.from(new Set(state.issues.map((i) => i.location)));
+  const locations = Array.from(new Set(filteredIssues.map((issue) => issue.location)));
+  const categories = Array.from(new Set([...ISSUE_CATEGORIES, ...filteredIssues.map((issue) => issue.category)]));
+  const rootCauses = Array.from(new Set([...ROOT_CAUSES, ...filteredIssues.map((issue) => issue.rootCause).filter(Boolean)]));
+  const groupIssues = selectedGroup ? filteredIssues.filter((issue) => issue[selectedGroup.field] === selectedGroup.value) : [];
+  const groupProps = (field, value, label, kind, count) => ({
+    type: 'button',
+    disabled: count === 0,
+    'aria-haspopup': 'dialog',
+    'aria-label': `Lihat ${count} issue: ${label}`,
+    'aria-controls': selectedGroup ? 'issue-group-details' : undefined,
+    'aria-expanded': selectedGroup?.field === field && selectedGroup?.value === value,
+    onClick: () => {
+      setSelectedGroup({ field, value, label, kind });
+    },
+  });
+  const closeGroup = () => {
+    setSelectedGroup(null);
+  };
 
   return (
     <div className="space-y-5">
@@ -92,7 +95,7 @@ export default function IssueMappingView({
             masalah, serta target indikator yang terukur.
           </p>
         </div>
-        <div className="flex items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-2 no-print">
           <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs font-semibold">
             <button
               onClick={() => setViewMode('table')}
@@ -129,23 +132,29 @@ export default function IssueMappingView({
       </div>
 
       {/* Filter Bar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs no-print">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative lg:col-span-2">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="issue-filter-panel rounded-xl border border-slate-200 bg-white p-4 shadow-xs no-print">
+        <div className={`issue-filter-grid ${viewMode === 'kanban' ? 'issue-filter-grid-board' : ''}`}>
+          <div className="issue-filter-search relative min-w-0">
+            <Search aria-hidden="true" className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Cari issue"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari ID, judul issue, lokasi, sumber tools/interview..."
-              className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-xs focus:border-teal-600 focus:outline-none"
+              placeholder="Cari issue, action, PIC, lokasi, atau checklist..."
+              title="Gabungkan kata kunci, misalnya Apul PTP. Bisa mencari ID issue/action atau nama PIC."
+              className="issue-filter-control rounded-lg border border-slate-300 pl-9 pr-9 text-xs focus:border-teal-600 focus:outline-none"
             />
+            {search && <button type="button" aria-label="Hapus pencarian" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </div>
 
-          <select
+          {viewMode !== 'kanban' && <select
+            aria-label="Filter status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
+            className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
           >
             <option value="">Semua Status</option>
             {Object.entries(ISSUE_STATUS).map(([k, v]) => (
@@ -153,12 +162,13 @@ export default function IssueMappingView({
                 {v.short}
               </option>
             ))}
-          </select>
+          </select>}
 
           <select
+            aria-label="Filter sumber temuan"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
+            className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
           >
             <option value="">Semua Sumber Temuan</option>
             {Object.entries(SOURCE_TYPES).map(([k, v]) => (
@@ -169,9 +179,10 @@ export default function IssueMappingView({
           </select>
 
           <select
+            aria-label="Filter kategori"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
+            className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
           >
             <option value="">Semua Kategori</option>
             {ISSUE_CATEGORIES.map((c) => (
@@ -181,34 +192,35 @@ export default function IssueMappingView({
             ))}
           </select>
 
-          <div className="flex gap-2">
             <select
-              value={picFilter}
+              aria-label="Filter PIC"
+              title="Pemilik issue, pemeriksa, atau PIC action"
+            value={picFilter}
               onChange={(e) => setPicFilter(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700"
+              className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
             >
-              <option value="">Semua PIC</option>
-              {state.users.map((u) => (
+              <option value="">Semua PIC terkait</option>
+              {state.users.filter((user) => relatedUserIds.has(user.id) || user.id === picFilter).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
                 </option>
               ))}
             </select>
             <select
-              value={prioFilter}
+              aria-label="Filter prioritas"
+            value={prioFilter}
               onChange={(e) => setPrioFilter(e.target.value)}
-              className="w-22 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-700"
+              className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
             >
               <option value="">P1–P3</option>
               <option value="P1">P1</option>
               <option value="P2">P2</option>
               <option value="P3">P3</option>
             </select>
-          </div>
         </div>
 
-        {hasFilters && (
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+        {hasFilters && viewMode !== 'kanban' && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <Filter className="h-3.5 w-3.5 text-teal-600" />
               Menampilkan <strong>{filteredIssues.length}</strong> dari {state.issues.length} issue
@@ -308,130 +320,57 @@ export default function IssueMappingView({
         </div>
       )}
 
-      {/* Mode 2: Kanban Flow Board */}
-      {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
-          {Object.entries(ISSUE_STATUS).map(([statusKey, cfg]) => {
-            const colItems = filteredIssues.filter((i) => i.status === statusKey);
-            return (
-              <div key={statusKey} className="rounded-xl border border-slate-200 bg-slate-100/70 p-3 flex flex-col">
-                <div className="flex items-center justify-between px-1 pb-2.5 border-b border-slate-200">
-                  <IssueStatusBadge status={statusKey} />
-                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-700 border border-slate-200">
-                    {colItems.length}
-                  </span>
-                </div>
-                <div className="mt-3 space-y-2.5 flex-1">
-                  {colItems.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400">
-                      Kosong
-                    </div>
-                  ) : (
-                    colItems.map((issue) => {
-                      const prog = computeIssueProgress(state, issue.id);
-                      return (
-                        <button
-                          key={issue.id}
-                          onClick={() => onOpenIssue(issue.id)}
-                          className="w-full text-left rounded-lg border border-slate-200 bg-white p-3 shadow-2xs hover:border-teal-500 transition space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-mono text-[11px] font-bold text-slate-500">{issue.id}</span>
-                            <PriorityBadge issue={issue} />
-                          </div>
-                          <div className="text-xs font-bold text-slate-900 leading-snug">{issue.title}</div>
-                          <div className="flex flex-wrap gap-1">
-                            <SourceBadge sourceType={issue.sourceType} />
-                            <CadenceBadge cadence={issue.cadence} />
-                          </div>
-                          <div className="text-[11px] text-slate-500">{issue.location}</div>
-                          <DualProgressBar progress={prog} issue={issue} />
-                          <div className="pt-1 flex items-center justify-between border-t border-slate-100 text-[11px]">
-                            <span className="font-medium text-slate-700">
-                              {findUser(state.users, issue.owner).name}
-                            </span>
-                            <DueBadge dateStr={issue.due} done={issue.status === 'closed'} today={today} />
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {viewMode === 'kanban' && <IssueKanbanBoard key={boardReset} issues={filteredIssues} state={state} today={today} filterKey={filterKey} statusFilter={statusFilter} onStatusChange={setStatusFilter} hasExternalFilters={hasFilters} onResetFilters={clearFilters} onOpenIssue={onOpenIssue} />}
 
-      {/* Mode 3: Issue Mapping Analytics (Location x Root Cause x Source) */}
+      {/* Click a mapping group to inspect related issues without losing the map or filters. */}
       {viewMode === 'map' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-sm font-bold text-slate-900 mb-1">Sebaran per Lokasi / Site Operasional</h2>
-            <p className="text-xs text-slate-500 mb-4">Melihat konsentrasi masalah aktif pada tiap lokasi/tim</p>
-            <div className="space-y-3">
-              {locations.map((loc) => {
-                const subset = filteredIssues.filter((i) => i.location === loc);
-                const p1Count = subset.filter((i) => computeIssuePriority(i) === 'P1').length;
-                return (
-                  <div key={loc} className="rounded-lg border border-slate-200 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800">{loc}</span>
-                      <span className="text-xs font-bold text-teal-700">{subset.length} issue</span>
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-                      <span>P1 Kritis: <strong>{p1Count}</strong></span>
-                      <span>·</span>
-                      <span>Aktif: <strong>{subset.filter((i) => i.status !== 'closed').length}</strong></span>
-                      <span>·</span>
-                      <span>Closed: <strong>{subset.filter((i) => i.status === 'closed').length}</strong></span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        <div className="space-y-5">
+          <p className="text-xs text-slate-500">Klik kelompok untuk melihat issue terkait, lalu klik judul issue untuk membuka detail. Jumlah mengikuti filter aktif, termasuk Closed jika status tidak dibatasi.</p>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-sm font-bold text-slate-900">Kategori Issue</h2>
+              <p className="mb-4 mt-1 text-xs text-slate-500">Telusuri masalah berdasarkan bidang operasional.</p>
+              <div className="space-y-2">
+                {categories.map((category) => {
+                  const count = filteredIssues.filter((issue) => issue.category === category).length;
+                  return <button key={category} {...groupProps('category', category, category, 'Kategori Issue', count)} className="group flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-left hover:border-teal-500 hover:bg-teal-50 aria-expanded:border-teal-500 aria-expanded:bg-teal-50"><span className="text-xs font-semibold text-slate-700">{category}</span><span className="shrink-0 text-xs font-bold text-teal-700">{count} issue &rarr;</span></button>;
+                })}
+              </div>
+            </section>
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-sm font-bold text-slate-900">Sebaran per Lokasi / Site Operasional</h2>
+              <p className="mb-4 mt-1 text-xs text-slate-500">Lihat daftar issue pada lokasi yang dipilih.</p>
+              <div className="space-y-2">
+                {locations.length === 0 && <p className="py-4 text-xs text-slate-500">Tidak ada lokasi sesuai filter.</p>}
+                {locations.map((location) => {
+                  const items = filteredIssues.filter((issue) => issue.location === location);
+                  return <button key={location} {...groupProps('location', location, location, 'Lokasi / Site', items.length)} className="w-full space-y-2 rounded-lg border border-slate-200 p-3 text-left hover:border-teal-500 hover:bg-teal-50 aria-expanded:border-teal-500 aria-expanded:bg-teal-50"><span className="flex items-start justify-between gap-3"><span className="text-xs font-semibold text-slate-700">{location}</span><span className="shrink-0 text-xs font-bold text-teal-700">{items.length} issue &rarr;</span></span><span className="block text-[11px] text-slate-500">P1: {items.filter((issue) => computeIssuePriority(issue) === 'P1').length} | Belum Closed: {items.filter((issue) => issue.status !== 'closed').length} | Closed: {items.filter((issue) => issue.status === 'closed').length}</span></button>;
+                })}
+              </div>
+            </section>
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-sm font-bold text-slate-900">Peta Akar Masalah (Root Cause)</h2>
+              <p className="mb-4 mt-1 text-xs text-slate-500">Klik akar masalah untuk menelusuri issue penyebabnya.</p>
+              <div className="space-y-2">
+                {rootCauses.map((cause) => {
+                  const count = filteredIssues.filter((issue) => issue.rootCause === cause).length;
+                  const percentage = filteredIssues.length ? count / filteredIssues.length * 100 : 0;
+                  return <button key={cause} {...groupProps('rootCause', cause, cause, 'Akar Masalah', count)} className="w-full rounded-lg border border-transparent p-3 text-left hover:border-teal-500 hover:bg-teal-50 aria-expanded:border-teal-500 aria-expanded:bg-teal-50"><span className="mb-2 flex items-center justify-between gap-3 text-xs"><span className="font-medium text-slate-700">{cause}</span><span className="shrink-0 font-bold text-slate-900">{count} issue &rarr;</span></span><span className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-500" style={{ width: `${percentage}%` }} /></span></button>;
+                })}
+              </div>
+            </section>
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-sm font-bold text-slate-900">Sumber Temuan: Data/Tools vs Interview</h2>
+              <p className="mb-4 mt-1 text-xs text-slate-500">Telusuri issue dari data, interview, atau observasi.</p>
+              <div className="space-y-2">
+                {Object.entries(SOURCE_TYPES).map(([key, config]) => {
+                  const count = filteredIssues.filter((issue) => issue.sourceType === key).length;
+                  return <button key={key} {...groupProps('sourceType', key, config.label, 'Sumber Temuan', count)} className="w-full rounded-lg border border-slate-200 p-3 text-left hover:border-teal-500 hover:bg-teal-50 aria-expanded:border-teal-500 aria-expanded:bg-teal-50"><span className="flex items-center justify-between gap-3"><SourceBadge sourceType={key} /><span className="shrink-0 text-xs font-bold text-slate-900">{count} issue &rarr;</span></span><span className="mt-2 block text-[11px] text-slate-500">{config.hint}</span></button>;
+                })}
+              </div>
+            </section>
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-sm font-bold text-slate-900 mb-1">Peta Akar Masalah (Root Cause)</h2>
-            <p className="text-xs text-slate-500 mb-4">Mengelompokkan masalah sistemik agar solusi tepat sasaran</p>
-            <div className="space-y-3">
-              {ROOT_CAUSES.map((rc) => {
-                const count = filteredIssues.filter((i) => i.rootCause === rc).length;
-                const pct = filteredIssues.length ? Math.round((count / filteredIssues.length) * 100) : 0;
-                return (
-                  <div key={rc}>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="text-slate-700 font-medium">{rc}</span>
-                      <span className="font-bold text-slate-900">{count}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-sm font-bold text-slate-900 mb-1">Sumber Temuan: Data/Tools vs Interview</h2>
-            <p className="text-xs text-slate-500 mb-4">Memastikan suara SPV, TL, Agent &amp; data lapangan terintegrasi</p>
-            <div className="space-y-2.5">
-              {Object.entries(SOURCE_TYPES).map(([k, cfg]) => {
-                const items = filteredIssues.filter((i) => i.sourceType === k);
-                return (
-                  <div key={k} className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-                    <div className="flex items-center justify-between">
-                      <SourceBadge sourceType={k} />
-                      <span className="text-xs font-extrabold text-slate-900">{items.length} issue</span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-500">{cfg.hint}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {selectedGroup && <IssueGroupDetail group={selectedGroup} issues={groupIssues} filterKey={filterKey} state={state} today={today} onOpenIssue={onOpenIssue} onClose={closeGroup} />}
         </div>
       )}
     </div>

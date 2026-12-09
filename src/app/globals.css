@@ -138,3 +138,53 @@
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
 @media print { .ops-sidebar, .ops-workflow { display: none; } .ops-content table { min-width: 0; } }
+
+/* Size issue filters against the panel, including when the sidebar is visible. */
+.issue-filter-panel { container-type: inline-size; }
+.issue-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: center; }
+.issue-filter-control { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (min-width: 480px) {
+  .issue-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .issue-filter-search { grid-column: 1 / -1; }
+  .issue-filter-grid > select:last-child { grid-column: 1 / -1; }
+}
+@container (min-width: 780px) {
+  .issue-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .issue-filter-grid > select:last-child { grid-column: auto; }
+}
+@container (min-width: 1180px) {
+  .issue-filter-grid { grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(0, 1fr)) minmax(112px, .7fr); }
+  .issue-filter-search { grid-column: auto; }
+}
+
+.kanban-board { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity; }
+.kanban-column { display: flex; flex-direction: column; width: 290px; min-width: 270px; flex: 1 0 270px; height: clamp(440px, calc(100dvh - 300px), 680px); overflow: hidden; border: 1px solid #dce5ef; border-radius: 12px; background: #f4f7fa; scroll-snap-align: start; }
+.kanban-card-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.kanban-column-focused { width: 100%; min-width: 0; flex-basis: 100%; }
+.kanban-column-focused .kanban-card-list { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+@media (max-width: 639px) { .kanban-column { height: 540px; } }
+@media print { .kanban-board { display: block; overflow: visible; } .kanban-column { width: 100%; height: auto; margin-bottom: 16px; break-inside: avoid; } .kanban-card-list { overflow: visible; } }
+
+@container (min-width: 780px) {
+  .issue-filter-grid-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1180px) {
+  .issue-filter-grid-board { grid-template-columns: minmax(260px, 2fr) repeat(3, minmax(0, 1fr)) minmax(112px, .7fr); }
+}
+.issue-filter-control[type="search"]::-webkit-search-cancel-button { appearance: none; }
+
+.action-matrix-toolbar { container-type: inline-size; }
+.action-matrix-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.action-matrix-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.action-quadrant { display: flex; min-width: 0; height: 570px; flex-direction: column; overflow: hidden; border: 1px solid #dce5ef; border-top-width: 4px; border-radius: 12px; background: #f4f7fa; }
+.action-quadrant > header { height: 176px; min-height: 176px; }
+.action-quadrant-list { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.action-quadrant-list-focused { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+@container (min-width: 520px) { .action-matrix-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1000px) { .action-matrix-filter-grid { grid-template-columns: minmax(250px, 2fr) repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .action-matrix-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.action-matrix-grid-focused { grid-template-columns: minmax(0, 1fr); }
+@media print { .action-matrix-toolbar { display: none; } .action-quadrant { height: auto; break-inside: avoid; } .action-quadrant-list { overflow: visible; } }
+
+.pic-task-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 900px) { .pic-task-filters { grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) minmax(180px, 1fr); } }

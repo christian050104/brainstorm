@@ -32,10 +32,11 @@ import { STORAGE_KEY, ROLES,
   normalizeLegacyOrV2State,
   uid,
 } from './domain/opsEngine';
-import { createCleanWorkspace, createDemoSeed } from './domain/seedData';
+import { createCleanWorkspace, createBoardSeed as createDemoSeed } from './domain/seedData';
 import DashboardView from './components/DashboardView';
 import IssueMappingView from './components/IssueMappingView';
 import IssueDetailView from './components/IssueDetailView';
+import ConfirmationModal from './components/ConfirmationModal';
 import ActionMatrixView from './components/ActionMatrixView';
 import PicChecklistView from './components/PicChecklistView';
 import CadenceEvaluationView from './components/CadenceEvaluationView';
@@ -61,6 +62,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
   const [activePage, setActivePage] = useState('dashboard');
   const [pageFilters, setPageFilters] = useState({});
   const [selectedIssueId, setSelectedIssueId] = useState(null);
+  const issueDetailTrigger = useRef(null);
   const [selectedPicId, setSelectedPicId] = useState('');
   const [reminderTargetPic, setReminderTargetPic] = useState('all');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -173,10 +175,14 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
   };
 
   const openIssueDetail = (issueId) => {
+    issueDetailTrigger.current = document.activeElement;
     setSelectedIssueId(issueId);
-    setActivePage('detail');
     setMobileNavOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeIssueDetail = () => {
+    setSelectedIssueId(null);
+    requestAnimationFrame(() => issueDetailTrigger.current?.focus());
   };
 
   const handleSaveIssue = (payload) => {
@@ -232,7 +238,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
         ],
       }));
       setSelectedIssueId(newId);
-      setActivePage('detail');
+      setActivePage('issues');
       showToast(`Issue ${newId} dicatat! Tambahkan action & checklist PIC.`);
     }
     setModalState(null);
@@ -652,6 +658,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
       <a className="skip-link" href="#workspace-content">Lewati ke konten</a>
       {/* Sidebar Desktop + Mobile Drawer */}
       <aside
+        inert={Boolean(selectedIssueId || modalState)}
         className={`ops-sidebar fixed inset-y-0 left-0 z-40 w-64 shrink-0 flex flex-col justify-between p-5 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 overflow-y-auto no-print ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -683,7 +690,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
           <nav id="main-navigation" className="space-y-1" aria-label="Menu Utama">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activePage === item.id || (activePage === 'detail' && item.id === 'issues');
+              const isActive = activePage === item.id;
               return (
                 <button
                   aria-current={isActive ? 'page' : undefined}
@@ -759,7 +766,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div inert={Boolean(selectedIssueId || modalState)} className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
         <header className="ops-topbar sticky top-0 z-20 px-4 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-3">
@@ -878,23 +885,6 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
             />
           )}
 
-          {activePage === 'detail' && (
-            <IssueDetailView
-              state={state}
-              issueId={selectedIssueId}
-              actor={actor}
-              today={today}
-              onBack={() => navigate('issues')}
-              onEditIssue={(id) => setModalState({ type: 'issue', issueId: id })}
-              onNewAction={(issId) => setModalState({ type: 'action', issueId: issId })}
-              onEditAction={(issId, actId) => setModalState({ type: 'action', issueId: issId, actionId: actId })}
-              onToggleChecklist={handleToggleChecklist}
-              onAddChecklistItem={handleAddChecklistItem}
-              onEvaluate={(issId) => setModalState({ type: 'evaluate', issueId: issId })}
-              onDecision={(issId, kind) => setModalState({ type: 'decision', issueId: issId, kind })}
-            />
-          )}
-
           {activePage === 'matrix' && (
             <ActionMatrixView state={state} today={today} onOpenIssue={openIssueDetail} />
           )}
@@ -942,7 +932,7 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
                   type: 'confirm',
                   title: 'Pulihkan Data Awal Workspace?',
                   message:
-                    'Seluruh issue dan perubahan saat ini akan diganti dengan 12 issue bawaan workspace. Ekspor Snapshot JSON terlebih dahulu untuk menyimpan pekerjaan Anda.',
+                    'Seluruh issue dan perubahan saat ini akan diganti dengan 60 issue bawaan workspace. Ekspor Snapshot JSON terlebih dahulu untuk menyimpan pekerjaan Anda.',
                   confirmLabel: 'Pulihkan Data Awal',
                   danger: false,
                   onConfirm: () => {
@@ -1002,6 +992,28 @@ export default function App({ initialWorkspace = null, serverToday = null }) {
       </div>
 
       {/* Modals */}
+      {selectedIssueId && !modalState && (
+        <ConfirmationModal title={`Detail Issue · ${selectedIssueId}`} onClose={closeIssueDetail} maxWidth="max-w-7xl">
+          <div className="ops-content bg-slate-50 p-3 sm:p-5">
+            <IssueDetailView
+              key={selectedIssueId}
+              state={state}
+              issueId={selectedIssueId}
+              actor={actor}
+              today={today}
+              embedded
+              onBack={closeIssueDetail}
+              onEditIssue={(id) => setModalState({ type: 'issue', issueId: id })}
+              onNewAction={(issId) => setModalState({ type: 'action', issueId: issId })}
+              onEditAction={(issId, actId) => setModalState({ type: 'action', issueId: issId, actionId: actId })}
+              onToggleChecklist={handleToggleChecklist}
+              onAddChecklistItem={handleAddChecklistItem}
+              onEvaluate={(issId) => setModalState({ type: 'evaluate', issueId: issId })}
+              onDecision={(issId, kind) => setModalState({ type: 'decision', issueId: issId, kind })}
+            />
+          </div>
+        </ConfirmationModal>
+      )}
       {modalState?.type === 'issue' && (
         <IssueModal
           state={state}

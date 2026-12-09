@@ -518,6 +518,1519 @@
       "createdAt": "2026-12-09T09:00:00",
       "updatedAt": "2026-12-09T09:00:00",
       "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-013",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGUT (CTB Household, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-06",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-014",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGUT (CTB Household, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-harry",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-14"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-015",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGUT (CTB Household, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-azhrina",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-15",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-016",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGUT (CTB Household, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "leader-apul",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-09",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-017",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGUT (CTB Household, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "leader-antra",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-antra",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-17"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-018",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGUT (CTB Household, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGUT - CTB Household",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-ridho",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-18",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-019",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "leader-ricky",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-12",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-020",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "leader-hamzah",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-hamzah",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-20"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-021",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "leader-arif",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-arif",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-21",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-022",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "leader-chea",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-06",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-023",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-07",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-024",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGTENG (CTB Household, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGTENG - CTB Household",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-harry",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-24"
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-025",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-azhrina",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-25",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-026",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "leader-apul",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-10",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-027",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "leader-antra",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-11",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-028",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-12",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-029",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "leader-ricky",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-ricky",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-29"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-030",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGSEL (CTB Household, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGSEL - CTB Household",
+      "owner": "leader-hamzah",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-hamzah",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-30",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-031",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "leader-arif",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-06",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-032",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "leader-chea",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-07",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-033",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-034",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-harry",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-34"
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-035",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-azhrina",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-35",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-036",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGUT (OBC Dunning, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGUT - OBC Dunning",
+      "owner": "leader-apul",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-11",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-037",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-antra",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-12",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-038",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-13",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-039",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-ricky",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-ricky",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-39"
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-040",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-hamzah",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-hamzah",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-40",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-041",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-arif",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-07",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-042",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGTENG (OBC Dunning, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGTENG - OBC Dunning",
+      "owner": "leader-chea",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-043",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-09",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-044",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-harry",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-44"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-045",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-azhrina",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-45",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-046",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "leader-apul",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-12",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-047",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "leader-antra",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-13",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-048",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGSEL (OBC Dunning, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGSEL - OBC Dunning",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-14",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-049",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "leader-ricky",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-ricky",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-49"
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-050",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "leader-hamzah",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-hamzah",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-50",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-051",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "leader-arif",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-052",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "leader-chea",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-09",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-053",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-10",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-054",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGUT (Mobile Visitor, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGUT - Mobile Visitor",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-harry",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-54"
+      }
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-055",
+      "title": "Validasi alamat kunjungan belum lengkap - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "Visit & Field",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Alamat kunjungan tervalidasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "koord-azhrina",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-55",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-056",
+      "title": "Kelengkapan callback PTP perlu ditingkatkan - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "Proses & SOP",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "leader-apul",
+      "reviewer": "om-jolly",
+      "metric": "PTP dengan jadwal callback lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-13",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "open",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-057",
+      "title": "Pencatatan hasil kontak belum konsisten - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "Data & Tools",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "leader-antra",
+      "reviewer": "om-jolly",
+      "metric": "Hasil kontak tercatat lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-14",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "active",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-07T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-058",
+      "title": "Kepatuhan script verifikasi perlu diperbaiki - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "metric": "Interaksi mengikuti script verifikasi",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-06",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-09T15:00:00+07:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-059",
+      "title": "Pembagian beban kerja PIC belum merata - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "leader-ricky",
+      "reviewer": "om-jolly",
+      "metric": "Penugasan sesuai kapasitas PIC",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-ricky",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-59"
+      }
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Skenario awal untuk meninjau papan dengan banyak issue; perlu validasi sebelum dipakai sebagai realisasi.",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-060",
+      "title": "Dokumen eskalasi membutuhkan perbaikan - SUMBAGTENG (Mobile Visitor, batch 1)",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGTENG - Mobile Visitor",
+      "owner": "leader-hamzah",
+      "reviewer": "om-jolly",
+      "metric": "Eskalasi dengan bukti lengkap",
+      "baseline": 60,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-08",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Skenario beban data: kelengkapan awal 60% terhadap target 95%.",
+      "closeCriteria": "Checklist lengkap dan hasil pengukuran minimal 95%, diverifikasi pemeriksa.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-02T09:00:00+07:00",
+      "updatedAt": "2026-12-08T15:00:00+07:00",
+      "closure": {
+        "requestedBy": "leader-hamzah",
+        "requestedAt": "2026-12-08T15:00:00+07:00",
+        "evaluation": "EVA-BOARD-60",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-09T09:00:00+07:00",
+        "note": "Skenario awal: bukti dan target telah diperiksa."
+      }
     }
   ],
   "actions": [
@@ -799,6 +2312,1277 @@
       "id": "ACT-009",
       "issue": "ISS-007",
       "updatedAt": "2026-12-09T04:29:49.814Z"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-13",
+      "issue": "ISS-013",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "analyst-jhon",
+      "due": "2026-12-06",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-13-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-13-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-13-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-14",
+      "issue": "ISS-014",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "koord-harry",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-14-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-14-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-14-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-15",
+      "issue": "ISS-015",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "koord-azhrina",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-15-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-15-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-15-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-16",
+      "issue": "ISS-016",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-apul",
+      "due": "2026-12-09",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-16-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-16-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-16-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-17",
+      "issue": "ISS-017",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "leader-antra",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-17-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-17-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-17-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-18",
+      "issue": "ISS-018",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "leader-ridho",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-18-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-18-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-18-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-19",
+      "issue": "ISS-019",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "leader-ricky",
+      "due": "2026-12-12",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-19-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-19-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-19-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-20",
+      "issue": "ISS-020",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "leader-hamzah",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-20-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-20-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-20-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-21",
+      "issue": "ISS-021",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "leader-arif",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-21-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-21-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-21-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-22",
+      "issue": "ISS-022",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-chea",
+      "due": "2026-12-06",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-22-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-22-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-22-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-23",
+      "issue": "ISS-023",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "analyst-jhon",
+      "due": "2026-12-07",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-23-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-23-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-23-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-24",
+      "issue": "ISS-024",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "koord-harry",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-24-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-24-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-24-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-25",
+      "issue": "ISS-025",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "koord-azhrina",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-25-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-25-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-25-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-27",
+      "issue": "ISS-027",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "leader-antra",
+      "due": "2026-12-11",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-27-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-27-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-27-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-28",
+      "issue": "ISS-028",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-ridho",
+      "due": "2026-12-12",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-28-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-28-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-28-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-29",
+      "issue": "ISS-029",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "leader-ricky",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-29-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-29-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-29-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-30",
+      "issue": "ISS-030",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "leader-hamzah",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-30-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-30-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-30-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-32",
+      "issue": "ISS-032",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "leader-chea",
+      "due": "2026-12-07",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-32-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-32-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-32-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-33",
+      "issue": "ISS-033",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "analyst-jhon",
+      "due": "2026-12-08",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-33-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-33-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-33-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-34",
+      "issue": "ISS-034",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "koord-harry",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-34-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-34-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-34-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-35",
+      "issue": "ISS-035",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "koord-azhrina",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-35-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-35-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-35-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-37",
+      "issue": "ISS-037",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "leader-antra",
+      "due": "2026-12-12",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-37-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-37-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-37-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-38",
+      "issue": "ISS-038",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "leader-ridho",
+      "due": "2026-12-13",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-38-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-38-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-38-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-39",
+      "issue": "ISS-039",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "leader-ricky",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-39-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-39-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-39-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-40",
+      "issue": "ISS-040",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-hamzah",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-40-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-40-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-40-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-42",
+      "issue": "ISS-042",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "leader-chea",
+      "due": "2026-12-08",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-42-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-42-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-42-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-43",
+      "issue": "ISS-043",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "analyst-jhon",
+      "due": "2026-12-09",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-43-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-43-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-43-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-44",
+      "issue": "ISS-044",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "koord-harry",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-44-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-44-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-44-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-45",
+      "issue": "ISS-045",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "koord-azhrina",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-45-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-45-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-45-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-47",
+      "issue": "ISS-047",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "leader-antra",
+      "due": "2026-12-13",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-47-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-47-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-47-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-48",
+      "issue": "ISS-048",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "leader-ridho",
+      "due": "2026-12-14",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-48-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-48-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-48-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-49",
+      "issue": "ISS-049",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "leader-ricky",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-49-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-49-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-49-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan ptp dengan jadwal callback lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-50",
+      "issue": "ISS-050",
+      "title": "Perbaiki dan verifikasi ptp dengan jadwal callback lengkap",
+      "pic": "leader-hamzah",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-50-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-50-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-50-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-52",
+      "issue": "ISS-052",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-chea",
+      "due": "2026-12-09",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-52-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-52-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-52-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-53",
+      "issue": "ISS-053",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "analyst-jhon",
+      "due": "2026-12-10",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-53-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-53-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-53-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-54",
+      "issue": "ISS-054",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "koord-harry",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-54-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-54-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-54-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan alamat kunjungan tervalidasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-55",
+      "issue": "ISS-055",
+      "title": "Perbaiki dan verifikasi alamat kunjungan tervalidasi",
+      "pic": "koord-azhrina",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-55-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-55-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-55-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan hasil kontak tercatat lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-57",
+      "issue": "ISS-057",
+      "title": "Perbaiki dan verifikasi hasil kontak tercatat lengkap",
+      "pic": "leader-antra",
+      "due": "2026-12-14",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-57-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-57-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-57-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "high",
+      "expectedImpact": "Meningkatkan interaksi mengikuti script verifikasi dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-58",
+      "issue": "ISS-058",
+      "title": "Perbaiki dan verifikasi interaksi mengikuti script verifikasi",
+      "pic": "leader-ridho",
+      "due": "2026-12-06",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-58-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-58-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": false
+        },
+        {
+          "id": "ACT-BOARD-58-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu konfirmasi dan kelengkapan data dari unit terkait.",
+      "nextStep": "Selesaikan checklist berikutnya dan catat hasil pengukuran.",
+      "updatedAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan penugasan sesuai kapasitas pic dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-59",
+      "issue": "ISS-059",
+      "title": "Perbaiki dan verifikasi penugasan sesuai kapasitas pic",
+      "pic": "leader-ricky",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-59-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-59-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-59-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan eskalasi dengan bukti lengkap dari 60% ke minimal 95%.",
+      "id": "ACT-BOARD-60",
+      "issue": "ISS-060",
+      "title": "Perbaiki dan verifikasi eskalasi dengan bukti lengkap",
+      "pic": "leader-hamzah",
+      "due": "2026-12-08",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-BOARD-60-C1",
+          "text": "Verifikasi data awal",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-60-C2",
+          "text": "Laksanakan tindak lanjut bersama PIC",
+          "done": true
+        },
+        {
+          "id": "ACT-BOARD-60-C3",
+          "text": "Dokumentasikan hasil dan bukti",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Periksa bukti pada evaluasi issue.",
+      "updatedAt": "2026-12-08T15:00:00+07:00"
     }
   ],
   "evaluations": [
@@ -867,6 +3651,457 @@
       "nextReview": "2026-12-16",
       "actor": "analyst-jhon",
       "createdAt": "2026-12-09T05:52:52.752Z"
+    },
+    {
+      "id": "EVA-BOARD-13",
+      "issue": "ISS-013",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-14",
+      "issue": "ISS-014",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "koord-harry",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-15",
+      "issue": "ISS-015",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-16",
+      "issue": "ISS-016",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-apul",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-17",
+      "issue": "ISS-017",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-18",
+      "issue": "ISS-018",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-19",
+      "issue": "ISS-019",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-ricky",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-20",
+      "issue": "ISS-020",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "leader-hamzah",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-21",
+      "issue": "ISS-021",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "leader-arif",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-22",
+      "issue": "ISS-022",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-chea",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-23",
+      "issue": "ISS-023",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-16",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-24",
+      "issue": "ISS-024",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "koord-harry",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-25",
+      "issue": "ISS-025",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-10",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-27",
+      "issue": "ISS-027",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-23",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-28",
+      "issue": "ISS-028",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-29",
+      "issue": "ISS-029",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "leader-ricky",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-30",
+      "issue": "ISS-030",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "leader-hamzah",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-32",
+      "issue": "ISS-032",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-16",
+      "actor": "leader-chea",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-33",
+      "issue": "ISS-033",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-23",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-34",
+      "issue": "ISS-034",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-10",
+      "actor": "koord-harry",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-35",
+      "issue": "ISS-035",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-37",
+      "issue": "ISS-037",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-38",
+      "issue": "ISS-038",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-16",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-39",
+      "issue": "ISS-039",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "leader-ricky",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-40",
+      "issue": "ISS-040",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-10",
+      "actor": "leader-hamzah",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-42",
+      "issue": "ISS-042",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-23",
+      "actor": "leader-chea",
+      "createdAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-43",
+      "issue": "ISS-043",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-44",
+      "issue": "ISS-044",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "koord-harry",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-45",
+      "issue": "ISS-045",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-47",
+      "issue": "ISS-047",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-16",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-48",
+      "issue": "ISS-048",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-23",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-49",
+      "issue": "ISS-049",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-10",
+      "actor": "leader-ricky",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-50",
+      "issue": "ISS-050",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "leader-hamzah",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-52",
+      "issue": "ISS-052",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-chea",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-53",
+      "issue": "ISS-053",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-16",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-54",
+      "issue": "ISS-054",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "koord-harry",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-55",
+      "issue": "ISS-055",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-10",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-57",
+      "issue": "ISS-057",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-23",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-07T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-58",
+      "issue": "ISS-058",
+      "actual": 70,
+      "observation": "Skenario awal: perbaikan berjalan, target belum tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "continue",
+      "nextReview": "2026-12-10",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-09T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-59",
+      "issue": "ISS-059",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-16",
+      "actor": "leader-ricky",
+      "createdAt": "2026-12-08T15:00:00+07:00"
+    },
+    {
+      "id": "EVA-BOARD-60",
+      "issue": "ISS-060",
+      "actual": 95,
+      "observation": "Skenario awal: target hasil tercapai.",
+      "evidence": "Skenario beban data; bukan laporan transaksi operasional.",
+      "decision": "request",
+      "nextReview": "2026-12-23",
+      "actor": "leader-hamzah",
+      "createdAt": "2026-12-08T15:00:00+07:00"
     }
   ],
   "logs": [
@@ -1051,7 +4286,343 @@
       "actor": "analyst-jhon",
       "text": "Evaluasi dicatat: aktual 11 orang; keputusan revisi/tambah action.",
       "at": "2026-12-09T05:52:52.752Z"
+    },
+    {
+      "id": "LOG-BOARD-13",
+      "issue": "ISS-013",
+      "actor": "analyst-jhon",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-14",
+      "issue": "ISS-014",
+      "actor": "koord-harry",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-15",
+      "issue": "ISS-015",
+      "actor": "koord-azhrina",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-16",
+      "issue": "ISS-016",
+      "actor": "leader-apul",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-17",
+      "issue": "ISS-017",
+      "actor": "leader-antra",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-18",
+      "issue": "ISS-018",
+      "actor": "leader-ridho",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-19",
+      "issue": "ISS-019",
+      "actor": "leader-ricky",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-20",
+      "issue": "ISS-020",
+      "actor": "leader-hamzah",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-21",
+      "issue": "ISS-021",
+      "actor": "leader-arif",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-22",
+      "issue": "ISS-022",
+      "actor": "leader-chea",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-23",
+      "issue": "ISS-023",
+      "actor": "analyst-jhon",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-24",
+      "issue": "ISS-024",
+      "actor": "koord-harry",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-25",
+      "issue": "ISS-025",
+      "actor": "koord-azhrina",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-26",
+      "issue": "ISS-026",
+      "actor": "leader-apul",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-27",
+      "issue": "ISS-027",
+      "actor": "leader-antra",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-28",
+      "issue": "ISS-028",
+      "actor": "leader-ridho",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-29",
+      "issue": "ISS-029",
+      "actor": "leader-ricky",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-30",
+      "issue": "ISS-030",
+      "actor": "leader-hamzah",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-31",
+      "issue": "ISS-031",
+      "actor": "leader-arif",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-32",
+      "issue": "ISS-032",
+      "actor": "leader-chea",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-33",
+      "issue": "ISS-033",
+      "actor": "analyst-jhon",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-34",
+      "issue": "ISS-034",
+      "actor": "koord-harry",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-35",
+      "issue": "ISS-035",
+      "actor": "koord-azhrina",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-36",
+      "issue": "ISS-036",
+      "actor": "leader-apul",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-37",
+      "issue": "ISS-037",
+      "actor": "leader-antra",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-38",
+      "issue": "ISS-038",
+      "actor": "leader-ridho",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-39",
+      "issue": "ISS-039",
+      "actor": "leader-ricky",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-40",
+      "issue": "ISS-040",
+      "actor": "leader-hamzah",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-41",
+      "issue": "ISS-041",
+      "actor": "leader-arif",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-42",
+      "issue": "ISS-042",
+      "actor": "leader-chea",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-43",
+      "issue": "ISS-043",
+      "actor": "analyst-jhon",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-44",
+      "issue": "ISS-044",
+      "actor": "koord-harry",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-45",
+      "issue": "ISS-045",
+      "actor": "koord-azhrina",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-46",
+      "issue": "ISS-046",
+      "actor": "leader-apul",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-47",
+      "issue": "ISS-047",
+      "actor": "leader-antra",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-48",
+      "issue": "ISS-048",
+      "actor": "leader-ridho",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-49",
+      "issue": "ISS-049",
+      "actor": "leader-ricky",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-50",
+      "issue": "ISS-050",
+      "actor": "leader-hamzah",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-51",
+      "issue": "ISS-051",
+      "actor": "leader-arif",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-52",
+      "issue": "ISS-052",
+      "actor": "leader-chea",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-53",
+      "issue": "ISS-053",
+      "actor": "analyst-jhon",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-54",
+      "issue": "ISS-054",
+      "actor": "koord-harry",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-55",
+      "issue": "ISS-055",
+      "actor": "koord-azhrina",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-56",
+      "issue": "ISS-056",
+      "actor": "leader-apul",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-57",
+      "issue": "ISS-057",
+      "actor": "leader-antra",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-58",
+      "issue": "ISS-058",
+      "actor": "leader-ridho",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-59",
+      "issue": "ISS-059",
+      "actor": "leader-ricky",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
+    },
+    {
+      "id": "LOG-BOARD-60",
+      "issue": "ISS-060",
+      "actor": "leader-hamzah",
+      "at": "2026-12-02T09:00:00+07:00",
+      "text": "Issue skenario awal ditambahkan untuk meninjau navigasi papan dengan banyak data."
     }
   ],
-  "updatedOnServerAt": "2026-12-09T06:33:17.424Z"
+  "updatedOnServerAt": "2026-12-09T09:38:21.970Z"
 }
