@@ -1,0 +1,28 @@
+{
+  "name": "momentum-ops-tracker",
+  "private": true,
+  "version": "2.1.0",
+  "description": "Aplikasi Full-Stack React (Next.js App Router) untuk Tracking Operasional Collection: Issue Mapping -> Action Improvement -> Evaluasi Berkala & AI Reminder per PIC",
+  "scripts": {
+    "dev": "next dev",
+    "dev:lan": "next dev -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start",
+    "start:lan": "next start -H 0.0.0.0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "lucide-react": "^0.475.0",
+    "next": "^15.2.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.9",
+    "@vitejs/plugin-react": "^4.3.4",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^4.0.9",
+    "vitest": "^3.0.7"
+  }
+}

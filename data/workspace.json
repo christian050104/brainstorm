@@ -1,0 +1,1057 @@
+{
+  "schema": 2,
+  "orgVersion": "telkomsel-infomedia-area1-jhon-v1",
+  "demo": true,
+  "workspaceName": "Telkomsel Segment 3 × Infomedia — Operation Area 1",
+  "createdAt": "2026-12-09T09:00:00",
+  "users": [
+    {
+      "id": "analyst-jhon",
+      "name": "Jhon",
+      "title": "Analyst",
+      "role": "Analyst",
+      "channel": "Data & Performance Segment 3",
+      "site": "Area 1 · All Channel",
+      "reportsTo": "Firdaus Juliansyah / Jolly Fitrah Biltomi"
+    },
+    {
+      "id": "om-jolly",
+      "name": "Jolly Fitrah Biltomi",
+      "title": "Operation Manager",
+      "role": "OM",
+      "channel": "All Channel Area 1",
+      "site": "Area 1 (CTB · OBC Dunning · Mobile Visitor)",
+      "reportsTo": "Firdaus Juliansyah"
+    },
+    {
+      "id": "mgmt-firdaus",
+      "name": "Firdaus Juliansyah",
+      "title": "Manager Operation Telkomsel Segment 3",
+      "role": "Management",
+      "channel": "Telkomsel Segment 3",
+      "site": "Regional Area 1",
+      "reportsTo": "Astri Dewi Lestari"
+    },
+    {
+      "id": "mgmt-astri",
+      "name": "Astri Dewi Lestari",
+      "title": "VP Telkomsel Operation",
+      "role": "Management",
+      "channel": "Telkomsel Operation",
+      "site": "National / Area 1",
+      "reportsTo": "Executive"
+    },
+    {
+      "id": "expert-tri",
+      "name": "Tri",
+      "title": "OBC Expert",
+      "role": "Expert",
+      "channel": "OBC Dunning & Quality",
+      "site": "Area 1 · Medan",
+      "reportsTo": "Firdaus Juliansyah / Jolly Fitrah Biltomi"
+    },
+    {
+      "id": "it-wawan",
+      "name": "Wawan",
+      "title": "IT Development",
+      "role": "IT",
+      "channel": "Tools, Data & Automation",
+      "site": "Area 1 · All Channel",
+      "reportsTo": "Firdaus Juliansyah / Jolly Fitrah Biltomi"
+    },
+    {
+      "id": "koord-harry",
+      "name": "Harry Kurniawan R",
+      "title": "Koordinator HH Area 1",
+      "role": "SPV",
+      "channel": "CTB Household & OBC Dunning",
+      "site": "Area 1 (Sumbagut · Sumbagteng · Sumbagsel)",
+      "reportsTo": "Jolly Fitrah Biltomi"
+    },
+    {
+      "id": "koord-azhrina",
+      "name": "Azhrina N",
+      "title": "Koordinator Mobile Area 1",
+      "role": "SPV",
+      "channel": "Mobile Visitor & OBC Dunning",
+      "site": "Area 1 (Sumbagut · Sumbagteng · Sumbagsel)",
+      "reportsTo": "Jolly Fitrah Biltomi"
+    },
+    {
+      "id": "admin-rahmat",
+      "name": "Rahmat Setiawan",
+      "title": "Admin Support Medan",
+      "role": "Support",
+      "channel": "Admin & Roster Support",
+      "site": "Area 1 · Medan",
+      "reportsTo": "Harry Kurniawan R & Azhrina N"
+    },
+    {
+      "id": "admin-ismail",
+      "name": "Ismail",
+      "title": "Admin Support Medan",
+      "role": "Support",
+      "channel": "Admin & Reporting Support",
+      "site": "Area 1 · Medan",
+      "reportsTo": "Harry Kurniawan R & Azhrina N"
+    },
+    {
+      "id": "leader-apul",
+      "name": "Apul",
+      "title": "Leader OBC Dunning (OBC Mobile & HH Mdn)",
+      "role": "TL",
+      "channel": "OBC Dunning",
+      "site": "AREA 1 · Medan (OBC Mobile & OBC HH)",
+      "reportsTo": "Harry Kurniawan R & Azhrina N"
+    },
+    {
+      "id": "leader-antra",
+      "name": "Antra",
+      "title": "Leader CTB Sumbagut",
+      "role": "TL",
+      "channel": "CTB Household",
+      "site": "SUMBAGUT · CTB Household",
+      "reportsTo": "Harry Kurniawan R"
+    },
+    {
+      "id": "leader-ridho",
+      "name": "M Ridho",
+      "title": "Leader CTB Sumbagteng",
+      "role": "TL",
+      "channel": "CTB Household",
+      "site": "SUMBAGTENG · CTB Household",
+      "reportsTo": "Harry Kurniawan R"
+    },
+    {
+      "id": "leader-ricky",
+      "name": "Ricky",
+      "title": "Leader CTB Sumbagsel",
+      "role": "TL",
+      "channel": "CTB Household",
+      "site": "SUMBAGSEL · CTB Household",
+      "reportsTo": "Harry Kurniawan R"
+    },
+    {
+      "id": "leader-hamzah",
+      "name": "Hamzah",
+      "title": "Leader Mobile Visitor Sumbagut",
+      "role": "TL",
+      "channel": "Mobile Visitor",
+      "site": "SUMBAGUT · Mobile Visitor",
+      "reportsTo": "Azhrina N"
+    },
+    {
+      "id": "leader-arif",
+      "name": "M Arif Y",
+      "title": "Leader Mobile Visitor Sumbagteng",
+      "role": "TL",
+      "channel": "Mobile Visitor",
+      "site": "SUMBAGTENG · Mobile Visitor",
+      "reportsTo": "Azhrina N"
+    },
+    {
+      "id": "leader-chea",
+      "name": "Chea",
+      "title": "Leader Mobile Visitor Sumbagsel",
+      "role": "TL",
+      "channel": "Mobile Visitor",
+      "site": "SUMBAGSEL · Mobile Visitor",
+      "reportsTo": "Azhrina N"
+    }
+  ],
+  "issues": [
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "oke",
+      "rootCause": "Kapasitas / Pemenuhan SDM",
+      "title": "oke",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGTENG · CTB Household",
+      "owner": "leader-ridho",
+      "reviewer": "om-jolly",
+      "evidence": "oke",
+      "metric": "90",
+      "unit": "%",
+      "baseline": 3,
+      "target": 100,
+      "direction": "up",
+      "due": "2026-12-16",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "impact": 4,
+      "urgency": 4,
+      "readiness": 4,
+      "effort": 2,
+      "closeCriteria": "oke",
+      "id": "ISS-007",
+      "status": "active",
+      "createdAt": "2026-12-09T04:25:41.549Z",
+      "updatedAt": "2026-12-09T04:30:10.580Z",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_spv",
+      "sourceDetail": "Rekap Roster Admin Support Medan & Interview Koordinator Area 1",
+      "rootCause": "Ketergantungan Pihak Lain (HR / IT / Klien)",
+      "id": "ISS-001",
+      "title": "Pemenuhan SDM kurang 3 agent aktif di OBC Dunning Medan (OBC Mobile & OBC HH)",
+      "category": "SDM & Kapasitas",
+      "location": "AREA 1 · Medan (OBC Dunning)",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Agent OBC Dunning Medan aktif penuh",
+      "baseline": 7,
+      "target": 10,
+      "direction": "up",
+      "unit": "orang",
+      "due": "2026-12-13",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Kebutuhan kapasitas OBC Mobile & OBC HH Medan adalah 10 agent, saat ini baru terisi 7 agent aktif. Permintaan pemenuhan sudah diajukan namun SLA kandidat batch ke-2 perlu dikawal ketat oleh Leader & Koordinator.",
+      "closeCriteria": "10 agent OBC Dunning Medan aktif di roster harian, login dialer siap, dan diverifikasi Koordinator & Operation Manager.",
+      "status": "active",
+      "cadence": 7,
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-11-30T09:00:00",
+      "updatedAt": "2026-12-09T05:52:52.752Z",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Analisa Log OBC oleh Jhon (Analyst) & Review Tri (OBC Expert)",
+      "rootCause": "Disiplin Eksekusi & Follow-up",
+      "id": "ISS-002",
+      "title": "42% pencatatan Janji Bayar (PTP) belum memiliki tanggal & jam callback spesifik",
+      "category": "Proses & SOP",
+      "location": "AREA 1 · Medan (OBC Dunning)",
+      "owner": "leader-apul",
+      "reviewer": "koord-harry",
+      "metric": "PTP tercatat lengkap dengan tanggal & jam callback",
+      "baseline": 58,
+      "target": 92,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-12",
+      "impact": 5,
+      "urgency": 4,
+      "readiness": 5,
+      "effort": 2,
+      "evidence": "Dari sampling data OBC Mobile & OBC HH Medan, baru 58% status PTP yang disertai jam/tanggal callback akurat sehingga follow-up saat tanggal bayar belum optimal.",
+      "closeCriteria": "Minimal 92% pencatatan PTP memiliki tanggal callback spesifik selama evaluasi 5 hari kerja berturut-turut.",
+      "status": "active",
+      "cadence": 1,
+      "nextReview": "2026-12-09",
+      "createdAt": "2026-12-03T09:00:00",
+      "updatedAt": "2026-12-09T05:50:42.677Z",
+      "closure": null
+    },
+    {
+      "sourceType": "data_tools",
+      "sourceDetail": "Rekonsiliasi Data Payment (Jhon · Analyst) & Masukan Leader CTB",
+      "rootCause": "Keterlambatan Data / Akses Tools",
+      "id": "ISS-003",
+      "title": "Update data payment terlambat masuk antrean kerja CTB & OBC (double contact pelanggan lunas)",
+      "category": "Data & Tools",
+      "location": "Area 1 · CTB Household & OBC Dunning",
+      "owner": "koord-harry",
+      "reviewer": "om-jolly",
+      "metric": "Jeda sinkronisasi status bayar ke daftar kerja",
+      "baseline": 18,
+      "target": 2,
+      "direction": "down",
+      "unit": "jam",
+      "due": "2026-12-08",
+      "impact": 5,
+      "urgency": 5,
+      "readiness": 3,
+      "effort": 3,
+      "evidence": "Pelanggan yang sudah membayar pagi hari masih masuk antrean kontak sore hari karena sinkronisasi status payment berjalan H+1 (jeda ~18 jam).",
+      "closeCriteria": "Otomatisasi refresh data payment berjalan 3x sehari (jeda ≤ 2 jam) dan nol komplain double-contact pada sampel uji.",
+      "status": "blocked",
+      "cadence": 1,
+      "nextReview": "2026-12-08",
+      "createdAt": "2026-12-02T09:00:00",
+      "updatedAt": "2026-12-06T16:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Data Serah Mobile & Interview Leader Visitor (Hamzah & M Arif Y)",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-004",
+      "title": "Rasio bertemu pelanggan (RPC Visit) Mobile Visitor rendah di jam kunjungan siang",
+      "category": "Visit & Field",
+      "location": "SUMBAGUT & SUMBAGTENG · Mobile Visitor",
+      "owner": "koord-azhrina",
+      "reviewer": "om-jolly",
+      "metric": "Visit berhasil kontak langsung (RPC Visitor)",
+      "baseline": 32,
+      "target": 50,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-15",
+      "impact": 4,
+      "urgency": 4,
+      "readiness": 4,
+      "effort": 2,
+      "evidence": "Evaluasi Data Serah Mobile menunjukkan 68% visit pukul 10.00–14.00 menemui rumah kosong sehingga terjadi pengulangan kunjungan.",
+      "closeCriteria": "RPC Mobile Visitor mencapai minimal 50% pada klaster pilot Sumbagut & Sumbagteng.",
+      "status": "active",
+      "cadence": 7,
+      "nextReview": "2026-12-11",
+      "createdAt": "2026-11-29T09:00:00",
+      "updatedAt": "2026-12-08T17:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Observasi Briefing Pagi Koordinator HH Area 1 (Harry Kurniawan R)",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-005",
+      "title": "Standarisasi checklist briefing pagi 10 menit Leader CTB Household (3 Regional)",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGUT · SUMBAGTENG · SUMBAGSEL (CTB)",
+      "owner": "leader-antra",
+      "reviewer": "koord-harry",
+      "metric": "Briefing CTB memakai checklist standar 3 poin",
+      "baseline": 50,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-09",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 5,
+      "effort": 1,
+      "evidence": "Format briefing pagi antar regional Sumbagut, Sumbagteng, dan Sumbagsel belum seragam dalam me-review gap target harian.",
+      "closeCriteria": "Minimal 95% briefing pagi CTB di 3 regional memakai checklist standar selama 1 minggu penuh.",
+      "status": "review",
+      "cadence": 7,
+      "nextReview": "2026-12-14",
+      "createdAt": "2026-12-01T09:00:00",
+      "updatedAt": "2026-12-08T11:00:00",
+      "closure": {
+        "requestedBy": "leader-antra",
+        "requestedAt": "2026-12-08T11:00:00",
+        "evaluation": "EVA-003"
+      }
+    },
+    {
+      "sourceType": "interview_spv",
+      "sourceDetail": "Review Biweekly Operation Manager (Jolly Fitrah Biltomi) & Analyst (Jhon)",
+      "rootCause": "Disiplin Eksekusi & Follow-up",
+      "id": "ISS-006",
+      "title": "Mapping PIC backup pelaporan harian & eskalasi Area 1 saat Leader/Admin izin",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "Area 1 · All Channel",
+      "owner": "analyst-jhon",
+      "reviewer": "om-jolly",
+      "metric": "Unit kerja memiliki matriks PIC utama & backup aktif",
+      "baseline": 60,
+      "target": 100,
+      "direction": "up",
+      "unit": "%",
+      "due": "2026-12-07",
+      "impact": 3,
+      "urgency": 4,
+      "readiness": 5,
+      "effort": 1,
+      "evidence": "Diperlukan matriks PIC cadangan tertulis antara Admin Support Medan dan para Leader regional agar laporan harian tidak pernah terlambat.",
+      "closeCriteria": "100% channel (CTB Household, OBC Dunning, Mobile Visitor, Admin Support) memiliki PIC backup yang disahkan OM.",
+      "status": "closed",
+      "cadence": 14,
+      "nextReview": "2026-12-21",
+      "createdAt": "2026-11-25T09:00:00",
+      "updatedAt": "2026-12-07T15:30:00",
+      "closure": {
+        "requestedBy": "analyst-jhon",
+        "requestedAt": "2026-12-06T10:00:00",
+        "evaluation": "EVA-004",
+        "approvedBy": "om-jolly",
+        "approvedAt": "2026-12-07T15:30:00",
+        "note": "Matriks PIC utama & backup seluruh channel Area 1 telah lengkap dan diverifikasi."
+      }
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Interview Leader Chea dan sampling data Serah Mobile",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-008",
+      "title": "Alamat pelanggan Mobile Visitor Sumbagsel belum tervalidasi",
+      "category": "Visit & Field",
+      "location": "SUMBAGSEL ? Mobile Visitor",
+      "owner": "leader-chea",
+      "reviewer": "koord-azhrina",
+      "metric": "Alamat kunjungan valid sebelum penugasan",
+      "baseline": 76,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "cadence": 7,
+      "evidence": "Data simulasi: 24% alamat pada sampel membutuhkan konfirmasi ulang di lapangan.",
+      "closeCriteria": "Minimal 95% alamat tervalidasi pada dua batch penugasan.",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "status": "open",
+      "due": "2026-12-13",
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-09T09:00:00",
+      "updatedAt": "2026-12-09T09:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_agent",
+      "sourceDetail": "Interview agent OBC dan catatan gangguan login dialer",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-009",
+      "title": "Gangguan login dialer memperlambat awal shift OBC Medan",
+      "category": "Data & Tools",
+      "location": "MEDAN ? OBC Dunning",
+      "owner": "it-wawan",
+      "reviewer": "om-jolly",
+      "metric": "Rata-rata waktu penanganan gangguan login",
+      "baseline": 35,
+      "target": 10,
+      "direction": "down",
+      "unit": "menit",
+      "cadence": 1,
+      "evidence": "Data simulasi: rata-rata gangguan login memerlukan 35 menit pada awal shift.",
+      "closeCriteria": "Rata-rata penanganan maksimal 10 menit selama 5 hari kerja.",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "status": "open",
+      "due": "2026-12-14",
+      "nextReview": "2026-12-10",
+      "createdAt": "2026-12-09T09:00:00",
+      "updatedAt": "2026-12-09T09:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "audit_qc",
+      "sourceDetail": "Sampling audit QC dan review script oleh OBC Expert",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-010",
+      "title": "Kepatuhan script verifikasi pelanggan CTB Sumbagut belum merata",
+      "category": "Kualitas & Script",
+      "location": "SUMBAGUT ? CTB Household",
+      "owner": "expert-tri",
+      "reviewer": "koord-harry",
+      "metric": "Interaksi mengikuti script verifikasi standar",
+      "baseline": 78,
+      "target": 95,
+      "direction": "up",
+      "unit": "%",
+      "cadence": 7,
+      "evidence": "Data simulasi: 22% sampel interaksi melewatkan satu poin verifikasi.",
+      "closeCriteria": "Minimal 95% kepatuhan pada dua sampling QC berturut-turut.",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "status": "open",
+      "due": "2026-12-15",
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-09T09:00:00",
+      "updatedAt": "2026-12-09T09:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_spv",
+      "sourceDetail": "Review kapasitas bersama Koordinator Mobile dan Leader M Arif Y",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-011",
+      "title": "Distribusi beban kunjungan Mobile Visitor Sumbagteng belum seimbang",
+      "category": "SDM & Kapasitas",
+      "location": "SUMBAGTENG ? Mobile Visitor",
+      "owner": "leader-arif",
+      "reviewer": "koord-azhrina",
+      "metric": "Selisih beban kunjungan antar-PIC",
+      "baseline": 40,
+      "target": 15,
+      "direction": "down",
+      "unit": "%",
+      "cadence": 14,
+      "evidence": "Data simulasi: selisih beban kunjungan antar-PIC mencapai 40% dalam satu klaster.",
+      "closeCriteria": "Selisih beban maksimal 15% selama dua minggu penugasan.",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "status": "open",
+      "due": "2026-12-16",
+      "nextReview": "2026-12-23",
+      "createdAt": "2026-12-09T09:00:00",
+      "updatedAt": "2026-12-09T09:00:00",
+      "closure": null
+    },
+    {
+      "sourceType": "interview_tl",
+      "sourceDetail": "Interview Leader Ricky dan pemeriksaan register eskalasi",
+      "rootCause": "Metode / Alur Kerja Belum Standar",
+      "id": "ISS-012",
+      "title": "Dokumen eskalasi komplain CTB Sumbagsel belum lengkap",
+      "category": "Koordinasi Lintas Fungsi",
+      "location": "SUMBAGSEL ? CTB Household",
+      "owner": "leader-ricky",
+      "reviewer": "koord-harry",
+      "metric": "Eskalasi dengan kronologi dan bukti lengkap",
+      "baseline": 65,
+      "target": 100,
+      "direction": "up",
+      "unit": "%",
+      "cadence": 7,
+      "evidence": "Data simulasi: 35% eskalasi perlu dikembalikan karena kronologi atau bukti belum lengkap.",
+      "closeCriteria": "Seluruh eskalasi baru memiliki kronologi, PIC, dan bukti selama satu minggu.",
+      "impact": 3,
+      "urgency": 3,
+      "readiness": 4,
+      "effort": 2,
+      "status": "open",
+      "due": "2026-12-17",
+      "nextReview": "2026-12-16",
+      "createdAt": "2026-12-09T09:00:00",
+      "updatedAt": "2026-12-09T09:00:00",
+      "closure": null
+    }
+  ],
+  "actions": [
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Memastikan jadwal masuk kandidat pengganti tidak terlupa untuk menutup gap 3 agent Medan.",
+      "id": "ACT-001",
+      "issue": "ISS-001",
+      "title": "Rekap gap kapasitas shift OBC Mobile/HH Medan & kawal SLA kandidat HR",
+      "pic": "leader-apul",
+      "due": "2026-12-08",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-001-C1",
+          "text": "Validasi detail kekurangan agent OBC Mobile (Mdn) & OBC HH (Mdn) bersama Admin Support",
+          "done": true
+        },
+        {
+          "id": "ACT-001-C2",
+          "text": "Kirim pengajuan resmi pemenuhan SDM & beban akun ke HR Recruitment",
+          "done": true
+        },
+        {
+          "id": "ACT-001-C3",
+          "text": "Follow-up kepastian nama & tanggal masuk kandidat batch ke-2 dari HR",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Konfirmasi daftar kandidat batch ke-2 ke HR bersama Rahmat Setiawan (Admin Support Medan).",
+      "updatedAt": "2026-12-07T10:30:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "medium",
+      "expectedImpact": "Mempercepat agent baru langsung siap call produktif bersama coaching OBC Expert.",
+      "id": "ACT-002",
+      "issue": "ISS-001",
+      "title": "Seleksi interview user, onboarding & aktivasi login dialer OBC Medan",
+      "pic": "koord-azhrina",
+      "due": "2026-12-12",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-002-C1",
+          "text": "Selesaikan interview kandidat gelombang 1 (1 agent lulus & mulai aktif)",
+          "done": true
+        },
+        {
+          "id": "ACT-002-C2",
+          "text": "Jadwalkan interview kandidat gelombang 2 (sisa 2 kursi OBC Medan)",
+          "done": false
+        },
+        {
+          "id": "ACT-002-C3",
+          "text": "Aktivasi akun CRM/dialer & briefing script bersama Tri (OBC Expert)",
+          "done": false
+        },
+        {
+          "id": "ACT-002-C4",
+          "text": "Verifikasi 10 agent OBC aktif penuh di roster Admin Support Medan",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Menunggu daftar kandidat batch ke-2 dari ACT-001 untuk langsung dijadwalkan interview.",
+      "updatedAt": "2026-12-08T10:30:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Meningkatkan akurasi jadwal follow-up PTP OBC Mobile & OBC HH secara langsung.",
+      "id": "ACT-003",
+      "issue": "ISS-002",
+      "title": "Standarisasi parameter wajib tanggal & jam callback pada script wrap-up PTP",
+      "pic": "expert-tri",
+      "due": "2026-12-10",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-003-C1",
+          "text": "Bedah 30 sampel log PTP tanpa tanggal bersama Jhon (Analyst) & Apul",
+          "done": true
+        },
+        {
+          "id": "ACT-003-C2",
+          "text": "Susun panduan singkat standar pencatatan tanggal + jam callback wajib",
+          "done": true
+        },
+        {
+          "id": "ACT-003-C3",
+          "text": "Dampingi kalibrasi kualitas pencatatan PTP selama 3 hari pertama",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Lakukan evaluasi sampling hari ke-3 bersama Leader Apul.",
+      "updatedAt": "2026-12-09T05:50:42.677Z"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "Menekan angka broken-PTP akibat terlewat dihubungi ulang.",
+      "id": "ACT-004",
+      "issue": "ISS-002",
+      "title": "Kawal eksekusi antrean callback H-1 jatuh tempo PTP setiap pagi",
+      "pic": "leader-apul",
+      "due": "2026-12-11",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-004-C1",
+          "text": "Distribusi list akun PTP jatuh tempo esok hari setiap pukul 16.30",
+          "done": true
+        },
+        {
+          "id": "ACT-004-C2",
+          "text": "Monitoring eksekusi callback prioritas pukul 08.30–10.30 di OBC Mobile & HH",
+          "done": false
+        },
+        {
+          "id": "ACT-004-C3",
+          "text": "Kirim rekap harian kepatuhan tanggal PTP ke Jhon (Analyst) & Koordinator",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Pantau konsistensi eksekusi pagi dan rekap hasil hari ke-2.",
+      "updatedAt": "2026-12-09T10:30:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "high",
+      "expectedImpact": "Menghilangkan double-contact ke pelanggan lunas di CTB Household maupun OBC Dunning.",
+      "id": "ACT-005",
+      "issue": "ISS-003",
+      "title": "Bangun pipeline sinkronisasi otomatis status payment 3x sehari (09.00, 13.00, 16.00)",
+      "pic": "it-wawan",
+      "due": "2026-12-08",
+      "status": "blocked",
+      "checklist": [
+        {
+          "id": "ACT-005-C1",
+          "text": "Petakan struktur tabel & cutoff file payment bersama Jhon (Analyst)",
+          "done": true
+        },
+        {
+          "id": "ACT-005-C2",
+          "text": "Siapkan script sinkronisasi otomatis untuk memfilter akun lunas siang hari",
+          "done": false
+        },
+        {
+          "id": "ACT-005-C3",
+          "text": "Uji coba 3 hari bersama Leader CTB (M Ridho & Ricky) dan Leader OBC (Apul)",
+          "done": false
+        }
+      ],
+      "blocker": "Menunggu pembukaan izin terjadwal (whitelist koneksi siang) dari tim sumber data upstream sejak 3 hari lalu.",
+      "nextStep": "Butuh bantuan eskalasi Jolly Fitrah Biltomi (OM) & Firdaus Juliansyah.",
+      "updatedAt": "2026-12-06T10:30:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "medium",
+      "expectedImpact": "Menaikkan RPC Mobile Visitor Sumbagut & Sumbagteng dari 32% menuju ≥50%.",
+      "id": "ACT-006",
+      "issue": "ISS-004",
+      "title": "Terapkan klaster rute visit pagi (08.00–10.00) & sore (16.00–18.30) Mobile Visitor",
+      "pic": "leader-hamzah",
+      "due": "2026-12-13",
+      "status": "doing",
+      "checklist": [
+        {
+          "id": "ACT-006-C1",
+          "text": "Kelompokkan Data Serah Mobile menurut profil jam efektif pelanggan bersama M Arif Y",
+          "done": true
+        },
+        {
+          "id": "ACT-006-C2",
+          "text": "Jalankan pilot penjadwalan visit pagi & sore selama 2 minggu",
+          "done": true
+        },
+        {
+          "id": "ACT-006-C3",
+          "text": "Evaluasi perbandingan RPC bersama Azhrina N (Koordinator Mobile Area 1) & Jhon",
+          "done": false
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Rekap hasil visit akhir minggu ke-2 dari tim Sumbagut & Sumbagteng.",
+      "updatedAt": "2026-12-08T10:30:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Menyamakan ritme kontrol target harian CTB Household di seluruh regional Area 1.",
+      "id": "ACT-007",
+      "issue": "ISS-005",
+      "title": "Implementasi checklist briefing 10 menit seragam di CTB Sumbagut, Sumbagteng & Sumbagsel",
+      "pic": "leader-antra",
+      "due": "2026-12-09",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-007-C1",
+          "text": "Finalisasi format 3 poin briefing bersama M Ridho (Sumbagteng) & Ricky (Sumbagsel)",
+          "done": true
+        },
+        {
+          "id": "ACT-007-C2",
+          "text": "Jalankan disiplin briefing pagi terstandar selama 5 hari kerja penuh",
+          "done": true
+        },
+        {
+          "id": "ACT-007-C3",
+          "text": "Kumpulkan dokumentasi kepatuhan 20 sesi briefing ke Koordinator HH (Harry Kurniawan R)",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Seluruh checklist close — siap verifikasi dampak pada evaluasi issue.",
+      "updatedAt": "2026-12-08T10:30:00"
+    },
+    {
+      "impactLevel": "medium",
+      "effortLevel": "low",
+      "expectedImpact": "Menjamin pelaporan dan koordinasi harian tetap jalan 100% saat ada PIC cuti/izin.",
+      "id": "ACT-008",
+      "issue": "ISS-006",
+      "title": "Susun & sosialisasikan matriks PIC utama + backup laporan & operasional Area 1",
+      "pic": "admin-ismail",
+      "due": "2026-12-06",
+      "status": "done",
+      "checklist": [
+        {
+          "id": "ACT-008-C1",
+          "text": "Data seluruh PIC utama & pendamping bersama Rahmat Setiawan, Chea (Sumbagsel) & Jhon",
+          "done": true
+        },
+        {
+          "id": "ACT-008-C2",
+          "text": "Uji simulasi serah terima tugas harian lintas regional",
+          "done": true
+        },
+        {
+          "id": "ACT-008-C3",
+          "text": "Sahkan matriks delegasi bersama Operation Manager (Jolly Fitrah Biltomi)",
+          "done": true
+        }
+      ],
+      "blocker": "",
+      "nextStep": "Seluruh checklist close — siap verifikasi dampak pada evaluasi issue.",
+      "updatedAt": "2026-12-06T10:30:00"
+    },
+    {
+      "impactLevel": "high",
+      "effortLevel": "low",
+      "expectedImpact": "ss",
+      "title": "ssss",
+      "pic": "leader-ridho",
+      "due": "2026-12-16",
+      "status": "doing",
+      "blocker": "ss",
+      "nextStep": "ssss",
+      "checklist": [
+        {
+          "id": "CHK-MXFMOLW3-ARLW",
+          "text": "ss",
+          "done": true
+        },
+        {
+          "id": "CHK-MXFMOLW3-HWIX",
+          "text": "sss",
+          "done": true
+        }
+      ],
+      "id": "ACT-009",
+      "issue": "ISS-007",
+      "updatedAt": "2026-12-09T04:29:49.814Z"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "EVA-001",
+      "issue": "ISS-001",
+      "actual": 8,
+      "observation": "Evaluasi Mingguan #1: 1 agent baru sudah onboard di OBC Medan sehingga kekuatan naik dari 7 menjadi 8 orang. Sisa kekurangan 2 agent sedang dikawal ketat ke HR.",
+      "evidence": "Rekap Roster Admin Support Medan (8 dari target 10 agent OBC aktif).",
+      "decision": "continue",
+      "nextReview": "2026-12-09",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-06T16:15:00"
+    },
+    {
+      "id": "EVA-002",
+      "issue": "ISS-004",
+      "actual": 43,
+      "observation": "Evaluasi Mingguan #1: Penyesuaian jam visit Mobile Visitor di Sumbagut (Hamzah) & Sumbagteng (M Arif Y) berhasil mengangkat RPC dari 32% ke 43%. Lanjut minggu ke-2 untuk menembus 50%.",
+      "evidence": "Dashboard Analisa Data Serah Mobile oleh Jhon (Analyst) — Minggu Pilot #1.",
+      "decision": "continue",
+      "nextReview": "2026-12-11",
+      "actor": "koord-azhrina",
+      "createdAt": "2026-12-07T17:00:00"
+    },
+    {
+      "id": "EVA-003",
+      "issue": "ISS-005",
+      "actual": 95,
+      "observation": "Evaluasi Pilot 5 Hari: 19 dari 20 sesi briefing pagi CTB Household di Sumbagut, Sumbagteng, dan Sumbagsel telah disiplin memakai checklist 3 poin.",
+      "evidence": "Rekap Monitoring Briefing CTB Area 1.",
+      "decision": "request",
+      "nextReview": "2026-12-14",
+      "actor": "leader-antra",
+      "createdAt": "2026-12-08T11:00:00"
+    },
+    {
+      "id": "EVA-004",
+      "issue": "ISS-006",
+      "actual": 100,
+      "observation": "Seluruh unit di bawah Area 1 (CTB Household, OBC Dunning, Mobile Visitor, dan Admin Support Medan) sudah memiliki PIC backup resmi.",
+      "evidence": "Matriks Delegasi & Backup Operasional Area 1.",
+      "decision": "request",
+      "nextReview": "2026-12-21",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-06T10:00:00"
+    },
+    {
+      "id": "EVA-MXFMQK5W-SP5F",
+      "issue": "ISS-007",
+      "actual": 20,
+      "observation": "sdsdsdsd",
+      "evidence": "dsds",
+      "decision": "change",
+      "nextReview": "2026-12-16",
+      "actor": "leader-ridho",
+      "createdAt": "2026-12-09T04:30:10.580Z"
+    },
+    {
+      "id": "EVA-MXFPOX00-4AM5",
+      "issue": "ISS-001",
+      "actual": 11,
+      "observation": "sd",
+      "evidence": "sd",
+      "decision": "change",
+      "nextReview": "2026-12-16",
+      "actor": "analyst-jhon",
+      "createdAt": "2026-12-09T05:52:52.752Z"
+    }
+  ],
+  "logs": [
+    {
+      "id": "LOG-001",
+      "issue": "ISS-001",
+      "actor": "om-jolly",
+      "text": "Issue kekurangan 3 agent OBC Dunning Medan dipetakan; ditugaskan ke Koordinator Azhrina N & Leader Apul untuk dikawal checklist-nya hingga 10 agent terpenuhi.",
+      "at": "2026-11-30T09:15:00"
+    },
+    {
+      "id": "LOG-002",
+      "issue": "ISS-001",
+      "actor": "leader-apul",
+      "text": "Checklist selesai: pengajuan pemenuhan SDM OBC Mobile & HH Medan dikirim ke HR. Menunggu batch kandidat ke-2.",
+      "at": "2026-12-04T14:00:00"
+    },
+    {
+      "id": "LOG-003",
+      "issue": "ISS-001",
+      "actor": "koord-azhrina",
+      "text": "Evaluasi Mingguan #1 dicatat: aktual naik dari 7 ke 8 agent aktif; lanjut kawal sisa 2 kandidat.",
+      "at": "2026-12-06T16:15:00"
+    },
+    {
+      "id": "LOG-004",
+      "issue": "ISS-003",
+      "actor": "it-wawan",
+      "text": "Status diubah menjadi Terhambat: menunggu whitelist akses koneksi siang dari tim sumber data payment.",
+      "at": "2026-12-06T16:00:00"
+    },
+    {
+      "id": "LOG-005",
+      "issue": "ISS-004",
+      "actor": "analyst-jhon",
+      "text": "Rekap evaluasi Data Serah Mobile Minggu #1: RPC Mobile Visitor naik dari 32% ke 43%.",
+      "at": "2026-12-07T17:00:00"
+    },
+    {
+      "id": "LOG-006",
+      "issue": "ISS-005",
+      "actor": "leader-antra",
+      "text": "Target 95% kepatuhan briefing CTB 3 regional tercapai; mengajukan verifikasi close ke Koordinator HH (Harry Kurniawan R).",
+      "at": "2026-12-08T11:00:00"
+    },
+    {
+      "id": "LOG-007",
+      "issue": "ISS-006",
+      "actor": "om-jolly",
+      "text": "Setujui close: matriks PIC backup seluruh channel Area 1 100% lengkap dan sudah berjalan.",
+      "at": "2026-12-07T15:30:00"
+    },
+    {
+      "id": "LOG-MXFMKSKT-4ARZ",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Issue baru dipetakan (SUMBAGTENG · CTB Household); baseline 3 % → target 100 %.",
+      "at": "2026-12-09T04:25:41.549Z"
+    },
+    {
+      "id": "LOG-MXFMP7OI-HDMS",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Action baru ditambahkan (ACT-009): \"ssss\" dengan PIC M Ridho.",
+      "at": "2026-12-09T04:29:07.746Z"
+    },
+    {
+      "id": "LOG-MXFMPDPX-DF4J",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:15.573Z"
+    },
+    {
+      "id": "LOG-MXFMPDW5-UB90",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:15.797Z"
+    },
+    {
+      "id": "LOG-MXFMPGD1-9P5X",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:18.997Z"
+    },
+    {
+      "id": "LOG-MXFMPINF-BG7Y",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:21.963Z"
+    },
+    {
+      "id": "LOG-MXFMPKLS-Y0L9",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:24.496Z"
+    },
+    {
+      "id": "LOG-MXFMPLK1-C48E",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:25.729Z"
+    },
+    {
+      "id": "LOG-MXFMPMUU-YNOU",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:27.414Z"
+    },
+    {
+      "id": "LOG-MXFMPNPV-JVDM",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:28.530Z"
+    },
+    {
+      "id": "LOG-MXFMPOT0-0V4S",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:29.940Z"
+    },
+    {
+      "id": "LOG-MXFMPQD8-UIF9",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:31.964Z"
+    },
+    {
+      "id": "LOG-MXFMPYGW-M0AK",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:42.464Z"
+    },
+    {
+      "id": "LOG-MXFMQ0H3-MB7B",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist dibuka kembali: \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:45.063Z"
+    },
+    {
+      "id": "LOG-MXFMQ3FK-DBCI",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"ss\" (ACT-009).",
+      "at": "2026-12-09T04:29:48.896Z"
+    },
+    {
+      "id": "LOG-MXFMQ452-3WK6",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Checklist selesai (close): \"sss\" (ACT-009).",
+      "at": "2026-12-09T04:29:49.814Z"
+    },
+    {
+      "id": "LOG-MXFMQK5W-JD46",
+      "issue": "ISS-007",
+      "actor": "leader-ridho",
+      "text": "Evaluasi dicatat: aktual 20 %; keputusan revisi/tambah action.",
+      "at": "2026-12-09T04:30:10.580Z"
+    },
+    {
+      "id": "LOG-MXFPM4MU-OKIY",
+      "issue": "ISS-002",
+      "actor": "analyst-jhon",
+      "text": "Checklist selesai (close): \"Dampingi kalibrasi kualitas pencatatan PTP selama 3 hari pertama\" (ACT-003).",
+      "at": "2026-12-09T05:50:42.677Z"
+    },
+    {
+      "id": "LOG-MXFPOX01-DH6Y",
+      "issue": "ISS-001",
+      "actor": "analyst-jhon",
+      "text": "Evaluasi dicatat: aktual 11 orang; keputusan revisi/tambah action.",
+      "at": "2026-12-09T05:52:52.752Z"
+    }
+  ],
+  "updatedOnServerAt": "2026-12-09T06:33:17.424Z"
+}

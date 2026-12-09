@@ -1,0 +1,705 @@
+import React, { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardList,
+  Edit3,
+  History,
+  Lock,
+  MapPin,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  EFFORT_LEVELS,
+  IMPACT_LEVELS,
+  canApproveClose,
+  canEditAction,
+  canManageIssue,
+  computeIssueProgress,
+  computeIssueScore,
+  findUser,
+  formatDateID,
+  formatDateTimeID,
+  getClosingErrors,
+  getIssueActions,
+  getIssueEvaluations,
+  isTargetMet,
+} from '../domain/opsEngine';
+import {
+  ActionStatusBadge,
+  CadenceBadge,
+  DueBadge,
+  IssueStatusBadge,
+  PriorityBadge,
+  QuadrantBadge,
+  RoleBadge,
+  SourceBadge,
+} from './Badge';
+
+export default function IssueDetailView({
+  state,
+  issueId,
+  actor,
+  today,
+  onBack,
+  onEditIssue,
+  onNewAction,
+  onEditAction,
+  onToggleChecklist,
+  onAddChecklistItem,
+  onEvaluate,
+  onDecision,
+}) {
+  const [newCheckInputs, setNewCheckInputs] = useState({});
+  const [checklistTab, setChecklistTab] = useState('all'); // 'all' | 'open' | 'closed'
+
+  const issue = state.issues.find((i) => i.id === issueId);
+  if (!issue) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+        <p className="text-sm text-slate-600">Issue tidak ditemukan.</p>
+        <button onClick={onBack} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">
+          ← Kembali ke Daftar Issue
+        </button>
+      </div>
+    );
+  }
+
+  const actions = getIssueActions(state, issue.id);
+  const evaluations = getIssueEvaluations(state, issue.id);
+  const chronologicalEvals = evaluations.slice().reverse();
+  const prog = computeIssueProgress(state, issue.id);
+  const manage = canManageIssue(issue, actor);
+  const locked = ['review', 'closed'].includes(issue.status);
+  const closingErrors = getClosingErrors(state, issue.id);
+  const owner = findUser(state.users, issue.owner);
+  const reviewer = findUser(state.users, issue.reviewer);
+  const issueLogs = state.logs
+    .filter((l) => l.issue === issue.id)
+    .slice()
+    .sort((a, b) => b.at.localeCompare(a.at));
+
+  const handleQuickAddCheck = (e, actionId) => {
+    e.preventDefault();
+    const text = (newCheckInputs[actionId] || '').trim();
+    if (!text) return;
+    onAddChecklistItem(actionId, text);
+    setNewCheckInputs((prev) => ({ ...prev, [actionId]: '' }));
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Breadcrumb & Title Header */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-700"
+          >
+            <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Issue
+          </button>
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            {manage && !locked && (
+              <>
+                <button
+                  onClick={() => onEditIssue(issue.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Edit3 className="h-3.5 w-3.5" /> Ubah Pemetaan Issue
+                </button>
+                <button
+                  onClick={() => onNewAction(issue.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-600 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Tambah Action &amp; PIC
+                </button>
+                <button
+                  onClick={() => onEvaluate(issue.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                >
+                  <TrendingUp className="h-3.5 w-3.5" /> Catat Evaluasi Hasil
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{issue.id}</span>
+          <PriorityBadge issue={issue} showScore scoreValue={computeIssueScore(issue)} />
+          <IssueStatusBadge status={issue.status} />
+          <SourceBadge sourceType={issue.sourceType} />
+          <CadenceBadge cadence={issue.cadence} />
+        </div>
+
+        <h1 className="mt-2.5 text-xl sm:text-2xl font-bold text-slate-900">{issue.title}</h1>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+          <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+            <MapPin className="h-3.5 w-3.5 text-teal-600" /> {issue.location}
+          </span>
+          <span>
+            Kategori: <strong className="text-slate-800">{issue.category}</strong>
+          </span>
+          <span>
+            Akar Masalah: <strong className="text-slate-800">{issue.rootCause || '—'}</strong>
+          </span>
+          <span>
+            Sumber Detail: <strong className="text-slate-800">{issue.sourceDetail || '—'}</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Main 2-Column Content */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Left 8 Columns */}
+        <div className="xl:col-span-8 space-y-6">
+          {/* Evidence & Business Target Card */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                1. Bukti Masalah &amp; Indikator Keberhasilan
+              </h2>
+              <p className="mt-2 text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                {issue.evidence}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <span className="text-[11px] font-semibold uppercase text-slate-500">Baseline Awal</span>
+                <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                  {issue.baseline} <span className="text-sm font-semibold text-slate-500">{issue.unit}</span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">{issue.metric}</div>
+              </div>
+
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3.5">
+                <span className="text-[11px] font-semibold uppercase text-indigo-700">Aktual Evaluasi Terbaru</span>
+                <div className="mt-1 text-2xl font-extrabold text-indigo-950">
+                  {prog.latestEval ? (
+                    <>
+                      {prog.latestEval.actual}{' '}
+                      <span className="text-sm font-semibold text-indigo-700">{issue.unit}</span>
+                    </>
+                  ) : (
+                    <span className="text-base font-bold text-slate-400">Belum diukur</span>
+                  )}
+                </div>
+                <div className="text-[11px] text-indigo-700 mt-0.5">
+                  {prog.latestEval
+                    ? prog.targetMet
+                      ? '✅ Target terukur tercapai'
+                      : `Progres dampak ${prog.outcomePct}% menuju target`
+                    : 'Catat evaluasi untuk mengukur dampak'}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3.5">
+                <span className="text-[11px] font-semibold uppercase text-emerald-800">
+                  Target ({issue.direction === 'up' ? 'Minimal ≥' : 'Maksimal ≤'})
+                </span>
+                <div className="mt-1 text-2xl font-extrabold text-emerald-900">
+                  {issue.target} <span className="text-sm font-semibold text-emerald-700">{issue.unit}</span>
+                </div>
+                <div className="text-[11px] text-emerald-700 mt-0.5">Ukuran hasil bisnis</div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 p-3.5 text-xs space-y-2">
+              <div>
+                <strong className="text-slate-800">Syarat Close Wajib:</strong>{' '}
+                <span className="text-slate-700">{issue.closeCriteria}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                    <span>Kemajuan Checklist Aktivitas ({prog.doneChecks}/{prog.totalChecks})</span>
+                    <span>{prog.checklistPct}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="h-full bg-teal-600 rounded-full" style={{ width: `${prog.checklistPct}%` }} />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                    <span>Pencapaian Dampak Indikator Bisnis</span>
+                    <span>{prog.outcomePct}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${prog.targetMet ? 'bg-emerald-500' : 'bg-indigo-500'}`}
+                      style={{ width: `${prog.outcomePct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Actions & PIC Open/Closed Checklists */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  2. Action Improvement &amp; Checklist per PIC ({actions.length} Action)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Setiap PIC tahu persis checklist mana yang belum selesai vs sudah close.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 no-print">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+                  {[
+                    ['all', `Semua (${prog.totalChecks})`],
+                    ['open', `Belum Close (${prog.openChecks})`],
+                    ['closed', `Sudah Close (${prog.doneChecks})`],
+                  ].map(([k, label]) => (
+                    <button
+                      key={k}
+                      onClick={() => setChecklistTab(k)}
+                      className={`rounded-md px-2.5 py-1 transition ${
+                        checklistTab === k ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {manage && !locked && (
+                  <button
+                    onClick={() => onNewAction(issue.id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Action
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {actions.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                Belum ada action improvement untuk issue ini. Tambahkan action beserta PIC, estimasi dampak, dan
+                checklist langkah kerja.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {actions.map((act) => {
+                  const pic = findUser(state.users, act.pic);
+                  const editable = canEditAction(issue, act, actor) && !locked;
+                  const doneCount = act.checklist.filter((c) => c.done).length;
+                  const openCount = act.checklist.length - doneCount;
+                  const visibleChecks = act.checklist.filter((c) =>
+                    checklistTab === 'open' ? !c.done : checklistTab === 'closed' ? c.done : true
+                  );
+
+                  return (
+                    <div
+                      key={act.id}
+                      className={`rounded-xl border p-4 transition ${
+                        act.status === 'blocked'
+                          ? 'border-rose-300 bg-rose-50/30'
+                          : act.status === 'done'
+                            ? 'border-emerald-200 bg-emerald-50/20'
+                            : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-bold text-slate-500">{act.id}</span>
+                            <QuadrantBadge action={act} />
+                            <ActionStatusBadge status={act.status} />
+                          </div>
+                          <h3 className="text-sm font-bold text-slate-900">{act.title}</h3>
+                          {act.expectedImpact && (
+                            <p className="text-xs text-slate-600">
+                              <strong className="text-slate-700">Target Dampak Action:</strong> {act.expectedImpact} (
+                              {IMPACT_LEVELS[act.impactLevel]?.label || 'Dampak Sedang'} ·{' '}
+                              {EFFORT_LEVELS[act.effortLevel]?.label || 'Usaha Sedang'})
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <DueBadge dateStr={act.due} done={act.status === 'done'} today={today} />
+                          {editable && (
+                            <button
+                              onClick={() => onEditAction(issue.id, act.id)}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 no-print"
+                            >
+                              Update Action
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 border-y border-slate-100 py-2">
+                        <span className="inline-flex items-center gap-1.5">
+                          PIC Penanggung Jawab: <strong className="text-slate-900">{pic.name}</strong>
+                          <RoleBadge role={pic.role} />
+                        </span>
+                        <span className="font-semibold">
+                          <span className="text-amber-700">{openCount} belum</span> ·{' '}
+                          <span className="text-emerald-700">{doneCount} close</span>
+                        </span>
+                      </div>
+
+                      {/* Checklist List */}
+                      <ul className="mt-3 divide-y divide-slate-100">
+                        {visibleChecks.length === 0 ? (
+                          <li className="py-2 text-xs text-slate-400 italic">
+                            Tidak ada item pada tab filter checklist ini.
+                          </li>
+                        ) : (
+                          visibleChecks.map((chk) => (
+                            <li key={chk.id} className="py-2 flex items-start justify-between gap-3">
+                              <label className="flex items-start gap-2.5 text-xs cursor-pointer flex-1">
+                                <input
+                                  type="checkbox"
+                                  checked={chk.done}
+                                  disabled={!editable}
+                                  onChange={(e) => onToggleChecklist(act.id, chk.id, e.target.checked)}
+                                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
+                                />
+                                <span className={chk.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}>
+                                  {chk.text}
+                                </span>
+                              </label>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  chk.done ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                                }`}
+                              >
+                                {chk.done ? 'CLOSE' : 'TERBUKA'}
+                              </span>
+                            </li>
+                          ))
+                        )}
+                      </ul>
+
+                      {/* Inline Quick Add Checklist */}
+                      {editable && (
+                        <form
+                          onSubmit={(e) => handleQuickAddCheck(e, act.id)}
+                          className="mt-2.5 flex items-center gap-2 no-print"
+                        >
+                          <input
+                            type="text"
+                            value={newCheckInputs[act.id] || ''}
+                            onChange={(e) =>
+                              setNewCheckInputs((prev) => ({ ...prev, [act.id]: e.target.value }))
+                            }
+                            placeholder="+ Tambah langkah checklist baru untuk PIC ini..."
+                            className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs focus:border-teal-600 focus:bg-white focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Tambah
+                          </button>
+                        </form>
+                      )}
+
+                      {act.blocker && (
+                        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900 flex items-start gap-2">
+                          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                          <div>
+                            <strong>Kendala / Blocker:</strong> {act.blocker}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span>
+                          <strong className="text-slate-700">Langkah Berikutnya:</strong>{' '}
+                          {act.nextStep || 'Belum dicatat'}
+                        </span>
+                        <span>Update terakhir: {formatDateTimeID(act.updatedAt)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Evaluation History & Metric Trend */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  3. Evaluasi Berkala &amp; Tren Perubahan Hasil ({evaluations.length} Siklus)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Mencatat perkembangan indikator dari Baseline ({issue.baseline} {issue.unit}) menuju Target (
+                  {issue.target} {issue.unit}).
+                </p>
+              </div>
+              {manage && !locked && (
+                <button
+                  onClick={() => onEvaluate(issue.id)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 no-print"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Catat Evaluasi
+                </button>
+              )}
+            </div>
+
+            {/* Visual Step Progression Strip */}
+            {chronologicalEvals.length > 0 && (
+              <div className="mb-4 flex items-center gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="rounded-md bg-white border border-slate-200 px-3 py-1.5 shrink-0">
+                  <div className="text-[10px] text-slate-500 uppercase font-semibold">Baseline</div>
+                  <div className="font-extrabold text-slate-800">
+                    {issue.baseline} {issue.unit}
+                  </div>
+                </div>
+                {chronologicalEvals.map((ev, idx) => {
+                  const met = isTargetMet(issue, ev);
+                  return (
+                    <React.Fragment key={ev.id}>
+                      <span className="text-slate-400 font-bold">→</span>
+                      <div
+                        className={`rounded-md border px-3 py-1.5 shrink-0 ${
+                          met ? 'bg-emerald-50 border-emerald-300' : 'bg-indigo-50 border-indigo-200'
+                        }`}
+                      >
+                        <div className="text-[10px] uppercase font-semibold text-slate-600">
+                          Evaluasi #{idx + 1} ({formatDateID(ev.createdAt.slice(0, 10))})
+                        </div>
+                        <div className={`font-extrabold ${met ? 'text-emerald-800' : 'text-indigo-900'}`}>
+                          {ev.actual} {issue.unit} {met ? '✅' : ''}
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+                <span className="text-slate-400 font-bold">→</span>
+                <div className="rounded-md bg-emerald-100/70 border border-emerald-300 px-3 py-1.5 shrink-0">
+                  <div className="text-[10px] text-emerald-800 uppercase font-semibold">Target</div>
+                  <div className="font-extrabold text-emerald-950">
+                    {issue.direction === 'up' ? '≥' : '≤'} {issue.target} {issue.unit}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {evaluations.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                Belum ada evaluasi tercatat. Lakukan evaluasi sesuai ritme <CadenceBadge cadence={issue.cadence} /> untuk
+                memastikan action benar-benar berdampak.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {evaluations.map((ev) => {
+                  const met = isTargetMet(issue, ev);
+                  const evActor = findUser(state.users, ev.actor);
+                  return (
+                    <div
+                      key={ev.id}
+                      className={`rounded-lg border-l-4 border p-4 ${
+                        met
+                          ? 'border-l-emerald-500 border-emerald-200 bg-emerald-50/30'
+                          : 'border-l-indigo-500 border-slate-200 bg-slate-50/60'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900">
+                          Aktual: {ev.actual} {issue.unit}{' '}
+                          <span className={met ? 'text-emerald-700' : 'text-amber-700'}>
+                            ({met ? 'Target Tercapai' : 'Belum Mencapai Target'})
+                          </span>
+                        </span>
+                        <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                          Keputusan:{' '}
+                          {ev.decision === 'request'
+                            ? 'Ajukan Close'
+                            : ev.decision === 'change'
+                              ? 'Revisi / Tambah Action'
+                              : 'Lanjutkan Action'}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-slate-700 leading-relaxed">{ev.observation}</p>
+                      <p className="mt-1.5 text-xs text-slate-600">
+                        <strong>Bukti Pengukuran:</strong> {ev.evidence}
+                      </p>
+                      <div className="mt-2 text-[11px] text-slate-500 flex flex-wrap justify-between gap-2">
+                        <span>
+                          Dievaluasi oleh <strong>{evActor.name}</strong> pada {formatDateTimeID(ev.createdAt)}
+                        </span>
+                        <span>Review berikutnya: {formatDateID(ev.nextReview)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right 4 Columns: Governance, Accountability & Audit Trail */}
+        <div className="xl:col-span-4 space-y-6">
+          {/* Accountability Card */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3 text-xs">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-teal-700" />
+              Akuntabilitas &amp; Jadwal
+            </h2>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-200">
+                <span className="text-[10px] uppercase font-semibold text-slate-500">Pemilik Issue</span>
+                <div className="mt-0.5 font-bold text-slate-900">{owner.name}</div>
+                <div className="text-[11px] text-slate-500">{owner.role}</div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-200">
+                <span className="text-[10px] uppercase font-semibold text-slate-500">Pemeriksa Close</span>
+                <div className="mt-0.5 font-bold text-slate-900">{reviewer.name}</div>
+                <div className="text-[11px] text-slate-500">{reviewer.role}</div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-500">Tenggat Target Issue</span>
+              <DueBadge dateStr={issue.due} done={issue.status === 'closed'} today={today} />
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-500">Evaluasi Berikutnya</span>
+              <div className="flex items-center gap-1.5">
+                <CadenceBadge cadence={issue.cadence} />
+                <DueBadge dateStr={issue.nextReview} done={issue.status === 'closed'} today={today} />
+              </div>
+            </div>
+            <div className="pt-1 text-[11px] text-slate-500">
+              Detail Skor Prioritas: Impact <strong>{issue.impact}</strong> · Urgency <strong>{issue.urgency}</strong> ·
+              Kesiapan <strong>{issue.readiness}</strong> · Effort <strong>{issue.effort}</strong> → Skor{' '}
+              <strong>{computeIssueScore(issue).toFixed(2)}</strong>
+            </div>
+          </section>
+
+          {/* Closing Control Gate */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+              Kontrol Verifikasi Penutupan (Close)
+            </h2>
+
+            {issue.status === 'closed' ? (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950">
+                  <div className="font-bold flex items-center gap-1.5 text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4" /> Issue Resmi Ditutup (Closed)
+                  </div>
+                  <p className="mt-1 text-emerald-900">
+                    Disetujui oleh <strong>{findUser(state.users, issue.closure?.approvedBy).name}</strong> pada{' '}
+                    {formatDateTimeID(issue.closure?.approvedAt)}.
+                  </p>
+                  <p className="mt-1.5 italic bg-white/70 rounded p-2 border border-emerald-200">
+                    "{issue.closure?.note}"
+                  </p>
+                </div>
+                {manage && (
+                  <button
+                    onClick={() => onDecision(issue.id, 'reopen')}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 no-print"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Buka Kembali Issue (Reopen)
+                  </button>
+                )}
+              </div>
+            ) : issue.status === 'review' ? (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5" /> Menunggu Verifikasi Pemeriksa
+                  </div>
+                  <p className="mt-1">
+                    Diajukan close oleh <strong>{findUser(state.users, issue.closure?.requestedBy).name}</strong>.
+                    Checklist dikunci selama proses verifikasi.
+                  </p>
+                </div>
+
+                {canApproveClose(issue, actor) && issue.closure?.requestedBy !== actor.id ? (
+                  <div className="flex gap-2 no-print">
+                    <button
+                      onClick={() => onDecision(issue.id, 'approve')}
+                      className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Setujui Close
+                    </button>
+                    <button
+                      onClick={() => onDecision(issue.id, 'reject')}
+                      className="flex-1 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      Kembalikan
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">
+                    Pemeriksa yang berwenang menyetujui adalah <strong>{reviewer.name}</strong> atau{' '}
+                    <strong>OM</strong> (pemohon tidak dapat menyetujui pengajuannya sendiri). Ubah peran aktif di
+                    header atas untuk melanjutkan pemeriksaan sesuai kewenangan.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                {closingErrors.length > 0 ? (
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                    <div className="font-semibold text-slate-700">Syarat sebelum dapat mengajukan Close:</div>
+                    <ul className="list-disc pl-4 space-y-1 text-slate-600">
+                      {closingErrors.map((err, i) => (
+                        <li key={i}>{err}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-emerald-900">
+                    Seluruh checklist selesai &amp; target evaluasi telah tercapai! Klik tombol di bawah untuk
+                    mengajukan verifikasi close.
+                  </div>
+                )}
+                {manage && (
+                  <button
+                    onClick={() => onEvaluate(issue.id)}
+                    className="w-full rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 no-print"
+                  >
+                    Catat Evaluasi / Ajukan Close
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Complete Documentation / Audit Log */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <History className="h-4 w-4 text-slate-600" />
+              Jejak Dokumentasi &amp; Riwayat ({issueLogs.length})
+            </h2>
+            {issueLogs.length === 0 ? (
+              <p className="text-xs text-slate-400">Belum ada riwayat perubahan.</p>
+            ) : (
+              <div className="relative border-l-2 border-slate-200 ml-2 pl-4 space-y-3.5 max-h-96 overflow-y-auto pr-1">
+                {issueLogs.map((log) => (
+                  <div key={log.id} className="relative text-xs">
+                    <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-white" />
+                    <div className="text-[11px] text-slate-500">
+                      {formatDateTimeID(log.at)} ·{' '}
+                      <strong className="text-slate-700">{findUser(state.users, log.actor).name}</strong>
+                    </div>
+                    <p className="mt-0.5 text-slate-800 leading-snug">{log.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

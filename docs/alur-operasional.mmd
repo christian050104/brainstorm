@@ -1,0 +1,37 @@
+flowchart TD
+    A([Buka aplikasi]) --> B["Pilih Peran Aktif sesuai PIC<br/>Saat ini masih simulasi, belum login"]
+    B --> C["Dashboard: pantau prioritas,<br/>tenggat, PIC, dan jadwal evaluasi"]
+    C --> D{"Issue sudah tercatat?"}
+    D -->|Belum| E["Catat issue dari data/tools atau interview<br/>Isi lokasi, pemilik, pemeriksa, baseline,<br/>target, tenggat, dan ritme evaluasi"]
+    E --> F["Issue berstatus Terbuka"]
+    D -->|Sudah| G["Cari dan buka detail issue<br/>Gunakan filter atau pagination 8 baris"]
+    F --> G
+    G --> H["Pengelola menyusun action improvement<br/>Tetapkan PIC, dampak, effort,<br/>tenggat, dan checklist"]
+    H --> I["PIC menjalankan action<br/>Update checklist dan langkah berikutnya"]
+    I --> J{"Ada blocker?"}
+    J -->|Ya| K["Catat kendala, tandai action Terhambat,<br/>dan eskalasi ke Koordinator / OM"]
+    K --> I
+    J -->|Tidak / Sudah teratasi| L["Pengelola mencatat evaluasi<br/>Daily / Weekly / Biweekly<br/>Isi aktual, pengamatan, dan bukti"]
+    L --> M{"Keputusan evaluasi"}
+    M -->|Lanjutkan| N["Tentukan jadwal evaluasi berikutnya<br/>setelah hari ini"]
+    N --> I
+    M -->|Revisi / Tambah action| H
+    M -->|Ajukan verifikasi close| O{"Semua action Selesai,<br/>checklist 100%, bukti ada,<br/>dan target tercapai?"}
+    O -->|Belum| P["Pengajuan belum dapat diproses<br/>Lengkapi action / perbaiki hasil"]
+    P --> I
+    O -->|Ya| Q["Menunggu Verifikasi Close<br/>Perubahan issue, action, dan checklist dikunci"]
+    Q --> R["Pemeriksa yang ditunjuk / OM / Management<br/>meninjau bukti dan hasil<br/>Pemeriksa harus berbeda dari pemohon"]
+    R --> S{"Disetujui?"}
+    S -->|Dikembalikan dengan catatan| H
+    S -->|Ya, disertai catatan| T["Closed: issue tuntas dan terdokumentasi"]
+    T --> U{"Masalah muncul kembali?"}
+    U -->|Ya| V["Pengelola membuka kembali issue<br/>dengan alasan dan evaluasi ulang"]
+    V --> H
+    U -->|Tidak| W([Selesai])
+
+    classDef main fill:#eef4fa,stroke:#245b96,color:#0b2d40;
+    classDef attention fill:#fff0f1,stroke:#d52c35,color:#0b2d40;
+    classDef done fill:#e7f5f3,stroke:#0b9188,color:#0b2d40;
+    class B,C,E,F,G,H,I,L,N,R,V main;
+    class K,P,Q attention;
+    class T,W done;
