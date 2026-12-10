@@ -1,15 +1,20 @@
 {
   "name": "momentum-ops-tracker",
   "private": true,
-  "version": "2.1.0",
-  "description": "Aplikasi Full-Stack React (Next.js App Router) untuk Tracking Operasional Collection: Issue Mapping -> Action Improvement -> Evaluasi Berkala & AI Reminder per PIC",
+  "version": "3.0.0",
+  "description": "Aplikasi Full-Stack React (Next.js) + Python FastAPI + MySQL 8.4 untuk Tracking Operasional Collection Area 1",
   "scripts": {
-    "dev": "next dev",
-    "dev:lan": "next dev -H 0.0.0.0",
-    "build": "next build",
-    "start": "next start",
-    "start:lan": "next start -H 0.0.0.0",
-    "test": "vitest run"
+    "dev": "node scripts/dev-stack.mjs",
+    "dev:lan": "node scripts/dev-stack.mjs --lan",
+    "dev:web": "next dev frontend",
+    "dev:api": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir backend",
+    "db:migrate": "python -m backend.app.seed",
+    "build": "next build frontend",
+    "start": "node scripts/dev-stack.mjs --prod",
+    "start:lan": "node scripts/dev-stack.mjs --prod --lan",
+    "test": "vitest run",
+    "test:backend": "python -m pytest backend/tests -q",
+    "test:all": "vitest run && python -m pytest backend/tests -q"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

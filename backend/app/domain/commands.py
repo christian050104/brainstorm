@@ -1,0 +1,576 @@
+"""Workspace commands: every change a user makes in the app is one command.
+
+The frontend sends ``{"type": "...", "payload": {...}}`` to ``POST /api/workspace/commands``.
+The server loads the latest workspace inside a locked transaction, applies the command here,
+validates the result and saves it. Because commands are applied to the *latest* data, two PICs
+can work at the same time without overwriting each other.
+
+Each command:
+  * checks permissions for the logged-in actor (never trusts the browser),
+  * stamps ids, timestamps and the actor itself,
+  * writes an audit log line, so the history cannot be forged.
+"""
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import math
+import secrets
+from typing import Any, Callable
+
+from ..core.config import local_today
+from ..core.errors import ApiError
+from .rules import (
+    VALID_ACTION_STATUS,
+    can_approve_close,
+    can_edit_action,
+    can_manage_issue,
+    get_closing_errors,
+    is_super_admin,
+    valid_day,
+)
+
+LOCKED_STATUSES = ("review", "closed")
+IMPACT_LEVELS = ("high", "medium", "low")
+EFFORT_LEVELS = ("low", "medium", "high")
+EVAL_DECISIONS = ("continue", "change", "request")
+MAX_TEXT = 4000
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _uid(prefix: str) -> str:
+    stamp = format(int(dt.datetime.now().timestamp() * 1000), "X")
+    return f"{prefix}-{stamp}-{secrets.token_hex(2).upper()}"
+
+
+def _text(payload: dict[str, Any], key: str, *, required: bool = False, label: str | None = None, max_len: int = MAX_TEXT) -> str:
+    value = str(payload.get(key) or "").strip()
+    if required and not value:
+        raise ApiError(f"{label or key} wajib diisi.", 400, field=key)
+    if len(value) > max_len:
+        raise ApiError(f"{label or key} terlalu panjang (maksimal {max_len} karakter).", 400, field=key)
+    return value
+
+
+def _number(payload: dict[str, Any], key: str, label: str) -> float | int:
+    try:
+        value = float(payload.get(key))
+    except (TypeError, ValueError):
+        raise ApiError(f"{label} harus berupa angka.", 400, field=key)
+    if not math.isfinite(value):
+        raise ApiError(f"{label} harus berupa angka.", 400, field=key)
+    return int(value) if value.is_integer() else value
+
+
+def _score(payload: dict[str, Any], key: str, label: str) -> int:
+    try:
+        value = int(payload.get(key))
+    except (TypeError, ValueError):
+        raise ApiError(f"Skor {label} harus 1–5.", 400, field=key)
+    if not 1 <= value <= 5:
+        raise ApiError(f"Skor {label} harus 1–5.", 400, field=key)
+    return value
+
+
+def _day(payload: dict[str, Any], key: str, label: str) -> str:
+    value = str(payload.get(key) or "")
+    if not valid_day(value):
+        raise ApiError(f"Tanggal {label} tidak valid.", 400, field=key)
+    return value
+
+
+def _find(items: list[dict[str, Any]], item_id: str, label: str) -> dict[str, Any]:
+    for item in items:
+        if item["id"] == item_id:
+            return item
+    raise ApiError(f"{label} tidak ditemukan. Data mungkin sudah diubah pengguna lain; muat ulang halaman.", 404)
+
+
+def _active_user_ids(ws: dict[str, Any]) -> set[str]:
+    return {u["id"] for u in ws["users"] if u.get("isActive", True)}
+
+
+def _user_name(ws: dict[str, Any], user_id: str) -> str:
+    for u in ws["users"]:
+        if u["id"] == user_id:
+            return u["name"]
+    return user_id
+
+
+def _next_seq_id(items: list[dict[str, Any]], prefix: str) -> str:
+    """ISS-061, ACT-051 ... computed from the highest existing number (safe after deletes)."""
+    highest = 0
+    for item in items:
+        parts = str(item["id"]).split("-")
+        if len(parts) == 2 and parts[0] == prefix and parts[1].isdigit():
+            highest = max(highest, int(parts[1]))
+    return f"{prefix}-{highest + 1:03d}"
+
+
+def _log(ws: dict[str, Any], issue_id: str, actor: dict[str, Any], text: str, now: str) -> None:
+    ws["logs"].append({"id": _uid("LOG"), "issue": issue_id, "actor": actor["id"], "text": text, "at": now})
+
+
+def _refresh_issue_status(ws: dict[str, Any], issue: dict[str, Any]) -> None:
+    """Open/active/blocked issues follow their actions: any blocked action => issue blocked."""
+    if issue["status"] not in ("open", "active", "blocked"):
+        return
+    actions = [a for a in ws["actions"] if a["issue"] == issue["id"]]
+    if not actions:
+        return
+    issue["status"] = "blocked" if any(a["status"] == "blocked" for a in actions) else "active"
+
+
+def _ensure_unlocked(issue: dict[str, Any]) -> None:
+    if issue["status"] in LOCKED_STATUSES:
+        raise ApiError(f"Issue {issue['id']} sedang diverifikasi atau sudah Closed; perubahan dikunci.", 409)
+
+
+# --------------------------------------------------------------------------- issues
+
+
+ISSUE_TEXT_FIELDS = {
+    "title": "Judul issue",
+    "category": "Kategori",
+    "location": "Lokasi",
+    "sourceType": "Sumber temuan",
+    "sourceDetail": "Detail sumber",
+    "rootCause": "Akar masalah",
+    "evidence": "Bukti temuan",
+    "metric": "Indikator",
+    "unit": "Satuan",
+    "closeCriteria": "Kriteria close",
+}
+
+
+def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for key, label in ISSUE_TEXT_FIELDS.items():
+        fields[key] = _text(payload, key, required=key not in ("sourceDetail",), label=label)
+    fields["sourceDetail"] = fields["sourceDetail"] or "Data & Observasi Operasional"
+
+    active = _active_user_ids(ws)
+    owner, reviewer = str(payload.get("owner") or ""), str(payload.get("reviewer") or "")
+    if owner not in active:
+        raise ApiError("PIC pemilik issue tidak ditemukan atau tidak aktif.", 400, field="owner")
+    if reviewer not in active:
+        raise ApiError("Pemeriksa close tidak ditemukan atau tidak aktif.", 400, field="reviewer")
+    if owner == reviewer:
+        raise ApiError("Pemilik issue dan pemeriksa close harus orang yang berbeda.", 400, field="reviewer")
+    fields["owner"], fields["reviewer"] = owner, reviewer
+
+    fields["baseline"] = _number(payload, "baseline", "Baseline")
+    fields["target"] = _number(payload, "target", "Target")
+    direction = payload.get("direction")
+    if direction not in ("up", "down"):
+        raise ApiError("Arah target tidak valid.", 400, field="direction")
+    fields["direction"] = direction
+    if fields["baseline"] == fields["target"]:
+        raise ApiError("Target harus berbeda dari baseline.", 400, field="target")
+
+    fields["due"] = _day(payload, "due", "target selesai")
+    fields["nextReview"] = _day(payload, "nextReview", "evaluasi berikutnya")
+    try:
+        cadence = int(payload.get("cadence"))
+    except (TypeError, ValueError):
+        cadence = 0
+    if cadence not in (1, 7, 14):
+        raise ApiError("Ritme evaluasi harus Daily, Weekly, atau Biweekly.", 400, field="cadence")
+    fields["cadence"] = cadence
+    for key, label in (("impact", "dampak"), ("urgency", "urgensi"), ("readiness", "kesiapan"), ("effort", "usaha")):
+        fields[key] = _score(payload, key, label)
+    return fields
+
+
+def cmd_issue_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    issue_id = payload.get("issueId")
+    fields = _clean_issue_fields(ws, payload.get("fields") or {})
+
+    if issue_id:
+        issue = _find(ws["issues"], issue_id, "Issue")
+        if not can_manage_issue(issue, actor):
+            raise ApiError("Anda tidak memiliki akses mengubah pemetaan issue ini.", 403)
+        _ensure_unlocked(issue)
+        reason = _text(payload, "reason", required=True, label="Alasan perubahan", max_len=500)
+        issue.update(fields)
+        issue["updatedAt"] = now
+        _log(ws, issue_id, actor, f"Pemetaan issue diperbarui. Alasan: {reason}", now)
+        return {"issueId": issue_id}
+
+    # Anyone on the team may map a new issue (findings come from data, SPV, TL and agent interviews).
+    new_id = _next_seq_id(ws["issues"], "ISS")
+    ws["issues"].insert(
+        0,
+        {**fields, "id": new_id, "status": "open", "createdAt": now, "updatedAt": now, "closure": None},
+    )
+    _log(
+        ws,
+        new_id,
+        actor,
+        f"Issue baru dipetakan ({fields['location']}); baseline {fields['baseline']} {fields['unit']} → target {fields['target']} {fields['unit']}.",
+        now,
+    )
+    return {"issueId": new_id}
+
+
+def cmd_issue_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    if actor.get("role") not in ("Admin", "OM", "Analyst"):
+        raise ApiError("Hanya Admin, OM, atau Analyst yang dapat menghapus issue.", 403)
+    issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
+    if issue["status"] == "closed":
+        raise ApiError("Issue Closed adalah arsip resmi dan tidak dapat dihapus.", 409)
+    _text(payload, "reason", required=True, label="Alasan penghapusan", max_len=500)
+    iid = issue["id"]
+    ws["issues"] = [i for i in ws["issues"] if i["id"] != iid]
+    ws["actions"] = [a for a in ws["actions"] if a["issue"] != iid]
+    ws["evaluations"] = [e for e in ws["evaluations"] if e["issue"] != iid]
+    ws["logs"] = [lg for lg in ws["logs"] if lg["issue"] != iid]
+    return {"deletedIssueId": iid}
+
+
+# --------------------------------------------------------------------------- actions
+
+
+def _clean_checklist(raw: Any, existing: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        raise ApiError("Checklist tidak valid.", 400, field="checklist")
+    known = {c["id"]: c for c in (existing or [])}
+    cleaned: list[dict[str, Any]] = []
+    seen_text: set[str] = set()
+    seen_id: set[str] = set()
+    for item in raw:
+        text = str((item or {}).get("text") or "").strip()
+        if not text:
+            continue
+        if len(text) > 500:
+            raise ApiError("Item checklist maksimal 500 karakter.", 400, field="checklist")
+        if text.lower() in seen_text:
+            raise ApiError("Item checklist tidak boleh kembar dalam satu action.", 400, field="checklist")
+        cid = str((item or {}).get("id") or "")
+        if not cid or cid in seen_id or (cid not in known and not cid.startswith("CHK")):
+            cid = _uid("CHK")
+        seen_text.add(text.lower())
+        seen_id.add(cid)
+        cleaned.append({"id": cid, "text": text, "done": bool((item or {}).get("done"))})
+    if not cleaned:
+        raise ApiError("Tambahkan minimal 1 item checklist untuk PIC.", 400, field="checklist")
+    return cleaned
+
+
+def cmd_action_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
+    _ensure_unlocked(issue)
+    action_id = payload.get("actionId")
+    existing = _find(ws["actions"], action_id, "Action") if action_id else None
+    if existing and existing["issue"] != issue["id"]:
+        raise ApiError("Action tidak termasuk dalam issue ini.", 400)
+
+    if existing:
+        if not can_edit_action(issue, existing, actor):
+            raise ApiError("Anda hanya dapat memperbarui action milik Anda sendiri.", 403)
+    elif not can_manage_issue(issue, actor):
+        raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat menambah action.", 403)
+
+    raw = payload.get("fields") or {}
+    title = _text(raw, "title", required=True, label="Judul action", max_len=300)
+    pic = str(raw.get("pic") or "")
+    if pic not in _active_user_ids(ws):
+        raise ApiError("PIC action tidak ditemukan atau tidak aktif.", 400, field="pic")
+    # A PIC who is not a manager may update progress but cannot hand the action to someone else.
+    if existing and pic != existing["pic"] and not can_manage_issue(issue, actor):
+        raise ApiError("Hanya pemilik issue atau manajer yang dapat memindahkan PIC action.", 403)
+    status = raw.get("status") or "todo"
+    if status not in VALID_ACTION_STATUS:
+        raise ApiError("Status action tidak valid.", 400, field="status")
+    impact = raw.get("impactLevel") or "medium"
+    effort = raw.get("effortLevel") or "medium"
+    if impact not in IMPACT_LEVELS or effort not in EFFORT_LEVELS:
+        raise ApiError("Level dampak atau usaha tidak valid.", 400)
+    checklist = _clean_checklist(raw.get("checklist"), existing["checklist"] if existing else None)
+    blocker = _text(raw, "blocker", label="Kendala", max_len=1000)
+    if status == "blocked" and not blocker:
+        raise ApiError("Wajib mengisi detail kendala jika status action Terhambat.", 400, field="blocker")
+    if status == "done" and any(not c["done"] for c in checklist):
+        raise ApiError("Seluruh checklist harus dicentang sebelum action ditandai Selesai.", 400, field="status")
+
+    fields = {
+        "title": title,
+        "pic": pic,
+        "due": _day(raw, "due", "tenggat action"),
+        "status": status,
+        "impactLevel": impact,
+        "effortLevel": effort,
+        "expectedImpact": _text(raw, "expectedImpact", max_len=1000) or "Mendukung pencapaian target indikator issue.",
+        "blocker": blocker,
+        "nextStep": _text(raw, "nextStep", required=True, label="Langkah berikutnya", max_len=1000),
+        "checklist": checklist,
+        "updatedAt": now,
+    }
+
+    if existing:
+        reason = _text(payload, "reason", required=True, label="Ringkasan update", max_len=500)
+        existing.update(fields)
+        new_id = existing["id"]
+        text = f"Action diperbarui ({new_id} · {title}): {reason}"
+    else:
+        new_id = _next_seq_id(ws["actions"], "ACT")
+        ws["actions"].append({**fields, "id": new_id, "issue": issue["id"]})
+        text = f'Action baru ditambahkan ({new_id}): "{title}" dengan PIC {_user_name(ws, pic)}.'
+
+    _refresh_issue_status(ws, issue)
+    issue["updatedAt"] = now
+    _log(ws, issue["id"], actor, text, now)
+    return {"actionId": new_id}
+
+
+def cmd_action_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    action = _find(ws["actions"], str(payload.get("actionId") or ""), "Action")
+    issue = _find(ws["issues"], action["issue"], "Issue")
+    if not can_manage_issue(issue, actor):
+        raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat menghapus action.", 403)
+    _ensure_unlocked(issue)
+    reason = _text(payload, "reason", required=True, label="Alasan penghapusan", max_len=500)
+    ws["actions"] = [a for a in ws["actions"] if a["id"] != action["id"]]
+    remaining = [a for a in ws["actions"] if a["issue"] == issue["id"]]
+    if not remaining and issue["status"] in ("active", "blocked"):
+        issue["status"] = "open"
+    else:
+        _refresh_issue_status(ws, issue)
+    issue["updatedAt"] = now
+    _log(ws, issue["id"], actor, f'Action {action["id"]} "{action["title"]}" dihapus. Alasan: {reason}', now)
+    return {"deletedActionId": action["id"]}
+
+
+def _editable_action(ws: dict[str, Any], action_id: str, actor: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    action = _find(ws["actions"], action_id, "Action")
+    issue = _find(ws["issues"], action["issue"], "Issue")
+    _ensure_unlocked(issue)
+    if not can_edit_action(issue, action, actor):
+        raise ApiError("Anda tidak memiliki akses mengubah checklist action ini.", 403)
+    return action, issue
+
+
+def cmd_checklist_toggle(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    action, issue = _editable_action(ws, str(payload.get("actionId") or ""), actor)
+    check = _find(action["checklist"], str(payload.get("checkId") or ""), "Item checklist")
+    done = bool(payload.get("done"))
+    if check["done"] == done:
+        return {"unchanged": True}
+    check["done"] = done
+    if action["status"] == "done" and not done:
+        action["status"] = "doing"
+    elif action["status"] == "todo" and done:
+        action["status"] = "doing"
+    action["updatedAt"] = now
+    if issue["status"] == "open":
+        issue["status"] = "active"
+    issue["updatedAt"] = now
+    _log(ws, issue["id"], actor, f'Checklist {"selesai (close)" if done else "dibuka kembali"}: "{check["text"]}" ({action["id"]}).', now)
+    all_done = all(c["done"] for c in action["checklist"])
+    return {"allChecklistDone": all_done, "actionStatus": action["status"]}
+
+
+def cmd_checklist_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    action, issue = _editable_action(ws, str(payload.get("actionId") or ""), actor)
+    text = _text(payload, "text", required=True, label="Langkah checklist", max_len=500)
+    if any(c["text"].lower() == text.lower() for c in action["checklist"]):
+        raise ApiError("Langkah checklist dengan teks tersebut sudah ada.", 409, field="text")
+    action["checklist"].append({"id": _uid("CHK"), "text": text, "done": False})
+    if action["status"] == "done":
+        action["status"] = "doing"
+    action["updatedAt"] = now
+    issue["updatedAt"] = now
+    _log(ws, issue["id"], actor, f'Item checklist baru ditambahkan pada {action["id"]}: "{text}".', now)
+    return {}
+
+
+def cmd_action_status(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    """Quick progress update from the PIC task card: status + blocker + next step, without the full form."""
+    action, issue = _editable_action(ws, str(payload.get("actionId") or ""), actor)
+    status = payload.get("status")
+    if status not in VALID_ACTION_STATUS:
+        raise ApiError("Status action tidak valid.", 400, field="status")
+    blocker = _text(payload, "blocker", label="Kendala", max_len=1000)
+    next_step = _text(payload, "nextStep", label="Langkah berikutnya", max_len=1000) or action.get("nextStep") or ""
+    if status == "blocked" and not blocker:
+        raise ApiError("Tuliskan kendala agar SPV/OM bisa membantu eskalasi.", 400, field="blocker")
+    if status == "done" and any(not c["done"] for c in action["checklist"]):
+        raise ApiError("Centang seluruh checklist terlebih dahulu sebelum menandai action Selesai.", 400, field="status")
+    previous = action["status"]
+    action.update({"status": status, "blocker": blocker if status == "blocked" else "", "nextStep": next_step, "updatedAt": now})
+    _refresh_issue_status(ws, issue)
+    issue["updatedAt"] = now
+    labels = {"todo": "Belum Mulai", "doing": "Sedang Dikerjakan", "blocked": "Terhambat", "done": "Selesai"}
+    note = f" Kendala: {blocker}." if status == "blocked" else ""
+    _log(ws, issue["id"], actor, f"Status {action['id']} diubah {labels[previous]} → {labels[status]}.{note}", now)
+    return {}
+
+
+# --------------------------------------------------------------------------- evaluation & closing
+
+
+def cmd_evaluation_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
+    if not can_manage_issue(issue, actor):
+        raise ApiError("Evaluasi hanya dapat dicatat oleh pemilik issue, Analyst, OM, atau Admin.", 403)
+    _ensure_unlocked(issue)
+    actual = _number(payload, "actual", "Nilai aktual")
+    today = local_today()
+    next_review = _day(payload, "nextReview", "evaluasi berikutnya")
+    if next_review <= today:
+        raise ApiError("Jadwal evaluasi berikutnya harus setelah hari ini.", 400, field="nextReview")
+    observation = _text(payload, "observation", required=True, label="Catatan pengamatan")
+    evidence = _text(payload, "evidence", required=True, label="Bukti pengukuran")
+    decision = payload.get("decision")
+    if decision not in EVAL_DECISIONS:
+        raise ApiError("Keputusan evaluasi tidak valid.", 400, field="decision")
+
+    eval_id = _uid("EVA")
+    ws["evaluations"].append(
+        {
+            "id": eval_id,
+            "issue": issue["id"],
+            "actual": actual,
+            "observation": observation,
+            "evidence": evidence,
+            "decision": decision,
+            "nextReview": next_review,
+            "actor": actor["id"],
+            "createdAt": now,
+        }
+    )
+    if decision == "request":
+        errors = get_closing_errors(ws, issue["id"])
+        if errors:
+            raise ApiError(" ".join(errors), 400)
+        issue["status"] = "review"
+        issue["closure"] = {"requestedBy": actor["id"], "requestedAt": now, "evaluation": eval_id}
+    else:
+        actions = [a for a in ws["actions"] if a["issue"] == issue["id"]]
+        issue["status"] = "blocked" if any(a["status"] == "blocked" for a in actions) else ("active" if actions else issue["status"])
+    issue["nextReview"] = next_review
+    issue["updatedAt"] = now
+    decision_text = {"request": "ajukan verifikasi close", "change": "revisi/tambah action", "continue": "lanjutkan action"}[decision]
+    _log(ws, issue["id"], actor, f"Evaluasi dicatat: aktual {actual} {issue['unit']}; keputusan {decision_text}.", now)
+    return {"evaluationId": eval_id}
+
+
+def cmd_issue_decide(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
+    kind = payload.get("kind")
+    note = _text(payload, "note", required=True, label="Catatan keputusan", max_len=1000)
+    requested_by = (issue.get("closure") or {}).get("requestedBy")
+    today = local_today()
+
+    if kind == "approve":
+        if issue["status"] != "review":
+            raise ApiError("Issue belum berstatus menunggu verifikasi close.", 409)
+        if not can_approve_close(issue, actor):
+            raise ApiError("Hanya pemeriksa yang ditunjuk, OM, Management, atau Admin yang dapat menyetujui close.", 403)
+        if requested_by == actor["id"]:
+            raise ApiError("Pemohon close dan pemberi persetujuan harus orang yang berbeda.", 403)
+        errors = get_closing_errors(ws, issue["id"])
+        if errors:
+            raise ApiError(" ".join(errors), 400)
+        issue["status"] = "closed"
+        issue["closure"] = {**(issue.get("closure") or {}), "approvedBy": actor["id"], "approvedAt": now, "note": note}
+        _log(ws, issue["id"], actor, f"Close disetujui resmi: {note}", now)
+    elif kind == "reject":
+        if issue["status"] != "review":
+            raise ApiError("Issue belum menunggu verifikasi close.", 409)
+        if not can_approve_close(issue, actor) or requested_by == actor["id"]:
+            raise ApiError("Hanya pemeriksa yang berbeda dari pemohon yang dapat mengembalikan pengajuan.", 403)
+        issue.update({"status": "active", "closure": None, "nextReview": today})
+        _refresh_issue_status(ws, issue)
+        _log(ws, issue["id"], actor, f"Pengajuan close dikembalikan untuk tindak lanjut: {note}", now)
+    elif kind == "reopen":
+        if issue["status"] != "closed":
+            raise ApiError("Hanya issue Closed yang dapat dibuka kembali.", 409)
+        if not can_manage_issue(issue, actor):
+            raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat membuka kembali.", 403)
+        issue.update({"status": "active", "closure": None, "nextReview": today})
+        _refresh_issue_status(ws, issue)
+        _log(ws, issue["id"], actor, f"Issue dibuka kembali (Reopen): {note}", now)
+    else:
+        raise ApiError("Jenis keputusan tidak dikenal.", 400)
+    issue["updatedAt"] = now
+    return {}
+
+
+# --------------------------------------------------------------------------- reminders & admin
+
+
+def cmd_reminder_log(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    issue_ids = payload.get("issueIds")
+    if not isinstance(issue_ids, list) or not issue_ids or len(issue_ids) > 200:
+        raise ApiError("Daftar issue pengingat tidak valid.", 400)
+    target = _text(payload, "targetLabel", required=True, label="Penerima pengingat", max_len=200)
+    known = {i["id"] for i in ws["issues"]}
+    logged = 0
+    for iid in dict.fromkeys(str(x) for x in issue_ids):
+        if iid in known:
+            _log(ws, iid, actor, f"Pengingat disampaikan kepada {target} oleh {actor['name']}.", now)
+            logged += 1
+    return {"logged": logged}
+
+
+def cmd_attachment_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    attachments = ws.setdefault("attachments", [])
+    att = _find(attachments, str(payload.get("attachmentId") or ""), "Lampiran")
+    issue = _find(ws["issues"], att["issue"], "Issue")
+    if issue["status"] == "closed":
+        raise ApiError("Issue Closed adalah arsip resmi; lampiran buktinya tidak dapat dihapus.", 409)
+    if att.get("uploadedBy") != actor["id"] and not can_manage_issue(issue, actor):
+        raise ApiError("Lampiran hanya dapat dihapus oleh pengunggah atau pengelola issue.", 403)
+    ws["attachments"] = [a for a in attachments if a["id"] != att["id"]]
+    _log(ws, issue["id"], actor, f"Lampiran bukti dihapus: {att.get('fileName') or att['id']}.", now)
+    return {"deletedAttachmentId": att["id"]}
+
+
+def cmd_workspace_replace(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    """Admin only: import a JSON snapshot, restore the sample data, or start with an empty workspace.
+
+    The team list (users) is never replaced here; accounts are managed in Manajemen Akun & Tim.
+    """
+    if not is_super_admin(actor):
+        raise ApiError("Hanya Admin yang dapat mengimpor, memulihkan, atau mengosongkan workspace.", 403)
+    mode = payload.get("mode")
+    if mode == "clean":
+        ws.update({"issues": [], "actions": [], "evaluations": [], "logs": [], "demo": False})
+        return {"mode": mode}
+    incoming = payload.get("workspace")
+    if mode not in ("import", "sample") or not isinstance(incoming, dict):
+        raise ApiError("Mode atau isi workspace tidak valid.", 400)
+    for key in ("issues", "actions", "evaluations", "logs"):
+        if not isinstance(incoming.get(key), list):
+            raise ApiError(f'Koleksi "{key}" pada file tidak valid.', 400)
+    ws.update({key: copy.deepcopy(incoming[key]) for key in ("issues", "actions", "evaluations", "logs")})
+    ws["demo"] = mode == "sample"
+    return {"mode": mode, "issues": len(ws["issues"])}
+
+
+COMMANDS: dict[str, Callable[[dict[str, Any], dict[str, Any], dict[str, Any], str], dict[str, Any]]] = {
+    "issue.save": cmd_issue_save,
+    "issue.delete": cmd_issue_delete,
+    "issue.decide": cmd_issue_decide,
+    "action.save": cmd_action_save,
+    "action.delete": cmd_action_delete,
+    "action.status": cmd_action_status,
+    "checklist.toggle": cmd_checklist_toggle,
+    "checklist.add": cmd_checklist_add,
+    "evaluation.add": cmd_evaluation_add,
+    "reminder.log": cmd_reminder_log,
+    "attachment.delete": cmd_attachment_delete,
+    "workspace.replace": cmd_workspace_replace,
+}
+
+
+def apply_command(ws: dict[str, Any], command_type: str, payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
+    handler = COMMANDS.get(command_type)
+    if not handler:
+        raise ApiError(f"Perintah tidak dikenal: {command_type}", 400)
+    if not isinstance(payload, dict):
+        raise ApiError("Isi perintah tidak valid.", 400)
+    return handler(ws, payload, actor, now)

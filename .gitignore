@@ -2,6 +2,9 @@ node_modules/
 .next/
 .next-dev/
 out/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 .DS_Store
 *.log
 .env
@@ -9,3 +12,6 @@ out/
 
 # Generated local exports
 reports/
+
+# Evidence files uploaded in the app (back up together with the database)
+storage/

@@ -1,0 +1,197 @@
+"""Skenario alur kerja lengkap per peran (database test).
+
+Satu issue dibawa dari awal sampai Closed oleh orang-orang yang berbeda, lalu setiap aksi
+yang TIDAK boleh dilakukan peran tertentu dicoba dan harus ditolak dengan pesan yang jelas.
+Jalankan dengan `pytest backend/tests/test_role_flows.py -s` untuk melihat laporan langkahnya.
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+from backend.app.core.config import local_today
+
+REPORT: list[str] = []
+
+
+def _day(offset: int) -> str:
+    return (dt.date.fromisoformat(local_today()) + dt.timedelta(days=offset)).isoformat()
+
+
+def cmd(client, type_, payload):
+    return client.post("/api/workspace/commands", json={"type": type_, "payload": payload})
+
+
+def step(who: str, what: str, res, expect: int, expect_text: str | None = None):
+    body = res.json() if res.headers.get("content-type", "").startswith("application/json") else {}
+    msg = body.get("error") or body.get("message") or body.get("detail") or ""
+    ok = res.status_code == expect and (expect_text is None or expect_text.lower() in str(msg).lower())
+    REPORT.append(f"{'OK  ' if ok else 'GAGAL'} [{who:8}] {what} -> {res.status_code}" + (f" · {msg}" if msg and res.status_code >= 400 else ""))
+    assert ok, f"{who}: {what} -> {res.status_code} {body}"
+    return body.get("result", body) if isinstance(body, dict) else body
+
+
+ISSUE_FIELDS = {
+    "title": "Permintaan SDM lokasi A tidak ditindaklanjuti",
+    "category": "SDM",
+    "location": "Medan - Lokasi A",
+    "sourceType": "Data",
+    "rootCause": "Permintaan tidak punya PIC dan tidak ada pengingat",
+    "evidence": "Permintaan 3 agent belum terpenuhi 14 hari",
+    "metric": "Agent terpenuhi",
+    "unit": "agent",
+    "closeCriteria": "3 agent aktif dan bukti absensi",
+    "owner": "koord-harry",
+    "reviewer": "mgmt-firdaus",
+    "baseline": 0,
+    "target": 3,
+    "direction": "up",
+    "cadence": 7,
+    "impact": 4,
+    "urgency": 4,
+    "readiness": 3,
+    "effort": 2,
+}
+
+
+def _issue_payload(**over):
+    fields = {**ISSUE_FIELDS, "due": _day(20), "nextReview": _day(7), **over}
+    return {"fields": fields}
+
+
+def test_full_lifecycle_and_permissions(login):
+    jolly, harry, rahmat, apul = login("jolly"), login("harry"), login("rahmat"), login("apul")
+    firdaus, jhon, admin = login("firdaus"), login("jhon"), login("admin")
+
+    # 1. Pemetaan issue: semua orang tim boleh memetakan temuan.
+    body = step("apul", "TL memetakan temuan baru (semua orang boleh)", cmd(apul, "issue.save", _issue_payload(owner="leader-apul")), 200)
+    apul_issue = body["issueId"]
+    body = step("jolly", "OM memetakan issue SDM (owner Harry, reviewer Firdaus)", cmd(jolly, "issue.save", _issue_payload()), 200)
+    iid = body["issueId"]
+    step("jolly", "owner = reviewer ditolak", cmd(jolly, "issue.save", _issue_payload(reviewer="koord-harry")), 400, "berbeda")
+    step("jolly", "target = baseline ditolak", cmd(jolly, "issue.save", _issue_payload(target=0)), 400, "target")
+    step("jolly", "judul kosong ditolak", cmd(jolly, "issue.save", _issue_payload(title="")), 400, "wajib")
+
+    # 2. Edit & hapus issue
+    step("rahmat", "Support (bukan owner) edit issue Harry", cmd(rahmat, "issue.save", {**_issue_payload(), "issueId": iid, "reason": "x"}), 403)
+    step("harry", "owner edit issue tanpa alasan ditolak", cmd(harry, "issue.save", {**_issue_payload(), "issueId": iid}), 400, "alasan")
+    step("harry", "owner edit issue dengan alasan", cmd(harry, "issue.save", {**_issue_payload(), "issueId": iid, "reason": "rapikan target"}), 200)
+    step("rahmat", "Support hapus issue", cmd(rahmat, "issue.delete", {"issueId": apul_issue, "reason": "x"}), 403)
+    step("harry", "SPV hapus issue", cmd(harry, "issue.delete", {"issueId": apul_issue, "reason": "x"}), 403)
+    step("jhon", "Analyst hapus issue tanpa alasan", cmd(jhon, "issue.delete", {"issueId": apul_issue}), 400, "alasan")
+    step("jhon", "Analyst hapus issue (dengan alasan)", cmd(jhon, "issue.delete", {"issueId": apul_issue, "reason": "duplikat"}), 200)
+
+    # 3. Action improvement
+    action_fields = {
+        "title": "Kirim ulang permintaan SDM ke HC",
+        "pic": "admin-rahmat",
+        "due": _day(5),
+        "status": "todo",
+        "impactLevel": "high",
+        "effortLevel": "low",
+        "nextStep": "Siapkan form permintaan",
+        "checklist": [{"text": "Form permintaan terkirim"}, {"text": "HC konfirmasi terima"}],
+    }
+    step("rahmat", "PIC non-manager menambah action", cmd(rahmat, "action.save", {"issueId": iid, "fields": action_fields}), 403)
+    step("harry", "action tanpa checklist ditolak", cmd(harry, "action.save", {"issueId": iid, "fields": {**action_fields, "checklist": []}}), 400, "checklist")
+    body = step("harry", "owner menambah action untuk Rahmat", cmd(harry, "action.save", {"issueId": iid, "fields": action_fields}), 200)
+    aid = body["actionId"]
+
+    ws = harry.get("/api/workspace").json()["workspace"]
+    action = next(a for a in ws["actions"] if a["id"] == aid)
+    c1, c2 = action["checklist"][0]["id"], action["checklist"][1]["id"]
+
+    # 4. PIC bekerja
+    step("apul", "TL lain mencentang checklist milik Rahmat", cmd(apul, "checklist.toggle", {"actionId": aid, "checkId": c1, "done": True}), 403)
+    step("apul", "TL lain mengubah status action Rahmat", cmd(apul, "action.status", {"actionId": aid, "status": "doing"}), 403)
+    step("rahmat", "PIC mencentang checklist 1", cmd(rahmat, "checklist.toggle", {"actionId": aid, "checkId": c1, "done": True}), 200)
+    step("rahmat", "status Terhambat tanpa kendala ditolak", cmd(rahmat, "action.status", {"actionId": aid, "status": "blocked"}), 400, "kendala")
+    step("rahmat", "status Terhambat + kendala", cmd(rahmat, "action.status", {"actionId": aid, "status": "blocked", "blocker": "HC belum merespons"}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    assert next(i for i in ws["issues"] if i["id"] == iid)["status"] == "blocked", "issue harus ikut Terhambat"
+    REPORT.append("OK   [sistem  ] status issue otomatis ikut Terhambat saat ada action terhambat")
+    step("rahmat", "tandai Selesai padahal checklist belum lengkap", cmd(rahmat, "action.status", {"actionId": aid, "status": "done"}), 400, "checklist")
+    step("rahmat", "PIC memindahkan PIC ke orang lain", cmd(rahmat, "action.save", {"issueId": iid, "actionId": aid, "reason": "x", "fields": {**action_fields, "pic": "leader-apul", "status": "doing", "checklist": action["checklist"]}}), 403)
+    step("rahmat", "PIC menambah langkah checklist", cmd(rahmat, "checklist.add", {"actionId": aid, "text": "Catat nomor tiket HC"}), 200)
+    step("rahmat", "langkah checklist kembar ditolak", cmd(rahmat, "checklist.add", {"actionId": aid, "text": "catat nomor tiket hc"}), 409)
+
+    # 5. Evaluasi
+    base_eval = {"issueId": iid, "actual": 1, "observation": "1 agent masuk", "evidence": "Absensi 1 agent", "decision": "continue", "nextReview": _day(7)}
+    step("rahmat", "PIC mencatat evaluasi", cmd(rahmat, "evaluation.add", base_eval), 403)
+    step("harry", "evaluasi dengan jadwal berikutnya hari ini ditolak", cmd(harry, "evaluation.add", {**base_eval, "nextReview": local_today()}), 400, "setelah hari ini")
+    step("harry", "evaluasi tanpa bukti ditolak", cmd(harry, "evaluation.add", {**base_eval, "evidence": ""}), 400, "wajib")
+    step("harry", "ajukan close padahal action belum selesai", cmd(harry, "evaluation.add", {**base_eval, "decision": "request"}), 400, "100% close")
+    body = step("harry", "evaluasi 'lanjutkan' (progres 1 dari 3)", cmd(harry, "evaluation.add", base_eval), 200)
+    eval1 = body["evaluationId"]
+
+    # 6. Lampiran bukti
+    png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082")
+
+    def upload(client, eid):
+        return client.post("/api/attachments", params={"issueId": iid, "evaluationId": eid, "name": "bukti.png"}, content=png)
+
+    step("rahmat", "PIC action mengunggah foto bukti", upload(rahmat, eval1), 200)
+    step("apul", "orang yang bukan PIC/owner mengunggah bukti", upload(apul, eval1), 403)
+
+    # 7. Selesaikan action lalu ajukan close
+    step("rahmat", "PIC centang checklist 2", cmd(rahmat, "checklist.toggle", {"actionId": aid, "checkId": c2, "done": True}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    extra = next(a for a in ws["actions"] if a["id"] == aid)["checklist"][-1]["id"]
+    step("rahmat", "PIC centang langkah tambahan", cmd(rahmat, "checklist.toggle", {"actionId": aid, "checkId": extra, "done": True}), 200)
+    step("rahmat", "PIC tandai action Selesai", cmd(rahmat, "action.status", {"actionId": aid, "status": "done"}), 200)
+    step("harry", "ajukan close dengan aktual di bawah target", cmd(harry, "evaluation.add", {**base_eval, "actual": 2, "decision": "request"}), 400, "belum mencapai target")
+    body = step("harry", "evaluasi target tercapai + ajukan verifikasi close", cmd(harry, "evaluation.add", {**base_eval, "actual": 3, "evidence": "Absensi 3 agent", "decision": "request"}), 200)
+    eval2 = body["evaluationId"]
+    step("harry", "owner mengunggah bukti pada evaluasi 2", upload(harry, eval2), 200)
+
+    # 8. Verifikasi close (empat mata)
+    step("harry", "perubahan dikunci saat menunggu verifikasi", cmd(harry, "action.status", {"actionId": aid, "status": "doing"}), 409, "dikunci")
+    step("harry", "pemohon menyetujui close sendiri", cmd(harry, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
+    step("rahmat", "PIC menyetujui close", cmd(rahmat, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
+    step("apul", "TL menyetujui close", cmd(apul, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
+    step("firdaus", "reviewer mengembalikan pengajuan (tanpa catatan ditolak)", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "reject"}), 400, "catatan")
+    step("firdaus", "reviewer mengembalikan pengajuan", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "reject", "note": "foto bukti kurang jelas"}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    assert next(i for i in ws["issues"] if i["id"] == iid)["status"] in ("active", "blocked")
+    body = step("harry", "owner ajukan close lagi", cmd(harry, "evaluation.add", {**base_eval, "actual": 3, "evidence": "Absensi 3 agent + foto", "decision": "request"}), 200)
+    step("firdaus", "reviewer menyetujui close", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "approve", "note": "bukti sah"}), 200)
+
+    # 9. Setelah Closed
+    step("harry", "hapus issue Closed", cmd(harry, "issue.delete", {"issueId": iid, "reason": "x"}), 403)
+    step("jolly", "OM hapus issue Closed (arsip)", cmd(jolly, "issue.delete", {"issueId": iid, "reason": "x"}), 409, "arsip")
+    step("harry", "tambah action pada issue Closed", cmd(harry, "action.save", {"issueId": iid, "fields": action_fields}), 409, "dikunci")
+    step("rahmat", "PIC membuka kembali issue", cmd(rahmat, "issue.decide", {"issueId": iid, "kind": "reopen", "note": "x"}), 403)
+    step("jolly", "OM membuka kembali issue (Reopen)", cmd(jolly, "issue.decide", {"issueId": iid, "kind": "reopen", "note": "angka turun lagi"}), 200)
+
+    # 10. Log audit
+    ws = jolly.get("/api/workspace").json()["workspace"]
+    logs = [lg["text"] for lg in ws["logs"] if lg["issue"] == iid]
+    assert any("Close disetujui" in t for t in logs) and any("Reopen" in t for t in logs)
+    REPORT.append(f"OK   [sistem  ] riwayat audit issue lengkap ({len(logs)} baris)")
+
+    # 11. Pengingat: halaman otomatis hanya untuk Admin/OM
+    step("apul", "TL membuka panel pengingat otomatis", apul.get("/api/reminders/automation"), 403)
+    step("harry", "SPV membuka panel pengingat otomatis", harry.get("/api/reminders/automation"), 403)
+    step("jolly", "OM membuka panel pengingat otomatis", jolly.get("/api/reminders/automation"), 200)
+    step("admin", "Admin membuka panel pengingat otomatis", admin.get("/api/reminders/automation"), 200)
+    step("jhon", "Analyst membuka panel pengingat otomatis", jhon.get("/api/reminders/automation"), 403)
+
+    # 12. Pengelolaan akun: hanya Admin
+    new_user = {"name": "Uji Coba", "username": "ujicoba", "email": "ujicoba@perusahaan.id", "password": "Rahasia#2026", "role": "TL", "site": "Medan", "title": "Leader Uji", "channel": "email"}
+    step("jolly", "OM menambah akun", jolly.post("/api/users", json=new_user), 403)
+    step("jhon", "Analyst menambah akun", jhon.post("/api/users", json=new_user), 403)
+    created = step("admin", "Admin menambah akun", admin.post("/api/users", json=new_user), 200)
+    step("admin", "username kembar ditolak", admin.post("/api/users", json=new_user), 409)
+    uid = (created.get("user") or {}).get("id") or created.get("userId")
+    if uid:
+        step("jolly", "OM mereset password akun", jolly.post("/api/users/reset-password", json={"userId": uid, "newPassword": "Baru#Sekali2026"}), 403)
+        step("admin", "Admin mereset password akun", admin.post("/api/users/reset-password", json={"userId": uid, "newPassword": "Baru#Sekali2026"}), 200)
+        step("admin", "Admin menonaktifkan akun", admin.post(f"/api/users/{uid}/status", json={"isActive": False}), 200)
+
+    # 13. Admin-only: kosongkan/impor workspace
+    step("jolly", "OM mengosongkan workspace", cmd(jolly, "workspace.replace", {"mode": "clean"}), 403)
+    step("jhon", "Analyst mengosongkan workspace", cmd(jhon, "workspace.replace", {"mode": "clean"}), 403)
+
+    print("\n=== LAPORAN SKENARIO ===")
+    for line in REPORT:
+        print(line)
+    print(f"Total langkah: {len(REPORT)}")
