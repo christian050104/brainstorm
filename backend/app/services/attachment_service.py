@@ -124,7 +124,7 @@ def save_attachment(
                 db_actor = cur.fetchone()
                 if not db_actor or not db_actor["is_active"]:
                     raise ApiError("Akun Anda tidak aktif. Hubungi Administrator Sistem.", 403)
-                cur.execute("SELECT id, owner_id, status FROM issues WHERE id = %s", (issue_id,))
+                cur.execute("SELECT id, owner_id, reviewer_id, status FROM issues WHERE id = %s", (issue_id,))
                 issue = cur.fetchone()
                 if not issue:
                     raise ApiError("Issue tidak ditemukan.", 404)
@@ -136,6 +136,11 @@ def save_attachment(
                 cur.execute("SELECT 1 FROM actions WHERE issue_id = %s AND pic_id = %s LIMIT 1", (issue_id, actor["id"]))
                 is_pic = cur.fetchone() is not None
                 actor_view = {"id": db_actor["id"], "role": db_actor["role"]}
+                if issue["reviewer_id"] == actor["id"]:
+                    raise ApiError(
+                        "Anda adalah pemeriksa close issue ini, sehingga tidak dapat menambah lampiran bukti (pemisahan tugas). Anda tetap dapat melihat dan menilai buktinya.",
+                        403,
+                    )
                 if not (is_pic or can_manage_issue({"owner": issue["owner_id"]}, actor_view)):
                     raise ApiError("Lampiran hanya dapat ditambahkan oleh pengelola issue atau PIC action-nya.", 403)
                 cur.execute("SELECT COUNT(*) AS n FROM attachments WHERE evaluation_id = %s", (evaluation_id,))

@@ -110,7 +110,8 @@ Hak akses diperiksa di **server**, bukan hanya di tampilan. Peran diambil dari d
 - Batas: maks. **10 MB per file** dan **10 file per evaluasi**.
 - Lampiran tampil di riwayat evaluasi (**Detail issue → 3. Evaluasi Berkala**). Foto muncul sebagai gambar kecil; klik untuk membuka.
 - Bukti susulan: klik **Tambah lampiran** pada evaluasi yang sudah tercatat.
-- Yang boleh menambah lampiran: pengelola issue dan PIC action-nya. Yang boleh menghapus: pengunggahnya atau pengelola issue.
+- Yang boleh menambah lampiran: owner issue, PIC action-nya, dan pengelola (OM/Analyst/Management/Admin). Yang boleh menghapus: pengunggahnya atau pengelola issue. **Pengecualian: reviewer issue itu** hanya boleh melihat dan menilai bukti, tidak boleh menambah atau menghapus (pemisahan tugas).
+- Tombol tambah lampiran pada riwayat evaluasi hanya muncul di evaluasi terbaru; evaluasi lama hanya menampilkan lampirannya.
 - Setelah issue Closed, lampiran terkunci sebagai arsip.
 - **Jangan unggah data pribadi nasabah.**
 

@@ -522,6 +522,8 @@ def cmd_attachment_delete(ws: dict[str, Any], payload: dict[str, Any], actor: di
     issue = _find(ws["issues"], att["issue"], "Issue")
     if issue["status"] == "closed":
         raise ApiError("Issue Closed adalah arsip resmi; lampiran buktinya tidak dapat dihapus.", 409)
+    if issue.get("reviewer") == actor["id"]:
+        raise ApiError("Pemeriksa close issue ini tidak dapat menghapus lampiran bukti (pemisahan tugas).", 403)
     if att.get("uploadedBy") != actor["id"] and not can_manage_issue(issue, actor):
         raise ApiError("Lampiran hanya dapat dihapus oleh pengunggah atau pengelola issue.", 403)
     ws["attachments"] = [a for a in attachments if a["id"] != att["id"]]

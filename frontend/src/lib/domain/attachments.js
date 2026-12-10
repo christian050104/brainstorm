@@ -36,13 +36,18 @@ export function getEvaluationAttachments(state, evaluationId) {
   return (state.attachments || []).filter((a) => a.evaluation === evaluationId);
 }
 
-/** PIC of any action on the issue, or someone who manages the issue, may add evidence while it is not closed. */
+/**
+ * PIC of any action on the issue, or someone who manages it, may add evidence while it is not closed.
+ * The issue's reviewer (who verifies the close) never adds or removes evidence: separation of duties.
+ */
 export function canAddEvidence(state, issue, actor, canManage) {
   if (!issue || issue.status === 'closed' || !actor) return false;
+  if (issue.reviewer === actor.id) return false;
   return canManage || state.actions.some((a) => a.issue === issue.id && a.pic === actor.id);
 }
 
 export function canDeleteEvidence(issue, attachment, actor, canManage) {
   if (!issue || issue.status === 'closed' || !actor) return false;
+  if (issue.reviewer === actor.id) return false;
   return canManage || attachment.uploadedBy === actor.id;
 }

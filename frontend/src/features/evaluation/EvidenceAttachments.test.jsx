@@ -30,7 +30,11 @@ describe('evidence file rules', () => {
     expect(canAddEvidence(state, { ...issue, status: 'active' }, pic, false)).toBe(true);
     expect(canAddEvidence(state, { ...issue, status: 'active' }, { id: 'nobody' }, false)).toBe(false);
     expect(canAddEvidence(state, { ...issue, status: 'closed' }, pic, true)).toBe(false);
+    // Pemeriksa close tidak boleh menambah/menghapus bukti, walau ia OM/pengelola.
+    const reviewer = { id: issue.reviewer };
+    expect(canAddEvidence(state, { ...issue, status: 'active' }, reviewer, true)).toBe(false);
     const att = { uploadedBy: 'x' };
+    expect(canDeleteEvidence({ ...issue, status: 'active' }, att, reviewer, true)).toBe(false);
     expect(canDeleteEvidence({ ...issue, status: 'active' }, att, { id: 'x' }, false)).toBe(true);
     expect(canDeleteEvidence({ ...issue, status: 'active' }, att, { id: 'y' }, false)).toBe(false);
   });

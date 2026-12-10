@@ -155,11 +155,12 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
           </label>
 
           <div className="block font-semibold text-slate-700">
-            Lampiran Bukti (opsional)
-            <p className="mt-0.5 mb-1.5 font-normal text-slate-500">
-              Foto lapangan, screenshot dashboard, rekap Excel, atau notulen. {EVIDENCE_ACCEPT_LABEL}. Jangan unggah data pribadi nasabah.
-            </p>
-            <EvidenceFilePicker files={files} onChange={setFiles} disabled={saving} />
+            <EvidenceFilePicker
+              files={files}
+              onChange={setFiles}
+              disabled={saving}
+              hint={`Foto lapangan, screenshot dashboard, rekap Excel, atau notulen. ${EVIDENCE_ACCEPT_LABEL}. Jangan unggah data pribadi nasabah.`}
+            />
           </div>
 
           <label className="block font-semibold text-slate-700">

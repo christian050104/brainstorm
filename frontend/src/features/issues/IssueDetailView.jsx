@@ -523,7 +523,7 @@ export default function IssueDetailView({
               </div>
             ) : (
               <div className="space-y-3">
-                {evaluations.map((ev) => {
+                {evaluations.map((ev, evIndex) => {
                   const met = isTargetMet(issue, ev);
                   const evActor = findUser(state.users, ev.actor);
                   return (
@@ -558,7 +558,7 @@ export default function IssueDetailView({
                       <EvidenceAttachments
                         attachments={getEvaluationAttachments(state, ev.id)}
                         users={state.users}
-                        canAdd={evidenceAllowed}
+                        canAdd={evidenceAllowed && evIndex === 0}
                         canDeleteItem={(att) => Boolean(onDeleteAttachment) && canDeleteEvidence(issue, att, actor, manage)}
                         onUpload={(files) => onUploadEvidence(issue.id, ev.id, files)}
                         onDelete={(attId) => onDeleteAttachment(attId)}

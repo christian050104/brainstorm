@@ -102,6 +102,16 @@ def test_evidence_upload_download_and_permissions(login):
     assert upload(tri, issue_id, eval_id, "x.pdf", PDF).status_code == 403
     assert upload(harry, issue_id, "EVA-NOPE", "x.pdf", PDF).status_code == 404
 
+    # The reviewer of the issue verifies the close, so they may not add or remove evidence (separation of duties)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    reviewer_id = next(i for i in ws["issues"] if i["id"] == issue_id)["reviewer"]
+    reviewer_name = {u["id"]: u["username"] for u in ws["users"]}[reviewer_id]
+    reviewer = login(reviewer_name)
+    res = upload(reviewer, issue_id, eval_id, "x.pdf", PDF)
+    assert res.status_code == 403 and "pemeriksa" in res.json()["error"].lower()
+    assert cmd(reviewer, "attachment.delete", attachmentId=att["id"]).status_code == 403
+    assert reviewer.get(att["url"]).status_code == 200  # but may still view it
+
     # Delete: unrelated user cannot, uploader can, and the file disappears from disk
     stored = next(upload_dir().rglob(f"{att['id']}.png"))
     assert cmd(tri, "attachment.delete", attachmentId=att["id"]).status_code == 403

@@ -106,7 +106,7 @@ export default function EvidenceAttachments({ attachments, users, canAdd, canDel
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-teal-400 hover:text-teal-800 disabled:opacity-60"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-teal-800 hover:underline disabled:opacity-60"
           >
             {busy ? <Upload className="h-3.5 w-3.5 animate-pulse" /> : <Paperclip className="h-3.5 w-3.5" />}
             {busy ? 'Memproses…' : attachments.length ? 'Tambah lampiran' : 'Lampirkan foto / dokumen bukti'}
@@ -119,9 +119,11 @@ export default function EvidenceAttachments({ attachments, users, canAdd, canDel
 }
 
 /** Small picker used inside the evaluation form before the evaluation exists. */
-export function EvidenceFilePicker({ files, onChange, disabled }) {
+export function EvidenceFilePicker({ files, onChange, disabled, hint }) {
   const inputRef = useRef(null);
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const expanded = open || files.length > 0;
 
   const addFiles = (picked) => {
     const problems = picked.map(validateEvidenceFile).filter(Boolean);
@@ -139,8 +141,37 @@ export function EvidenceFilePicker({ files, onChange, disabled }) {
     onChange(merged);
   };
 
+  if (!expanded) {
+    return (
+      <div>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={EVIDENCE_ACCEPT}
+          className="hidden"
+          data-testid="evidence-input"
+          onChange={(e) => {
+            addFiles(Array.from(e.target.files || []));
+            e.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+        >
+          <Paperclip className="h-3.5 w-3.5" /> Lampirkan foto / dokumen bukti
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
+      <p className="font-semibold text-slate-700">Lampiran Bukti (opsional)</p>
+      {hint && <p className="font-normal text-slate-500">{hint}</p>}
       <input
         ref={inputRef}
         type="file"
