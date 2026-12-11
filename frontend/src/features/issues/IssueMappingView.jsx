@@ -16,7 +16,6 @@ import {
   ISSUE_SORTS,
   issueAgeDays,
   matchesIssueAttention,
-  issuesToCsv,
   sortIssues,
   summarizeIssueAttention,
   summarizeLocationCoverage,
@@ -109,16 +108,24 @@ export default function IssueMappingView({
     setAttention(f.attention || ''); setSortMode(ISSUE_SORTS[f.sort] ? f.sort : 'priority');
   };
 
-  const exportCsv = () => {
-    const blob = new Blob(['﻿', issuesToCsv(state, filteredIssues, today)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `register-issue-${today}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      const { exportIssuesXlsx } = await import('@/features/reports/workbookExport');
+      const buffer = await exportIssuesXlsx(state, filteredIssues, today);
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `register-issue-${today}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const locations = Array.from(new Set(filteredIssues.map((issue) => issue.location)));
@@ -211,8 +218,8 @@ export default function IssueMappingView({
               </select>
             </label>
           )}
-          <button type="button" onClick={exportCsv} disabled={filteredIssues.length === 0} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            <Download className="h-3.5 w-3.5" /> Ekspor CSV
+          <button type="button" onClick={exportExcel} disabled={filteredIssues.length === 0 || exporting} title="Unduh issue yang sedang ditampilkan (sesuai filter) sebagai Excel" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <Download className="h-3.5 w-3.5" /> {exporting ? 'Menyiapkan…' : 'Ekspor Excel'}
           </button>
         </div>
       </div>

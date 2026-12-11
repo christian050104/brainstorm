@@ -69,7 +69,7 @@ describe('register view extras', () => {
 
     await user.click(screen.getByRole('button', { name: /Peta Sebaran/ }));
     expect(screen.getByRole('region', { name: /Peta panas lokasi/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Ekspor CSV/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Ekspor Excel/ })).toBeTruthy();
   });
 });
 

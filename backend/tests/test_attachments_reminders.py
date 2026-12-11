@@ -307,3 +307,32 @@ def test_scheduler_due_rules():
     assert ReminderScheduler.is_due(cfg, monday_late)
     assert not ReminderScheduler.is_due(cfg, sunday)
     assert not ReminderScheduler.is_due({**cfg, "enabled": False}, monday_on_time)
+
+
+def test_ai_assistant_needs_login_key_and_sends_only_scoped_data(login, monkeypatch):
+    from backend.app.services import ai_service
+
+    jolly = login("jolly")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(ai_service, "_setting", lambda name, default="": default)
+    no_key = jolly.post("/api/ai/assistant", json={"messages": [{"role": "user", "text": "halo"}]})
+    assert no_key.status_code == 503
+
+    seen = {}
+
+    def fake_call(key, payload):
+        seen["payload"] = payload
+        return {"candidates": [{"content": {"parts": [{"text": "Ada 3 issue terlambat."}]}}]}
+
+    monkeypatch.setattr(ai_service, "_setting", lambda name, default="": "k" if name == "GEMINI_API_KEY" else default)
+    monkeypatch.setattr(ai_service, "_call_gemini", fake_call)
+    ok = jolly.post("/api/ai/assistant", json={"messages": [{"role": "user", "text": "Issue apa yang terlambat?"}]})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["text"] == "Ada 3 issue terlambat."
+    system = seen["payload"]["systemInstruction"]["parts"][0]["text"]
+    assert "ISSUE (" in system and "ACTION (" in system
+    assert "@" not in system.split("=== DATA ===")[1], "no email addresses are sent to the model"
+    assert "password" not in system.lower() and "hash" not in system.lower()
+
+    empty = jolly.post("/api/ai/assistant", json={"messages": [{"role": "assistant", "text": "x"}]})
+    assert empty.status_code == 400

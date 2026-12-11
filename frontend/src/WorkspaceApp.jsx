@@ -27,6 +27,7 @@ import AppTopbar from '@/components/layout/AppTopbar';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ui/ConfirmDialog';
 import { describeReminderMix, groupReminders } from '@/lib/domain/myWork';
+import AssistantWidget from '@/features/assistant/AssistantWidget';
 import MyWorkView from '@/features/my-work/MyWorkView';
 import DashboardView from '@/features/dashboard/DashboardView';
 import IssueMappingView from '@/features/issues/IssueMappingView';
@@ -727,10 +728,20 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
         />
       )}
 
+      {features.aiReminder && (
+        <AssistantWidget
+          issueIds={new Set(state.issues.map((i) => i.id))}
+          onOpenIssue={(id) => openIssueDetail(id)}
+          onToast={showToast}
+          userName={actor.name}
+          urgentCount={reminders.filter((r) => r.severity === 0).length}
+        />
+      )}
+
       <WelcomeCelebration name={(actor.name || '').split(' ')[0]} role={actor.role} />
 
       {toastMsg && (
-        <div role="status" className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl border border-slate-700 no-print">
+        <div role="status" className="fixed bottom-20 right-5 z-50 max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl border border-slate-700 no-print">
           {toastMsg}
         </div>
       )}
