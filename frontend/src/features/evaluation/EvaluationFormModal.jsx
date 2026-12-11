@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ConfirmationModal from '@/components/ui/Modal';
 import { EvidenceFilePicker } from '@/features/evaluation/EvidenceAttachments';
 import { EVIDENCE_ACCEPT_LABEL } from '@/lib/domain/attachments';
 import {
+  computeOutcomeProgressPct,
   getClosingErrors,
+  getLatestEvaluation,
   isTargetMet,
   shiftDay,
   validDay,
@@ -22,6 +24,30 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
   const numericActual = Number(actual);
   const hasActual = actual !== '' && Number.isFinite(numericActual);
   const previewMet = hasActual ? isTargetMet(issue, { actual: numericActual }) : false;
+  const previewPct = hasActual ? computeOutcomeProgressPct(issue, { actual: numericActual }) : 0;
+  const lastEval = useMemo(() => getLatestEvaluation(state, issue.id), [state, issue.id]);
+
+  // What would still block "Ajukan Verifikasi Close" if it were chosen right now (shown live, not only on submit).
+  const closeBlockers = useMemo(() => {
+    if (!hasActual) return [];
+    const candidate = {
+      ...state,
+      evaluations: [
+        ...state.evaluations,
+        {
+          id: 'EVA-TEMP',
+          issue: issue.id,
+          actual: numericActual,
+          evidence: evidence.trim() || '-',
+          observation: observation.trim(),
+          decision: 'request',
+          nextReview,
+          createdAt: '9999-12-31T23:59:59Z',
+        },
+      ],
+    };
+    return getClosingErrors(candidate, issue.id);
+  }, [state, issue.id, hasActual, numericActual, evidence, observation, nextReview]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,6 +113,13 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
                 {issue.direction === 'up' ? 'Minimal ≥' : 'Maksimal ≤'} {issue.target} {issue.unit}
               </strong>
             </div>
+            {lastEval && (
+              <div className="mt-2 border-t border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
+                Evaluasi terakhir ({String(lastEval.createdAt).slice(0, 10)}): aktual{' '}
+                <strong>{lastEval.actual} {issue.unit}</strong>
+                {lastEval.observation ? ` — ${lastEval.observation.length > 90 ? `${lastEval.observation.slice(0, 90)}…` : lastEval.observation}` : ''}
+              </div>
+            )}
           </div>
 
           {error && (
@@ -113,7 +146,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
                     previewMet ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
-                  {previewMet ? '✅ Memenuhi ambang target' : '⚠️ Belum mencapai target'}
+                  {previewMet ? '✅ Memenuhi ambang target' : `⚠️ Belum mencapai target (progres ${previewPct}% dari baseline)`}
                 </span>
               )}
             </label>
@@ -124,9 +157,13 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
                 type="date"
                 value={nextReview}
                 onChange={(e) => setNextReview(e.target.value)}
+                min={shiftDay(today, 1)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 required
               />
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                Default mengikuti ritme evaluasi issue ({issue.cadence} hari).
+              </span>
             </label>
           </div>
 
@@ -134,6 +171,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
             Evaluasi Dampak, Konteks Pengukuran &amp; Pembelajaran *
             <textarea
               rows={3}
+              maxLength={4000}
               value={observation}
               onChange={(e) => setObservation(e.target.value)}
               placeholder="Apakah action yang dilakukan efektif menggerakkan angka? Apa kendala yang tersisa?"
@@ -146,6 +184,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
             Bukti / Sumber Data Hasil (Tanpa Data Pribadi Nasabah) *
             <input
               type="text"
+              maxLength={4000}
               value={evidence}
               onChange={(e) => setEvidence(e.target.value)}
               placeholder="Contoh: Rekap Roster Lokasi A / Laporan Sampling PTP 5 Hari"
@@ -154,7 +193,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
             />
           </label>
 
-          <div className="block font-semibold text-slate-700">
+          <div className="font-semibold text-slate-700">
             <EvidenceFilePicker
               files={files}
               onChange={setFiles}
@@ -174,6 +213,18 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
               <option value="change">Revisi / Tambah Action Baru (Dampak belum optimal)</option>
               <option value="request">Ajukan Verifikasi Close (Checklist 100% &amp; Target Tercapai)</option>
             </select>
+            {decision === 'request' && hasActual && (
+              closeBlockers.length ? (
+                <div role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 font-normal text-amber-900">
+                  <p className="font-bold">Belum bisa diajukan close:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {closeBlockers.map((m) => <li key={m}>{m}</li>)}
+                  </ul>
+                </div>
+              ) : (
+                <p role="status" className="mt-2 text-[11px] font-bold text-emerald-700">✅ Semua syarat close terpenuhi.</p>
+              )
+            )}
           </label>
         </div>
 

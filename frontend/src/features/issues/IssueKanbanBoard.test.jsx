@@ -8,7 +8,7 @@ import App from '@/WorkspaceApp';
 import { createBoardSeed } from '@/lib/domain/seedData';
 import { ISSUE_STATUS } from '@/lib/domain/opsEngine';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.replaceState(null, '', '/'); });
 const today = '2026-12-09';
 function setup() {
   const state = createBoardSeed(today); const open = vi.fn();
@@ -18,7 +18,7 @@ function setup() {
 const cards = (region) => within(region).queryAllByRole('button', { name: /^Buka issue/ });
 
 describe('large issue board', () => {
-  it('retains the column page and scroll position after opening and closing an issue modal', async () => {
+  it('retains the column page and scroll position after opening and closing the issue detail page', async () => {
     const state = createBoardSeed(today);
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<App initialWorkspace={state} serverToday={today} />);
@@ -31,8 +31,9 @@ describe('large issue board', () => {
     const trigger = cards(region)[0];
     const id = trigger.getAttribute('aria-label').match(/Buka issue ([^:]+):/)[1];
     await user.click(trigger);
-    const modal = screen.getByRole('dialog', { name: `Detail Issue · ${id}` });
-    await user.click(within(modal).getByRole('button', { name: 'Tutup dialog' }));
+    expect(screen.getByRole('button', { name: /^Kembali ke/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Terbuka' })).toBeNull(); // board is hidden, not unmounted
+    await user.click(screen.getByRole('button', { name: /^Kembali ke/ }));
     expect(within(region).getByText('2/2')).toBeTruthy();
     expect(cards(region)).toHaveLength(4);
     expect(list.scrollTop).toBe(120);

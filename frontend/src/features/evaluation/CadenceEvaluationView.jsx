@@ -7,6 +7,7 @@ import {
   computeEvaluationHealth,
   computeIssueProgress,
   findUser,
+  isEvaluationDue,
 } from '@/lib/domain/opsEngine';
 import {
   CadenceBadge,
@@ -27,8 +28,21 @@ export default function CadenceEvaluationView({
 
   const evalHealth = computeEvaluationHealth(state, today);
   const activeIssues = state.issues.filter((i) => i.status !== 'closed');
+  const mineIssues = activeIssues.filter((i) => canManageIssue(i, actor));
+  const dueIssues = mineIssues.filter((i) => isEvaluationDue(i, today));
+  // Admin-level roles manage every issue, so "mine" and "all" are the same list for them.
+  const hasTeamScope = mineIssues.length < activeIssues.length;
+  // Opens on what needs doing: the same issues the sidebar badge counts.
+  const [scope, setScope] = useState(() => (dueIssues.length ? 'due' : 'mine')); // 'due' | 'mine' | 'all'
+  const effectiveScope = scope === 'all' && !hasTeamScope ? 'mine' : scope;
+  const scopeIssues = effectiveScope === 'due' ? dueIssues : effectiveScope === 'all' ? activeIssues : mineIssues;
+  const scopeOptions = [
+    ['due', `Perlu dievaluasi (${dueIssues.length})`],
+    ['mine', hasTeamScope ? `Semua issue saya (${mineIssues.length})` : `Semua jadwal (${mineIssues.length})`],
+    ...(hasTeamScope ? [['all', `Seluruh tim (${activeIssues.length})`]] : []),
+  ];
 
-  const horizonIssues = activeIssues
+  const horizonIssues = scopeIssues
     .filter((i) => {
       if (selectedRhythm === 'daily') {
         return i.cadence === 1;
@@ -43,7 +57,7 @@ export default function CadenceEvaluationView({
     })
     .sort((a, b) => a.nextReview.localeCompare(b.nextReview));
 
-  const pagination = usePagination(horizonIssues, selectedRhythm);
+  const pagination = usePagination(horizonIssues, `${selectedRhythm}:${effectiveScope}`);
 
   const rhythmGuides = [
     {
@@ -167,16 +181,42 @@ export default function CadenceEvaluationView({
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <CalendarCheck className="h-4 w-4 text-indigo-600" />
               Daftar Antrean Evaluasi &amp; Verifikasi Hasil ({horizonIssues.length} Issue)
+              {effectiveScope !== 'due' && (
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${dueIssues.length ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                  {dueIssues.length ? `${dueIssues.length} perlu dievaluasi` : 'semua tepat waktu'}
+                </span>
+              )}
             </h2>
             <p className="text-xs text-slate-500">
-              Seluruh issue yang jadwal evaluasinya terlambat tetap otomatis ditampilkan di urutan teratas.
+              Diurutkan dari jadwal paling awal, jadi yang terlambat selalu di atas.
             </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Cakupan daftar evaluasi"
+            className="inline-flex flex-wrap rounded-lg border border-slate-300 bg-white p-1 text-xs font-semibold gap-1 no-print"
+          >
+            {scopeOptions.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={effectiveScope === k}
+                onClick={() => setScope(k)}
+                className={`rounded-md px-3 py-1.5 transition ${
+                  effectiveScope === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
         {horizonIssues.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-500">
-            Tidak ada jadwal evaluasi pada filter ritme ini.
+            {effectiveScope === 'due' && selectedRhythm === 'all'
+              ? 'Semua evaluasi Anda tepat waktu. Tidak ada yang perlu dicatat hari ini.'
+              : 'Tidak ada jadwal evaluasi pada filter ini.'}
           </div>
         ) : (
           <div className="overflow-x-auto">

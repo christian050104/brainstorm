@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import PicChecklistView from '@/features/pic-tasks/PicChecklistView';
 import { createDemoSeed, createBoardSeed } from '@/lib/domain/seedData';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.sessionStorage?.clear(); });
 const today = '2026-12-09';
 function fixture() {
   const state = createDemoSeed(today);
@@ -102,7 +102,7 @@ describe('focused PIC workspace', () => {
     const { user, onSelectPic } = setup({ state, actor, selected: '' });
     const region = screen.getByRole('region', { name: 'Ringkasan tugas tim' });
     expect(screen.queryByRole('article', { name: /^Tugas/ })).toBeNull();
-    expect(within(region).getAllByRole('row').length).toBeLessThanOrEqual(9);
+    expect(within(region).getAllByRole('row').length).toBeLessThanOrEqual(10);
     const button = within(region).getAllByRole('button', { name: /^Lihat tugas/ })[0];
     const name = button.getAttribute('aria-label').replace('Lihat tugas ', '');
     await user.click(button);

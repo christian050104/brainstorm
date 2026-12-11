@@ -140,17 +140,27 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
     cur.execute("SELECT * FROM action_checklists ORDER BY sort_order ASC, id ASC")
     checks_by_action: dict[str, list[dict[str, Any]]] = {}
     for c in cur.fetchall():
-        checks_by_action.setdefault(c["action_id"], []).append(
-            {
-                "id": c["id"],
-                "text": c["item_text"],
-                "done": bool(c["is_done"]),
-            }
-        )
+        item = {
+            "id": c["id"],
+            "text": c["item_text"],
+            "done": bool(c["is_done"]),
+        }
+        if c.get("done_by"):
+            item["doneBy"] = c["done_by"]
+        if c.get("done_at"):
+            item["doneAt"] = c["done_at"]
+        if c.get("note"):
+            item["note"] = c["note"]
+        checks_by_action.setdefault(c["action_id"], []).append(item)
 
     cur.execute("SELECT * FROM actions ORDER BY sort_order ASC, id ASC")
     actions = [
         {
+            **(
+                {"extension": {"due": r["ext_due"], "reason": r.get("ext_reason") or "", "by": r.get("ext_by") or ""}}
+                if r.get("ext_due")
+                else {}
+            ),
             "id": r["id"],
             "issue": r["issue_id"],
             "title": r["title"],
@@ -196,6 +206,12 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
         for r in cur.fetchall()
     ]
 
+    cur.execute("SELECT * FROM issue_notes ORDER BY sort_order ASC, id ASC")
+    notes = [
+        {"id": r["id"], "issue": r["issue_id"], "actor": r["actor_id"], "text": r["note_text"], "at": r["created_at"]}
+        for r in cur.fetchall()
+    ]
+
     cur.execute("SELECT * FROM attachments ORDER BY uploaded_at ASC, id ASC")
     attachments = [
         {
@@ -224,6 +240,7 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
         "actions": actions,
         "evaluations": evaluations,
         "logs": logs,
+        "notes": notes,
         "attachments": attachments,
     }
 
@@ -330,6 +347,7 @@ def _seed_users(cur: pymysql.cursors.DictCursor, workspace: dict[str, Any], defa
 
 def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dict[str, Any], new_revision: str) -> None:
     cur.execute("DELETE FROM audit_logs")
+    cur.execute("DELETE FROM issue_notes")
     cur.execute("DELETE FROM evaluations")
     cur.execute("DELETE FROM action_checklists")
     cur.execute("DELETE FROM actions")
@@ -415,26 +433,29 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     a.get("blocker") or "",
                     a.get("nextStep") or "",
                     a.get("updatedAt") or new_revision,
+                    (a.get("extension") or {}).get("due"),
+                    (a.get("extension") or {}).get("reason"),
+                    (a.get("extension") or {}).get("by"),
                     idx,
                 )
             )
             for c_idx, c in enumerate(a["checklist"]):
-                checklist_rows.append((c["id"], a["id"], c["text"], 1 if c["done"] else 0, c_idx))
+                checklist_rows.append((c["id"], a["id"], c["text"], 1 if c["done"] else 0, c.get("doneBy"), c.get("doneAt"), c.get("note"), c_idx))
 
         cur.executemany(
             """
             INSERT INTO actions (
               id, issue_id, title, pic_id, due_date, status, impact_level, effort_level,
-              expected_impact, blocker, next_step, updated_at, sort_order
-            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+              expected_impact, blocker, next_step, updated_at, ext_due, ext_reason, ext_by, sort_order
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             """,
             action_rows,
         )
         if checklist_rows:
             cur.executemany(
                 """
-                INSERT INTO action_checklists (id, action_id, item_text, is_done, sort_order)
-                VALUES (%s,%s,%s,%s,%s)
+                INSERT INTO action_checklists (id, action_id, item_text, is_done, done_by, done_at, note, sort_order)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
                 """,
                 checklist_rows,
             )
@@ -475,6 +496,12 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
             VALUES (%s,%s,%s,%s,%s,%s)
             """,
             log_rows,
+        )
+
+    if workspace.get("notes"):
+        cur.executemany(
+            "INSERT INTO issue_notes (id, issue_id, actor_id, note_text, created_at, sort_order) VALUES (%s,%s,%s,%s,%s,%s)",
+            [(n["id"], n["issue"], n["actor"], n["text"], n["at"], idx) for idx, n in enumerate(workspace["notes"])],
         )
 
     cur.execute(

@@ -93,6 +93,10 @@ def test_full_lifecycle_and_permissions(login):
     }
     step("rahmat", "PIC non-manager menambah action", cmd(rahmat, "action.save", {"issueId": iid, "fields": action_fields}), 403)
     step("harry", "action tanpa checklist ditolak", cmd(harry, "action.save", {"issueId": iid, "fields": {**action_fields, "checklist": []}}), 400, "checklist")
+    no_impact = {k: v for k, v in action_fields.items() if k != "impactLevel"}
+    no_effort = {k: v for k, v in action_fields.items() if k != "effortLevel"}
+    step("harry", "action baru tanpa dampak ditolak", cmd(harry, "action.save", {"issueId": iid, "fields": no_impact}), 400, "dampak")
+    step("harry", "action baru tanpa usaha ditolak", cmd(harry, "action.save", {"issueId": iid, "fields": no_effort}), 400, "usaha")
     body = step("harry", "owner menambah action untuk Rahmat", cmd(harry, "action.save", {"issueId": iid, "fields": action_fields}), 200)
     aid = body["actionId"]
 
@@ -100,10 +104,30 @@ def test_full_lifecycle_and_permissions(login):
     action = next(a for a in ws["actions"] if a["id"] == aid)
     c1, c2 = action["checklist"][0]["id"], action["checklist"][1]["id"]
 
+    # 3b. Menilai ulang dampak/usaha dari kartu Matriks Prioritas (payload sama dengan yang dikirim UI)
+    rate = {
+        "title": action["title"], "pic": action["pic"], "due": action["due"], "status": action["status"],
+        "expectedImpact": action["expectedImpact"], "blocker": action.get("blocker") or "",
+        "nextStep": action["nextStep"], "checklist": action["checklist"],
+    }
+    reason = "Penilaian ulang dampak dan usaha dari Matriks Prioritas."
+    step("apul", "TL lain tidak boleh menilai ulang action Rahmat", cmd(apul, "action.save", {"issueId": iid, "actionId": aid, "fields": {**rate, "impactLevel": "low", "effortLevel": "low"}, "reason": reason}), 403)
+    step("rahmat", "PIC menilai ulang action sendiri", cmd(rahmat, "action.save", {"issueId": iid, "actionId": aid, "fields": {**rate, "impactLevel": "medium", "effortLevel": "high"}, "reason": reason}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    rated = next(a for a in ws["actions"] if a["id"] == aid)
+    assert (rated["impactLevel"], rated["effortLevel"]) == ("medium", "high"), "penilaian baru harus tersimpan"
+    assert [c["text"] for c in rated["checklist"]] == [c["text"] for c in action["checklist"]], "checklist tidak boleh berubah"
+    REPORT.append("OK   [sistem  ] penilaian ulang tersimpan tanpa mengubah checklist")
+
     # 4. PIC bekerja
     step("apul", "TL lain mencentang checklist milik Rahmat", cmd(apul, "checklist.toggle", {"actionId": aid, "checkId": c1, "done": True}), 403)
     step("apul", "TL lain mengubah status action Rahmat", cmd(apul, "action.status", {"actionId": aid, "status": "doing"}), 403)
-    step("rahmat", "PIC mencentang checklist 1", cmd(rahmat, "checklist.toggle", {"actionId": aid, "checkId": c1, "done": True}), 200)
+    step("rahmat", "PIC mencentang checklist 1", cmd(rahmat, "checklist.toggle", {"actionId": aid, "checkId": c1, "done": True, "note": "Tiket HC-101"}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    item = next(c for a in ws["actions"] if a["id"] == aid for c in a["checklist"] if c["id"] == c1)
+    assert item["doneBy"], "siapa yang mencentang harus tercatat"
+    assert item["doneAt"] and item["note"] == "Tiket HC-101", "waktu dan catatan harus tersimpan"
+    REPORT.append("OK   [sistem  ] centang checklist mencatat siapa, kapan, dan catatan")
     step("rahmat", "status Terhambat tanpa kendala ditolak", cmd(rahmat, "action.status", {"actionId": aid, "status": "blocked"}), 400, "kendala")
     step("rahmat", "status Terhambat + kendala", cmd(rahmat, "action.status", {"actionId": aid, "status": "blocked", "blocker": "HC belum merespons"}), 200)
     ws = harry.get("/api/workspace").json()["workspace"]
@@ -113,6 +137,35 @@ def test_full_lifecycle_and_permissions(login):
     step("rahmat", "PIC memindahkan PIC ke orang lain", cmd(rahmat, "action.save", {"issueId": iid, "actionId": aid, "reason": "x", "fields": {**action_fields, "pic": "leader-apul", "status": "doing", "checklist": action["checklist"]}}), 403)
     step("rahmat", "PIC menambah langkah checklist", cmd(rahmat, "checklist.add", {"actionId": aid, "text": "Catat nomor tiket HC"}), 200)
     step("rahmat", "langkah checklist kembar ditolak", cmd(rahmat, "checklist.add", {"actionId": aid, "text": "catat nomor tiket hc"}), 409)
+
+    # 4b. Perpanjangan tenggat
+    due = next(a for a in ws["actions"] if a["id"] == aid)["due"]
+    later = (dt.date.fromisoformat(due) + dt.timedelta(days=5)).isoformat()
+    step("rahmat", "perpanjangan dengan tanggal lebih awal ditolak", cmd(rahmat, "action.extend_request", {"actionId": aid, "newDue": due, "reason": "x"}), 400, "lebih lambat")
+    step("rahmat", "perpanjangan tanpa alasan ditolak", cmd(rahmat, "action.extend_request", {"actionId": aid, "newDue": later}), 400, "wajib")
+    step("apul", "TL lain mengajukan perpanjangan action Rahmat", cmd(apul, "action.extend_request", {"actionId": aid, "newDue": later, "reason": "x"}), 403)
+    step("rahmat", "PIC mengajukan perpanjangan", cmd(rahmat, "action.extend_request", {"actionId": aid, "newDue": later, "reason": "Menunggu respons HC"}), 200)
+    step("rahmat", "PIC menyetujui perpanjangannya sendiri", cmd(rahmat, "action.extend_decide", {"actionId": aid, "approve": True}), 403)
+    step("apul", "TL lain memutuskan perpanjangan", cmd(apul, "action.extend_decide", {"actionId": aid, "approve": True}), 403)
+    step("harry", "penolakan tanpa alasan ditolak", cmd(harry, "action.extend_decide", {"actionId": aid, "approve": False}), 400, "alasan")
+    step("harry", "owner menyetujui perpanjangan", cmd(harry, "action.extend_decide", {"actionId": aid, "approve": True}), 200)
+    ws = harry.get("/api/workspace").json()["workspace"]
+    moved = next(a for a in ws["actions"] if a["id"] == aid)
+    assert moved["due"] == later and "extension" not in moved, "tenggat harus berpindah dan permintaan hilang"
+    REPORT.append("OK   [sistem  ] perpanjangan disetujui memindahkan tenggat")
+    step("harry", "persetujuan tanpa permintaan ditolak", cmd(harry, "action.extend_decide", {"actionId": aid, "approve": True}), 400, "tidak ada")
+
+    # 4c. Catatan diskusi
+    step("apul", "TL yang tidak terlibat menulis catatan", cmd(apul, "note.add", {"issueId": iid, "text": "halo"}), 403)
+    step("rahmat", "catatan kosong ditolak", cmd(rahmat, "note.add", {"issueId": iid, "text": "  "}), 400, "wajib")
+    nid = step("rahmat", "PIC action menulis catatan", cmd(rahmat, "note.add", {"issueId": iid, "text": "Sudah telepon HR, menunggu Senin."}), 200)["noteId"]
+    ws = harry.get("/api/workspace").json()["workspace"]
+    saved = [n for n in ws["notes"] if n["issue"] == iid]
+    assert len(saved) == 1 and saved[0]["actor"] == next(a["pic"] for a in ws["actions"] if a["id"] == aid) and "Senin" in saved[0]["text"], "catatan harus tersimpan dengan penulisnya"
+    REPORT.append("OK   [sistem  ] catatan diskusi tersimpan dan terbaca pemilik")
+    step("apul", "TL lain menghapus catatan orang", cmd(apul, "note.delete", {"noteId": nid}), 403)
+    step("harry", "owner menghapus catatan", cmd(harry, "note.delete", {"noteId": nid}), 200)
+    step("rahmat", "PIC menulis catatan lagi", cmd(rahmat, "note.add", {"issueId": iid, "text": "Update: HR sudah merespons."}), 200)
 
     # 5. Evaluasi
     base_eval = {"issueId": iid, "actual": 1, "observation": "1 agent masuk", "evidence": "Absensi 1 agent", "decision": "continue", "nextReview": _day(7)}

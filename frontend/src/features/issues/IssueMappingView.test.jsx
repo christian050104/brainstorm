@@ -9,7 +9,7 @@ import App from '@/WorkspaceApp';
 import { createDemoSeed } from '@/lib/domain/seedData';
 import { ROOT_CAUSES, SOURCE_TYPES } from '@/lib/domain/opsEngine';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.replaceState(null, '', '/'); });
 const today = '2026-12-09';
 const strip = (text) => text.replace(/\\s+/g, ' ').trim();
 function setup(state = createDemoSeed(today)) {
@@ -22,7 +22,7 @@ function displayedIssues(region, state) {
 }
 
 describe('mapping group navigation', () => {
-  it('opens detail in a modal without navigating and preserves map filters after closing', async () => {
+  it('opens detail as a full page and restores the map, group and filters after going back', async () => {
     const state = createDemoSeed(today);
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<App initialWorkspace={state} serverToday={today} />);
@@ -33,55 +33,60 @@ describe('mapping group navigation', () => {
     const category = 'Proses & SOP';
     const matches = state.issues.filter((issue) => issue.status === 'open' && issue.category === category);
     await user.click(screen.getByRole('button', { name: `Lihat ${matches.length} issue: ${category}` }));
-    const trigger = within(screen.getByRole('region', { name: category })).getByRole('button', { name: matches[0].title, exact: true });
-    window.scrollTo.mockClear();
-    await user.click(trigger);
-    const modal = screen.getByRole('dialog', { name: `Detail Issue · ${matches[0].id}` });
-    expect(within(modal).getByRole('heading', { name: matches[0].title })).toBeTruthy();
-    expect(document.body.style.overflow).toBe('hidden');
+    await user.click(within(screen.getByRole('region', { name: category })).getByRole('button', { name: matches[0].title, exact: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: matches[0].title })).toBeTruthy();
     expect(document.querySelector('#main-navigation [aria-current="page"]').textContent).toContain('Pemetaan Issue');
-    await user.click(within(modal).getByRole('button', { name: 'Tutup dialog' }));
+    expect(document.body.style.overflow).toBe('');
+    await user.click(screen.getByRole('button', { name: /^Kembali ke Pemetaan Issue/ }));
     expect(screen.getByRole('dialog', { name: category })).toBeTruthy();
-    expect(window.scrollTo).not.toHaveBeenCalled();
     expect(screen.getByRole('region', { name: category })).toBeTruthy();
-    expect(document.body.style.overflow).toBe('hidden');
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(screen.getByLabelText('Filter status').value).toBe('open');
     await user.click(within(screen.getByRole('dialog', { name: category })).getByRole('button', { name: 'Tutup dialog' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByLabelText('Filter status').value).toBe('open');
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('opens and dismisses detail with Escape from the dashboard without changing page', async () => {
+  it('opens detail from the dashboard as a page and returns to the dashboard', async () => {
     const state = createDemoSeed(today);
     render(<App initialWorkspace={state} serverToday={today} />);
     const user = userEvent.setup();
     const issue = state.issues.find((item) => item.id === 'ISS-001');
     await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));
     await user.click(screen.getByRole('button', { name: issue.title, exact: true }));
-    expect(screen.getByRole('dialog', { name: `Detail Issue · ${issue.id}` })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: issue.title })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /Dashboard Monitoring/ })).toBeNull();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.body.style.overflow).toBe('');
+    expect(screen.getByRole('navigation', { name: 'Bagian halaman' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Kembali ke Dashboard Tim/ }));
     expect(screen.getByRole('heading', { name: /Dashboard Monitoring/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1, name: issue.title })).toBeNull();
   });
 
-  it('returns to the issue modal after cancelling an action form without stacking dialogs', async () => {
+  it('keeps the issue page visible under a form dialog and returns to it after cancelling', async () => {
     const state = createDemoSeed(today);
     render(<App initialWorkspace={state} serverToday={today} />);
     const user = userEvent.setup();
     const issue = state.issues.find((item) => item.id === 'ISS-001');
     await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));
     await user.click(screen.getByRole('button', { name: issue.title, exact: true }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tambah Action & PIC' }));
+    await user.click(screen.getAllByRole('button', { name: 'Tambah Action & PIC' })[0]);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('dialog').getAttribute('aria-label')).toContain('Tambah Action Improvement');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tutup dialog' }));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(screen.getByRole('dialog', { name: `Detail Issue · ${issue.id}` })).toBeTruthy();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tutup Detail' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: issue.title })).toBeTruthy();
+  });
+
+  it('leaves the issue page when another menu item is chosen', async () => {
+    const state = createDemoSeed(today);
+    render(<App initialWorkspace={state} serverToday={today} />);
+    const user = userEvent.setup();
+    const issue = state.issues.find((item) => item.id === 'ISS-001');
+    await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));
+    await user.click(screen.getByRole('button', { name: issue.title, exact: true }));
+    await user.click(screen.getByRole('button', { name: /3 · Evaluasi Berkala/ }));
+    expect(screen.queryByRole('heading', { level: 1, name: issue.title })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: /Evaluasi/ })).toBeTruthy();
   });
 
   it('opens the exact category issues and their detail, then restores focus when closed', async () => {
@@ -95,7 +100,7 @@ describe('mapping group navigation', () => {
     expect(displayedIssues(region, state).map((issue) => issue.id).sort()).toEqual(expected.map((issue) => issue.id).sort());
     expect(document.activeElement).toBe(within(screen.getByRole('dialog', { name: category })).getByRole('button', { name: 'Tutup dialog' }));
     await user.click(within(region).getByRole('button', { name: expected[0].title, exact: true }));
-    expect(open).toHaveBeenCalledWith(expected[0].id);
+    expect(open).toHaveBeenCalledWith(expected[0].id, expect.any(Array));
     await user.click(within(region).getByRole('button', { name: 'Kembali ke Peta' }));
     expect(screen.queryByRole('region', { name: category })).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -175,5 +180,35 @@ describe('simplified kanban cards', () => {
     render(<IssueKanbanCard state={state} issue={state.issues.find((item) => item.id === 'ISS-012')} today={today} onOpenIssue={() => {}} />);
     expect(screen.getByText('Hasil belum diukur')).toBeTruthy();
     expect(screen.getByText('Belum ada')).toBeTruthy();
+  });
+});
+
+describe('register attention chips, sorting and age', () => {
+  it('counts what needs attention, filters on click and sorts the register', async () => {
+    const { createBoardSeed } = await import('@/lib/domain/seedData');
+    const { summarizeIssueAttention, sortIssues } = await import('@/lib/domain/opsEngine');
+    const state = createBoardSeed('2026-12-09');
+    const today = '2026-12-09';
+    const summary = summarizeIssueAttention(state, today);
+    const withAction = new Set(state.actions.map((a) => a.issue));
+    const active = state.issues.filter((i) => i.status !== 'closed');
+    expect(summary.overdue).toBe(active.filter((i) => i.due < today).length);
+    expect(summary.noAction).toBe(active.filter((i) => !withAction.has(i.id)).length);
+
+    const byDue = sortIssues(state.issues, 'due');
+    expect(byDue.map((i) => i.due)).toEqual(byDue.map((i) => i.due).slice().sort());
+    const oldest = sortIssues(state.issues, 'oldest');
+    expect(oldest[0].createdAt <= oldest.at(-1).createdAt).toBe(true);
+
+    cleanup();
+    render(<IssueMappingView state={state} today={today} onOpenIssue={vi.fn()} onNewIssue={vi.fn()} />);
+    const user = userEvent.setup();
+    const chip = screen.getByRole('button', { name: new RegExp(`^Lewat tenggat\\s*${summary.overdue}$`) });
+    await user.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(document.body.textContent).toContain(`Menampilkan ${summary.overdue} dari`);
+    await user.selectOptions(screen.getByLabelText('Urutkan issue'), 'due');
+    expect(screen.getByLabelText('Urutkan issue').value).toBe('due');
+    expect(screen.getAllByText(/^Umur \d+ hari$/).length).toBeGreaterThan(0);
   });
 });

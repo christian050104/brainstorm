@@ -3,7 +3,7 @@ import '@/app/globals.css';
 export const metadata = {
   title: 'Momentum Ops — Issue, Action Improvement & Evaluasi Tracker',
   description:
-    'Aplikasi React Terpadu untuk Tracking Operasional Collection: Issue Mapping, Prioritas Action, Checklist per PIC, Evaluasi Berkala & AI Reminder',
+    'Aplikasi React Terpadu untuk Tracking Operasional Collection: Issue Mapping, Prioritas Action, Checklist per PIC, Evaluasi Berkala & Reminder',
 };
 
 export default function RootLayout({ children }) {

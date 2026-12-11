@@ -122,6 +122,23 @@ def generate_reminders(ws: dict[str, Any], today: str) -> list[dict[str, Any]]:
                     "detail": f"Tenggat {'hari ini' if left == 0 else f'{left} hari lagi'}; sisa {len(open_checks)} checklist terbuka.",
                 })
 
+            ext = action.get("extension")
+            if ext:
+                decider = issue.get("owner") if issue.get("owner") != ext.get("by") else issue.get("reviewer")
+                items.append({
+                    **a_base,
+                    "id": f"REM-EXT-{action['id']}",
+                    "kind": "extension_request",
+                    "severity": 1,
+                    "badge": "Perpanjangan Menunggu Keputusan",
+                    "picId": decider,
+                    "requesterId": ext.get("by"),
+                    "escalateTo": [],
+                    "due": action["due"],
+                    "headline": f"Perpanjangan tenggat: {action['title']}",
+                    "detail": f"Diajukan {action['due']} → {ext.get('due')}. Alasan: {ext.get('reason')}",
+                })
+
             if action["status"] == "blocked":
                 items.append({
                     **a_base,

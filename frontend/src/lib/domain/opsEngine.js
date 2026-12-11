@@ -175,7 +175,15 @@ export const ACTION_QUADRANTS = {
     subtitle: 'Dampak Kecil · Usaha Lebih Tinggi',
     order: 4,
     badge: 'bg-slate-100 text-slate-700 border-slate-300',
-    recommendation: 'Jangan menyita fokus tim kecil sebelum Quick Win & Major Impact tuntas.',
+    recommendation: 'Kerjakan setelah Quick Win & Major Impact. Jika dampaknya ternyata lebih besar, nilai ulang dari kartu.',
+  },
+  unrated: {
+    key: 'unrated',
+    label: 'Belum Dinilai',
+    subtitle: 'Dampak / Usaha Belum Diisi',
+    order: 5,
+    badge: 'bg-amber-100 text-amber-900 border-amber-300',
+    recommendation: 'Nilai dampak dan usaha action ini dulu agar prioritasnya tidak berupa tebakan.',
   },
 };
 
@@ -244,8 +252,10 @@ export function computeIssuePriority(issue) {
 }
 
 export function classifyActionQuadrant(action) {
-  const impact = action.impactLevel || 'medium';
-  const effort = action.effortLevel || 'medium';
+  // A missing level is "not rated", never silently treated as medium.
+  if (!IMPACT_LEVELS[action.impactLevel] || !EFFORT_LEVELS[action.effortLevel]) return ACTION_QUADRANTS.unrated;
+  const impact = action.impactLevel;
+  const effort = action.effortLevel;
   if (impact === 'high' && (effort === 'low' || effort === 'medium')) {
     return ACTION_QUADRANTS.quick_win;
   }
@@ -256,6 +266,151 @@ export function classifyActionQuadrant(action) {
     return ACTION_QUADRANTS.tactical;
   }
   return ACTION_QUADRANTS.reconsider;
+}
+
+const QUADRANT_WEIGHT = { quick_win: 40, strategic: 30, tactical: 15, unrated: 10, reconsider: 5 };
+const PRIORITY_WEIGHT = { P1: 30, P2: 15, P3: 0 };
+
+/**
+ * "Where do I start?" for one open action: quadrant (impact vs effort) + issue priority + urgency signals.
+ * Returns a score for ranking and short reasons to show next to it.
+ */
+export function computeActionFocus(action, issue, today = localDay()) {
+  const quadrant = classifyActionQuadrant(action);
+  const priority = computeIssuePriority(issue);
+  const reasons = [quadrant.label, priority];
+  let score = QUADRANT_WEIGHT[quadrant.key] + PRIORITY_WEIGHT[priority];
+  if (action.due < today) {
+    const late = dayDiff(today, action.due);
+    score += 20 + Math.min(10, late * 2);
+    reasons.push(`Terlambat H+${late}`);
+  } else if (action.due <= shiftDay(today, 2)) {
+    score += 10;
+    const left = dayDiff(action.due, today);
+    reasons.push(left === 0 ? 'Tenggat hari ini' : `Tenggat H-${left}`);
+  }
+  if (action.status === 'blocked') {
+    score += 15;
+    reasons.push('Terhambat');
+  }
+  return { score, reasons, quadrant };
+}
+
+/** Counts for the summary chips above the matrix. An action can be counted under several signals. */
+export function summarizeActionAttention(actions, today = localDay()) {
+  const open = actions.filter((a) => a.status !== 'done');
+  return {
+    late: open.filter((a) => a.due < today).length,
+    blocked: open.filter((a) => a.status === 'blocked').length,
+    soon: open.filter((a) => a.due >= today && a.due <= shiftDay(today, 2)).length,
+    unrated: open.filter((a) => classifyActionQuadrant(a).key === 'unrated').length,
+  };
+}
+
+/** What each 1-5 score on an issue means, shown in the form so the numbers are not guesses. */
+export const ISSUE_SCORE_SCALES = {
+  impact: { label: 'Dampak Bisnis (Impact)', levels: ['Sangat kecil', 'Kecil', 'Sedang', 'Besar', 'Sangat besar (mengancam target Area)'] },
+  urgency: { label: 'Mendesak (Urgency)', levels: ['Bisa menunggu', 'Dalam bulan ini', 'Dalam 2 minggu', 'Minggu ini', 'Hari ini / menghambat operasional'] },
+  readiness: { label: 'Kesiapan Data/Tim', levels: ['Belum siap', 'Baru sebagian kecil', 'Sebagian siap', 'Hampir siap', 'Siap dieksekusi sekarang'] },
+  effort: { label: 'Beban Usaha (Effort)', levels: ['Sangat ringan (hitungan jam)', 'Ringan (beberapa hari)', 'Sedang (1–2 minggu)', 'Berat (lintas tim)', 'Sangat berat (lintas fungsi / anggaran)'] },
+};
+
+export function issueAgeDays(issue, today = localDay()) {
+  return issue.createdAt ? Math.max(0, dayDiff(today, issue.createdAt)) : null;
+}
+
+/** Counts for the chips above the issue register (active issues only). */
+export function summarizeIssueAttention(state, today = localDay()) {
+  const active = state.issues.filter((i) => i.status !== 'closed');
+  const withAction = new Set(state.actions.map((a) => a.issue));
+  return {
+    overdue: active.filter((i) => i.due < today).length,
+    noAction: active.filter((i) => !withAction.has(i.id)).length,
+    review: active.filter((i) => i.status === 'review').length,
+    blocked: active.filter((i) => i.status === 'blocked').length,
+  };
+}
+
+export function matchesIssueAttention(issue, key, today, withAction) {
+  if (!key) return true;
+  if (issue.status === 'closed') return false;
+  if (key === 'overdue') return issue.due < today;
+  if (key === 'noAction') return !withAction.has(issue.id);
+  if (key === 'review') return issue.status === 'review';
+  if (key === 'blocked') return issue.status === 'blocked';
+  return true;
+}
+
+export const ISSUE_SORTS = {
+  priority: 'Prioritas (bawaan)',
+  due: 'Tenggat terdekat',
+  oldest: 'Paling lama (umur)',
+  newest: 'Terbaru dicatat',
+};
+
+export function sortIssues(list, mode) {
+  if (mode === 'due') return list.slice().sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
+  if (mode === 'oldest') return list.slice().sort((a, b) => (a.createdAt || '9').localeCompare(b.createdAt || '9') || a.id.localeCompare(b.id));
+  if (mode === 'newest') return list.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '') || b.id.localeCompare(a.id));
+  return list;
+}
+
+const TITLE_STOPWORDS = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'pada', 'belum', 'dengan', 'the', 'of', 'batch', 'agent']);
+function titleTokens(text) {
+  return new Set(String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !TITLE_STOPWORDS.has(w)));
+}
+
+/** Existing active issues that look like the one being drafted (same words, bonus for same location). */
+export function findSimilarIssues(issues, { title, location }, { excludeId = null, limit = 3 } = {}) {
+  const mine = titleTokens(title);
+  if (mine.size < 2) return [];
+  const loc = String(location || '').trim().toLowerCase();
+  return issues
+    .filter((i) => i.id !== excludeId && i.status !== 'closed')
+    .map((issue) => {
+      const theirs = titleTokens(issue.title);
+      let shared = 0;
+      mine.forEach((w) => { if (theirs.has(w)) shared += 1; });
+      const union = mine.size + theirs.size - shared;
+      const sameLocation = Boolean(loc) && String(issue.location || '').trim().toLowerCase() === loc;
+      return { issue, similarity: (union ? shared / union : 0) + (sameLocation ? 0.15 : 0), sameLocation };
+    })
+    .filter((m) => m.similarity >= 0.5)
+    .sort((a, b) => b.similarity - a.similarity)
+    .slice(0, limit);
+}
+
+/** Per location: active issues per source type, flagging sites that rely on a single source. */
+export function summarizeLocationCoverage(issues) {
+  const byLocation = new Map();
+  issues.filter((i) => i.status !== 'closed').forEach((issue) => {
+    const row = byLocation.get(issue.location) || { location: issue.location, total: 0, bySource: {} };
+    row.total += 1;
+    row.bySource[issue.sourceType] = (row.bySource[issue.sourceType] || 0) + 1;
+    byLocation.set(issue.location, row);
+  });
+  return [...byLocation.values()]
+    .map((row) => ({ ...row, singleSource: row.total >= 2 && Object.keys(row.bySource).length === 1 }))
+    .sort((a, b) => b.total - a.total || a.location.localeCompare(b.location));
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text; // block spreadsheet formula injection
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** CSV of the issue register as currently filtered (Excel-friendly, semicolon-free, UTF-8 BOM added by the caller). */
+export function issuesToCsv(state, issues, today = localDay()) {
+  const header = ['ID', 'Judul', 'Kategori', 'Lokasi', 'Sumber', 'Akar Masalah', 'Prioritas', 'Skor', 'Status', 'Pemilik', 'Pemeriksa', 'Tenggat', 'Umur (hari)', 'Baseline', 'Target', 'Satuan', 'Jumlah Action'];
+  const rows = issues.map((i) => [
+    i.id, i.title, i.category, i.location, SOURCE_TYPES[i.sourceType]?.label || i.sourceType, i.rootCause || '',
+    computeIssuePriority(i), computeIssueScore(i), ISSUE_STATUS[i.status]?.short || i.status,
+    findUser(state.users, i.owner)?.name || '', findUser(state.users, i.reviewer)?.name || '',
+    i.due, issueAgeDays(i, today) ?? '', i.baseline, i.target, i.unit || '',
+    state.actions.filter((a) => a.issue === i.id).length,
+  ]);
+  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
 
 export function getIssueActions(state, issueId) {
@@ -340,6 +495,29 @@ export function getClosingErrors(state, issueId) {
 export function canManageIssue(issue, actor) {
   if (!issue || !actor) return false;
   return ['Admin', 'OM', 'Management', 'Analyst'].includes(actor.role) || issue.owner === actor.id;
+}
+
+/**
+ * Numbers shown on the sidebar. A badge means "something is waiting for YOU", so counts are scoped to what the
+ * actor can act on instead of workspace totals:
+ * - mapping: active issues they manage that still have no action improvement
+ * - evalDue: active issues they manage whose scheduled evaluation is due (review-locked issues are paused)
+ * - activeTotal: all open issues, only used as context in the tooltip
+ */
+/** One definition of "evaluation due" for the sidebar badge and the Evaluasi Berkala list. */
+export function isEvaluationDue(issue, today = localDay()) {
+  return issue.status !== 'closed' && issue.status !== 'review' && Boolean(issue.nextReview) && issue.nextReview <= today;
+}
+
+export function computeNavBadges(state, actor, today = localDay()) {
+  const active = state.issues.filter((i) => i.status !== 'closed');
+  const mine = active.filter((i) => canManageIssue(i, actor));
+  const withAction = new Set(state.actions.map((a) => a.issue));
+  return {
+    activeTotal: active.length,
+    mapping: mine.filter((i) => i.status === 'open' && !withAction.has(i.id)).length,
+    evalDue: mine.filter((i) => isEvaluationDue(i, today)).length,
+  };
 }
 
 export function canApproveClose(issue, actor) {
@@ -506,6 +684,26 @@ export function generateReminders(state, today = localDay()) {
           quadrant: quad.label,
           headline: `${action.title}`,
           detail: `Tenggat ${left === 0 ? 'hari ini' : `${left} hari lagi`}; sisa ${openChecks.length} checklist terbuka.`,
+        });
+      }
+
+      if (action.extension) {
+        list.push({
+          id: `REM-EXT-${action.id}`,
+          kind: 'extension_request',
+          severity: 1,
+          badge: 'Perpanjangan Menunggu Keputusan',
+          issueId: issue.id,
+          issueTitle: issue.title,
+          actionId: action.id,
+          picId: issue.owner !== action.extension.by ? issue.owner : issue.reviewer,
+          requesterId: action.extension.by,
+          escalateTo: [],
+          due: action.due,
+          priority: prio,
+          quadrant: quad.label,
+          headline: `Perpanjangan tenggat: ${action.title}`,
+          detail: `Diajukan ${action.due} → ${action.extension.due}. Alasan: ${action.extension.reason}`,
         });
       }
 

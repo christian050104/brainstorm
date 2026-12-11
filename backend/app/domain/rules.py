@@ -247,4 +247,11 @@ def validate_workspace_payload(candidate: dict[str, Any]) -> dict[str, Any]:
         if not lg.get("id") or lg.get("issue") not in issue_ids or lg.get("actor") not in user_ids:
             raise ApiError("Data riwayat audit tidak valid.", 400)
 
+    notes = candidate.get("notes", [])
+    if not isinstance(notes, list) or len(notes) > 20000:
+        raise ApiError('Koleksi "notes" tidak valid.', 400)
+    for n in notes:
+        if not n.get("id") or n.get("issue") not in issue_ids or n.get("actor") not in user_ids or not str(n.get("text") or "").strip():
+            raise ApiError("Data catatan issue tidak valid.", 400)
+
     return candidate

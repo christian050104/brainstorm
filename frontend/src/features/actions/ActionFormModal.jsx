@@ -7,6 +7,7 @@ import {
   EFFORT_LEVELS,
   IMPACT_LEVELS,
   classifyActionQuadrant,
+  localDay,
   uid,
   validDay,
   canManageIssue,
@@ -22,8 +23,8 @@ export default function ActionModal({ state, issue, actor, existingAction = null
           pic: existingAction.pic,
           due: existingAction.due,
           status: existingAction.status,
-          impactLevel: existingAction.impactLevel || 'high',
-          effortLevel: existingAction.effortLevel || 'low',
+          impactLevel: existingAction.impactLevel || '',
+          effortLevel: existingAction.effortLevel || '',
           expectedImpact: existingAction.expectedImpact || '',
           blocker: existingAction.blocker || '',
           nextStep: existingAction.nextStep || '',
@@ -35,8 +36,8 @@ export default function ActionModal({ state, issue, actor, existingAction = null
           pic: defaultPic,
           due: issue.due,
           status: 'todo',
-          impactLevel: 'high',
-          effortLevel: 'low',
+          impactLevel: '',
+          effortLevel: '',
           expectedImpact: '',
           blocker: '',
           nextStep: '',
@@ -53,6 +54,11 @@ export default function ActionModal({ state, issue, actor, existingAction = null
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
   const quad = classifyActionQuadrant(form);
+  const today = localDay();
+  const isBlocked = form.status === 'blocked';
+  const dueChanged = Boolean(existingAction) && form.due !== existingAction.due;
+  const pastIssueDue = validDay(form.due) && validDay(issue.due) && form.due > issue.due;
+  const statusOptions = Object.entries(ACTION_STATUS).filter(([k]) => existingAction || k !== 'done');
 
   const updateCheckItem = (idx, patch) => {
     setForm((prev) => ({
@@ -81,12 +87,16 @@ export default function ActionModal({ state, issue, actor, existingAction = null
     try {
       if (!form.title.trim()) throw new Error('Judul action wajib diisi.');
       if (!validDay(form.due)) throw new Error('Tanggal tenggat action tidak valid.');
+      if (!existingAction && form.due < today) throw new Error('Tenggat action baru tidak boleh sebelum hari ini.');
       if (!form.nextStep.trim()) throw new Error('Langkah berikutnya wajib diisi agar PIC memiliki arah jelas.');
 
       const cleanedChecks = form.checklist
         .map((c) => ({ ...c, text: c.text.trim() }))
         .filter((c) => c.text.length > 0);
 
+      if (!form.impactLevel || !form.effortLevel) {
+        throw new Error('Pilih estimasi dampak dan tingkat usaha agar action masuk kuadran yang tepat.');
+      }
       if (cleanedChecks.length === 0) {
         throw new Error('Tambahkan minimal 1 item checklist untuk PIC.');
       }
@@ -126,7 +136,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
 
   return (
     <ConfirmationModal
-      title={existingAction ? `Update Action (${existingAction.id})` : `Tambah Action Improvement untuk ${issue.id}`}
+      title={existingAction ? `Edit Action (${existingAction.id})` : `Tambah Action Improvement untuk ${issue.id}`}
       subtitle={issue.title}
       onClose={onClose}
       maxWidth="max-w-2xl"
@@ -144,6 +154,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
             <input
               type="text"
               value={form.title}
+              maxLength={200}
               onChange={(e) => setField('title', e.target.value)}
               placeholder="Contoh: Validasi gap shift & kawal SLA kandidat HR"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
@@ -177,9 +188,20 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                 type="date"
                 value={form.due}
                 onChange={(e) => setField('due', e.target.value)}
+                min={existingAction ? undefined : today}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 required
               />
+              {pastIssueDue && (
+                <span className="mt-1 block text-[11px] font-normal text-amber-700">
+                  Melewati tenggat issue ({issue.due}). Pertimbangkan merevisi tenggat issue.
+                </span>
+              )}
+              {dueChanged && existingAction.extension && (
+                <span className="mt-1 block text-[11px] font-normal text-amber-700">
+                  Mengubah tenggat akan membatalkan permintaan perpanjangan yang sedang berjalan.
+                </span>
+              )}
             </label>
 
             <label className="block font-semibold text-slate-700">
@@ -189,7 +211,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                 onChange={(e) => setField('status', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
               >
-                {Object.entries(ACTION_STATUS).map(([k, v]) => (
+                {statusOptions.map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label}
                   </option>
@@ -215,12 +237,18 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                   onChange={(e) => setField('impactLevel', e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 >
+                  <option value="" disabled>
+                    Pilih dampak…
+                  </option>
                   {Object.entries(IMPACT_LEVELS).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v.label}
                     </option>
                   ))}
                 </select>
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Seberapa besar action ini menggerakkan angka indikator issue.
+                </span>
               </label>
 
               <label className="block font-semibold text-slate-700">
@@ -230,12 +258,18 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                   onChange={(e) => setField('effortLevel', e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 >
+                  <option value="" disabled>
+                    Pilih usaha…
+                  </option>
                   {Object.entries(EFFORT_LEVELS).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v.label}
                     </option>
                   ))}
                 </select>
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Waktu, biaya, dan koordinasi lintas tim yang dibutuhkan.
+                </span>
               </label>
             </div>
 
@@ -277,6 +311,13 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                     type="text"
                     value={item.text}
                     onChange={(e) => updateCheckItem(idx, { text: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (idx === form.checklist.length - 1 && item.text.trim()) addCheckRow();
+                      }
+                    }}
+                    maxLength={200}
                     placeholder={`Langkah checklist #${idx + 1}...`}
                     className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5"
                   />
@@ -301,6 +342,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
               type="text"
               value={form.nextStep}
               onChange={(e) => setField('nextStep', e.target.value)}
+              maxLength={300}
               placeholder="Apa tindakan konkret berikutnya yang akan dilakukan PIC?"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
               required
@@ -308,8 +350,9 @@ export default function ActionModal({ state, issue, actor, existingAction = null
           </label>
 
           <label className="block font-semibold text-slate-700">
-            Kendala / Blocker (Wajib diisi jika status Terhambat)
+            Kendala / Blocker {isBlocked ? '*' : '(wajib diisi jika status Terhambat)'}
             <input
+              required={isBlocked}
               type="text"
               value={form.blocker}
               onChange={(e) => setField('blocker', e.target.value)}

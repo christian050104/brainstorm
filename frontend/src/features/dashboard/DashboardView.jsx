@@ -106,9 +106,9 @@ export default function DashboardView({
     const text = composeAiReminderDraft({ state, targetPicId: 'all', tone: 'collaborative', today });
     try {
       await navigator.clipboard.writeText(text);
-      onToast('Rekap Briefing & AI Reminder disalin! Siap tempel ke WhatsApp / Teams.');
+      onToast('Rekap briefing & reminder disalin! Siap tempel ke WhatsApp / Teams.');
     } catch {
-      onToast('Gagal menyalin otomatis. Buka menu AI Reminder untuk salin manual.');
+      onToast('Gagal menyalin otomatis. Buka menu Reminder & Laporan untuk salin manual.');
     }
   };
 
@@ -212,7 +212,7 @@ export default function DashboardView({
         </button>
 
         <button
-          onClick={() => onNavigate('ai-reminders')}
+          onClick={() => onNavigate('reminders')}
           className="text-left rounded-xl border border-slate-200 bg-white p-5 shadow-xs hover:border-rose-400 transition group"
         >
           <div className="flex items-center justify-between">
@@ -228,7 +228,7 @@ export default function DashboardView({
             <span className="text-xs font-semibold text-slate-700">+ {blockedActions.length} Terhambat</span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            {reminders.length} antrean AI reminder siap dikirim ke PIC
+            {reminders.length} reminder menunggu tindak lanjut PIC
           </p>
         </button>
 
@@ -258,7 +258,7 @@ export default function DashboardView({
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Status Issue ? Klik untuk melihat tindak lanjut
+            Status Issue · Klik untuk melihat tindak lanjut
           </h2>
           <button
             onClick={() => onNavigate('issues')}
@@ -329,7 +329,7 @@ export default function DashboardView({
                         <tr key={issue.id} className="hover:bg-slate-50/80 transition">
                           <td className="py-3.5 pr-3 align-top max-w-xs">
                             <button
-                              onClick={() => onOpenIssue(issue.id)}
+                              onClick={() => onOpenIssue(issue.id, sortedActiveIssues.map((x) => x.id))}
                               className="text-left font-bold text-slate-900 hover:text-teal-700 hover:underline text-sm leading-snug"
                             >
                               {issue.title}
@@ -476,15 +476,15 @@ export default function DashboardView({
                   <Sparkles className="h-4 w-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">AI Reminder &amp; Eskalasi Hari Ini</h2>
+                  <h2 className="text-sm font-bold text-slate-900">Reminder &amp; Eskalasi Hari Ini</h2>
                   <p className="text-[11px] text-slate-600">Mencegah lupa follow-up di tim kecil</p>
                 </div>
               </div>
               <button
-                onClick={() => onNavigate('ai-reminders')}
+                onClick={() => onNavigate('reminders')}
                 className="text-xs font-semibold text-indigo-700 hover:underline"
               >
-                Studio AI →
+                Buka Reminder →
               </button>
             </div>
 
@@ -495,7 +495,7 @@ export default function DashboardView({
             ) : (
               <div className="space-y-2.5">
                 {reminders.slice(0, 5).map((rem) => {
-                  const pic = findUser(state.users, rem.picId);
+                  const pic = findUser(state.users, rem.picId) || { name: rem.picId };
                   return (
                     <div
                       key={rem.id}
@@ -525,15 +525,18 @@ export default function DashboardView({
                     </div>
                   );
                 })}
+                {reminders.length > 5 && (
+                  <p className="text-center text-[11px] text-slate-500">+ {reminders.length - 5} reminder lainnya</p>
+                )}
               </div>
             )}
 
             <button
-              onClick={() => onNavigate('ai-reminders')}
+              onClick={() => onNavigate('reminders')}
               className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition"
             >
               <BellRing className="h-3.5 w-3.5" />
-              Buat Pesan Pengingat WA per PIC ({reminders.length})
+              Susun Pesan Pengingat WA ({reminders.length})
             </button>
           </section>
 

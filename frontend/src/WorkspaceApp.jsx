@@ -18,7 +18,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { findUser, generateReminders, localDay, normalizeLegacyOrV2State, remindersForUser } from '@/lib/domain/opsEngine';
+import { computeNavBadges, findUser, generateReminders, localDay, normalizeLegacyOrV2State, remindersForUser } from '@/lib/domain/opsEngine';
 import { createBoardSeed } from '@/lib/domain/seedData';
 import { logout, uploadAttachment } from '@/lib/api/workspaceClient';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -26,6 +26,7 @@ import AppSidebar from '@/components/layout/AppSidebar';
 import AppTopbar from '@/components/layout/AppTopbar';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ui/ConfirmDialog';
+import { describeReminderMix, groupReminders } from '@/lib/domain/myWork';
 import MyWorkView from '@/features/my-work/MyWorkView';
 import DashboardView from '@/features/dashboard/DashboardView';
 import IssueMappingView from '@/features/issues/IssueMappingView';
@@ -67,7 +68,11 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
   const [pageFilters, setPageFilters] = useState({});
   const [selectedIssueId, setSelectedIssueId] = useState(null);
   const issueDetailTrigger = useRef(null);
+  const listScroll = useRef(0);
+  const pushedIssue = useRef(false);
+  const [issueSequence, setIssueSequence] = useState(null);
   const [selectedPicId, setSelectedPicId] = useState('');
+  const [picFocus, setPicFocus] = useState(null);
   const [reminderTargetPic, setReminderTargetPic] = useState('all');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [modalState, setModalState] = useState(null);
@@ -96,6 +101,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
 
   const reminders = useMemo(() => generateReminders(state, today), [state, today]);
   const myReminders = useMemo(() => remindersForUser(reminders, actor.id), [reminders, actor.id]);
+  const myActionCount = useMemo(() => groupReminders(myReminders.mine).length, [myReminders]);
   const myUrgentCount = myReminders.mine.filter((r) => r.severity <= 1).length;
 
   /** Run a command and turn failures into a toast (for one-click actions such as ticking a checklist). */
@@ -114,25 +120,77 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
   );
 
   const navigate = (page, filters = {}) => {
+    setSelectedIssueId(null);
+    if (new URLSearchParams(window.location.search).has('issue')) window.history.replaceState(null, '', window.location.pathname);
+    pushedIssue.current = false;
     setActivePage(page);
     setPageFilters(filters);
     setMobileNavOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const openIssueDetail = (issueId) => {
+  // Issue detail is a full page with its own address (?issue=ISS-001). The page it was opened from stays
+  // mounted (hidden), so filters, tabs and scroll survive; the browser Back button returns to it.
+  const issueUrl = (issueId) => `${window.location.pathname}?issue=${encodeURIComponent(issueId)}`;
+
+  const openIssueDetail = (issueId, sequence = null) => {
     issueDetailTrigger.current = document.activeElement;
+    if (!selectedIssueId) {
+      listScroll.current = window.scrollY;
+      window.history.pushState(null, '', issueUrl(issueId));
+      pushedIssue.current = true;
+    } else {
+      window.history.replaceState(null, '', issueUrl(issueId));
+    }
+    setIssueSequence(Array.isArray(sequence) ? sequence : null);
     setSelectedIssueId(issueId);
     setMobileNavOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+
+  const showIssue = (issueId) => {
+    window.history.replaceState(null, '', issueUrl(issueId));
+    setSelectedIssueId(issueId);
+    window.scrollTo({ top: 0 });
   };
 
   const closeIssueDetail = () => {
     setSelectedIssueId(null);
-    requestAnimationFrame(() => issueDetailTrigger.current?.focus?.());
+    if (pushedIssue.current) {
+      pushedIssue.current = false;
+      window.history.back();
+    } else if (new URLSearchParams(window.location.search).has('issue')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: listScroll.current });
+      issueDetailTrigger.current?.focus?.({ preventScroll: true });
+    });
   };
+
+  // Open straight from a shared link, and follow the browser Back/Forward buttons.
+  useEffect(() => {
+    const fromUrl = () => new URLSearchParams(window.location.search).get('issue');
+    const initial = fromUrl();
+    if (initial) setSelectedIssueId(initial);
+    const onPop = () => { pushedIssue.current = false; setSelectedIssueId(fromUrl()); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const openMyChecklist = () => {
     setSelectedPicId(actor.id);
+    navigate('pic-checklists');
+  };
+
+  const openTask = (picId, actionId) => {
+    setSelectedPicId(picId || actor.id);
+    setPicFocus({ nonce: Date.now(), actionId, view: 'tasks' });
+    navigate('pic-checklists');
+  };
+
+  const openTeamSummary = () => {
+    setPicFocus({ nonce: Date.now(), view: 'team' });
     navigate('pic-checklists');
   };
 
@@ -171,14 +229,38 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
     showToast(actionId ? 'Action & checklist diperbarui.' : 'Action baru ditambahkan. PIC akan melihatnya di Tugas Saya.');
   };
 
+  /** Re-rate impact/effort straight from the priority matrix; sends the action back unchanged apart from the rating. */
+  const handleRateAction = (action, { impactLevel, effortLevel }) =>
+    runWithToast(
+      'action.save',
+      {
+        issueId: action.issue,
+        actionId: action.id,
+        fields: {
+          title: action.title,
+          pic: action.pic,
+          due: action.due,
+          status: action.status,
+          impactLevel,
+          effortLevel,
+          expectedImpact: action.expectedImpact,
+          blocker: action.blocker || '',
+          nextStep: action.nextStep || 'Tinjau ulang penilaian dampak dan usaha.',
+          checklist: action.checklist,
+        },
+        reason: 'Penilaian ulang dampak dan usaha dari Matriks Prioritas.',
+      },
+      'Penilaian dampak & usaha diperbarui.'
+    );
+
   const handleDeleteAction = async (actionId, reason) => {
     await run('action.delete', { actionId, reason });
     setModalState(null);
     showToast(`Action ${actionId} dihapus.`);
   };
 
-  const handleToggleChecklist = async (actionId, checkId, done) => {
-    const result = await runWithToast('checklist.toggle', { actionId, checkId, done });
+  const handleToggleChecklist = async (actionId, checkId, done, note) => {
+    const result = await runWithToast('checklist.toggle', { actionId, checkId, done, ...(note ? { note } : {}) });
     if (!result) return;
     if (done && result.allChecklistDone && result.actionStatus !== 'done') {
       showToast('Semua checklist selesai. Klik "Tandai Action Selesai" agar issue bisa lanjut ke evaluasi.');
@@ -188,6 +270,17 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
   };
 
   const handleAddChecklistItem = (actionId, text) => runWithToast('checklist.add', { actionId, text }, 'Langkah checklist ditambahkan.');
+
+  const handleExtendRequest = (actionId, newDue, reason) => runWithToast('action.extend_request', { actionId, newDue, reason }, 'Pengajuan perpanjangan tenggat terkirim.');
+
+  const handleExtendDecide = (actionId, approve, note) => runWithToast('action.extend_decide', { actionId, approve, ...(note ? { note } : {}) }, approve ? 'Perpanjangan tenggat disetujui.' : 'Perpanjangan tenggat ditolak.');
+
+  const handleAddNote = async (issueId, text) => {
+    const result = await runWithToast('note.add', { issueId, text }, 'Catatan terkirim.');
+    return Boolean(result);
+  };
+
+  const handleDeleteNote = (noteId) => runWithToast('note.delete', { noteId }, 'Catatan dihapus.');
 
   const handleQuickStatus = (actionId, update) => runWithToast('action.status', { actionId, ...update }, 'Status action diperbarui.');
 
@@ -346,36 +439,35 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
 
   // ------------------------------------------------------------------ navigation
 
-  const activeIssues = state.issues.filter((i) => i.status !== 'closed');
-  const evalDue = activeIssues.filter((i) => i.status !== 'review' && i.nextReview <= today).length;
+  const navBadges = computeNavBadges(state, actor, today);
   const navGroups = [
     {
       label: 'Harian',
       items: [
-        { id: 'my-work', label: 'Tugas Saya', icon: Home, badge: myReminders.mine.length || null, badgeTone: myUrgentCount ? 'rose' : undefined, hint: 'Semua yang perlu Anda tindak lanjuti hari ini' },
+        { id: 'my-work', label: 'Tugas Saya', icon: Home, badge: myActionCount || null, badgeTone: myUrgentCount ? 'rose' : 'amber', badgeHint: describeReminderMix(myReminders.mine), hint: 'Semua yang perlu Anda tindak lanjuti hari ini' },
         { id: 'pic-checklists', label: 'Checklist per PIC', icon: CheckSquare, hint: 'Update checklist, status, dan kendala action' },
       ],
     },
     {
       label: 'Issue → Action → Evaluasi',
       items: [
-        { id: 'issues', label: '1 · Pemetaan Issue', icon: MapIcon, badge: activeIssues.length, hint: 'Catat issue dari data/tools dan interview SPV, TL, Agent' },
+        { id: 'issues', label: '1 · Pemetaan Issue', icon: MapIcon, badge: navBadges.mapping || null, badgeTone: 'amber', badgeHint: `${navBadges.activeTotal} issue aktif · ${navBadges.mapping} belum punya action`, hint: 'Catat issue dari data/tools dan interview SPV, TL, Agent' },
         { id: 'matrix', label: '2 · Prioritas Action', icon: Target, hint: 'Action mana yang paling berdampak dan perlu didahulukan' },
-        { id: 'cadence', label: '3 · Evaluasi Berkala', icon: CalendarClock, badge: evalDue || null, badgeTone: 'rose', hint: 'Jadwal evaluasi Daily, Weekly, Biweekly' },
+        { id: 'cadence', label: '3 · Evaluasi Berkala', icon: CalendarClock, badge: navBadges.evalDue || null, badgeTone: 'rose', badgeHint: `${navBadges.evalDue} evaluasi jatuh tempo pada issue Anda`, hint: 'Jadwal evaluasi Daily, Weekly, Biweekly' },
       ],
     },
     {
       label: 'Monitoring',
       items: [
         { id: 'dashboard', label: 'Dashboard Tim', icon: LayoutDashboard, hint: 'Ringkasan untuk OM dan Management' },
-        { id: 'reminders', label: 'Reminder & Laporan', icon: Sparkles, badge: reminders.filter((r) => r.severity === 0).length || null, badgeTone: 'rose', hint: 'Susun pesan pengingat WhatsApp dan unduh laporan' },
+        { id: 'reminders', label: 'Reminder & Laporan', icon: Sparkles, badge: reminders.filter((r) => r.severity === 0).length || null, badgeTone: 'rose', badgeHint: 'Item terlambat atau tereskalasi di seluruh tim', hint: 'Susun pesan pengingat WhatsApp dan unduh laporan' },
       ],
     },
     {
       label: 'Tim',
       items: [
         { id: 'org-setup', label: 'Struktur Tim', icon: Network, hint: 'Bagan organisasi dan beban kerja PIC' },
-        ...(actor.role === 'Admin' ? [{ id: 'account-mgmt', label: 'Manajemen Akun', icon: Shield, badge: state.users.filter((u) => u.isActive !== false).length, hint: 'Tambah, ubah, nonaktifkan akun tim' }] : []),
+        ...(actor.role === 'Admin' ? [{ id: 'account-mgmt', label: 'Manajemen Akun', icon: Shield, hint: 'Tambah, ubah, nonaktifkan akun tim' }] : []),
       ],
     },
   ];
@@ -383,7 +475,8 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
 
   const activeIssueForModal = modalState?.issueId ? state.issues.find((i) => i.id === modalState.issueId) : null;
   const activeActionForModal = modalState?.actionId ? state.actions.find((a) => a.id === modalState.actionId) : null;
-  const overlayOpen = Boolean(selectedIssueId || modalState);
+  const detailOpen = Boolean(selectedIssueId && state.issues.some((i) => i.id === selectedIssueId));
+  const overlayOpen = Boolean(modalState);
 
   return (
     <div className="ops-app min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
@@ -399,7 +492,6 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
         today={today}
         syncStatus={syncStatus}
         lastSyncedAt={lastSyncedAt}
-        onOpenReport={() => setModalState({ type: 'export-report' })}
       />
       {mobileNavOpen && <div onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-30 bg-slate-950/50 lg:hidden no-print" />}
 
@@ -411,7 +503,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           onOpenMobileNav={() => setMobileNavOpen(true)}
           syncStatus={syncStatus}
           onRefresh={handleRefresh}
-          myReminderCount={myReminders.mine.length}
+          myReminderCount={myActionCount}
           onOpenMyWork={() => navigate('my-work')}
           onNewIssue={() => setModalState({ type: 'issue' })}
           user={actor}
@@ -427,6 +519,35 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
             </div>
           )}
 
+          {detailOpen && (
+            <IssueDetailView
+              key={selectedIssueId}
+              state={state}
+              issueId={selectedIssueId}
+              actor={actor}
+              today={today}
+              onBack={closeIssueDetail}
+              backLabel={pageLabel.replace(/^\d+ · /, '')}
+              onEditIssue={(id) => setModalState({ type: 'issue', issueId: id })}
+              onNewAction={(issueId) => setModalState({ type: 'action', issueId })}
+              onEditAction={(issueId, actionId) => setModalState({ type: 'action', issueId, actionId })}
+              onToggleChecklist={handleToggleChecklist}
+              onAddChecklistItem={handleAddChecklistItem}
+              onEvaluate={(issueId) => setModalState({ type: 'evaluate', issueId })}
+              onDecision={(issueId, kind) => setModalState({ type: 'decision', issueId, kind })}
+              onUploadEvidence={handleUploadEvidence}
+              onDeleteAttachment={handleDeleteAttachment}
+              onQuickStatus={handleQuickStatus}
+              onExtendDecide={handleExtendDecide}
+              onExtendRequest={handleExtendRequest}
+              sequence={issueSequence}
+              onNavigateIssue={showIssue}
+              onAddNote={handleAddNote}
+              onDeleteNote={handleDeleteNote}
+            />
+          )}
+
+          <div hidden={detailOpen}>
           {activePage === 'my-work' && (
             <MyWorkView
               state={state}
@@ -436,6 +557,10 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               onEvaluate={(issueId) => setModalState({ type: 'evaluate', issueId })}
               onNewAction={(issueId) => setModalState({ type: 'action', issueId })}
               onOpenChecklist={openMyChecklist}
+              onOpenTask={openTask}
+              onOpenTeamSummary={openTeamSummary}
+              onQuickStatus={handleQuickStatus}
+              onExtendDecide={handleExtendDecide}
               onRemindPic={remindPic}
               onNewIssue={() => setModalState({ type: 'issue' })}
             />
@@ -457,7 +582,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           )}
 
           {activePage === 'issues' && (
-            <IssueMappingView
+            <IssueMappingView suspended={detailOpen}
               key={JSON.stringify(pageFilters)}
               state={state}
               today={today}
@@ -467,7 +592,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
             />
           )}
 
-          {activePage === 'matrix' && <ActionMatrixView state={state} today={today} onOpenIssue={openIssueDetail} />}
+          {activePage === 'matrix' && <ActionMatrixView state={state} today={today} actor={actor} onRateAction={handleRateAction} onOpenIssue={openIssueDetail} />}
 
           {activePage === 'pic-checklists' && (
             <PicChecklistView
@@ -481,6 +606,10 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               onToggleChecklist={handleToggleChecklist}
               onAddChecklistItem={handleAddChecklistItem}
               onQuickStatus={handleQuickStatus}
+              onExtendRequest={handleExtendRequest}
+              onExtendDecide={handleExtendDecide}
+              focusRequest={picFocus}
+              onFocusConsumed={() => setPicFocus(null)}
               onJumpAiReminder={remindPic}
             />
           )}
@@ -530,34 +659,9 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           {activePage === 'account-mgmt' && actor.role === 'Admin' && (
             <AdminAccountView state={state} actor={actor} onWorkspaceUpdated={applyWorkspace} onNavigateOrg={() => navigate('org-setup')} onToast={showToast} />
           )}
+          </div>
         </main>
       </div>
-
-      {selectedIssueId && !modalState && state.issues.some((i) => i.id === selectedIssueId) && (
-        <Modal title={`Detail Issue · ${selectedIssueId}`} onClose={closeIssueDetail} maxWidth="max-w-7xl">
-          <div className="ops-content bg-slate-50 p-3 sm:p-5">
-            <IssueDetailView
-              key={selectedIssueId}
-              state={state}
-              issueId={selectedIssueId}
-              actor={actor}
-              today={today}
-              embedded
-              onBack={closeIssueDetail}
-              onEditIssue={(id) => setModalState({ type: 'issue', issueId: id })}
-              onNewAction={(issueId) => setModalState({ type: 'action', issueId })}
-              onEditAction={(issueId, actionId) => setModalState({ type: 'action', issueId, actionId })}
-              onToggleChecklist={handleToggleChecklist}
-              onAddChecklistItem={handleAddChecklistItem}
-              onEvaluate={(issueId) => setModalState({ type: 'evaluate', issueId })}
-              onDecision={(issueId, kind) => setModalState({ type: 'decision', issueId, kind })}
-              onUploadEvidence={handleUploadEvidence}
-              onDeleteAttachment={handleDeleteAttachment}
-              onQuickStatus={handleQuickStatus}
-            />
-          </div>
-        </Modal>
-      )}
 
       {modalState?.type === 'issue' && (
         <IssueModal

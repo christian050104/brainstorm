@@ -187,7 +187,7 @@
 @media print { .action-matrix-toolbar { display: none; } .action-quadrant { height: auto; break-inside: avoid; } .action-quadrant-list { overflow: visible; } }
 
 .pic-task-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-@media (min-width: 900px) { .pic-task-filters { grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) minmax(180px, 1fr); } }
+@media (min-width: 900px) { .pic-task-filters { grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) minmax(180px, 1fr) minmax(140px, 0.7fr); } }
 
 
 /* ---------- Login page motion ---------- */

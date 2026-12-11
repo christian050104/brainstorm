@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, FileSpreadsheet, WifiOff, X } from 'lucide-react';
+import { Database, WifiOff, X } from 'lucide-react';
 import { formatDateID, formatDateTimeID } from '@/lib/domain/opsEngine';
 
 const SYNC_LABEL = {
@@ -8,7 +8,7 @@ const SYNC_LABEL = {
   offline: 'Server tidak terjangkau',
 };
 
-export default function AppSidebar({ navGroups, activePage, onNavigate, open, onClose, inert, today, syncStatus, lastSyncedAt, onOpenReport }) {
+export default function AppSidebar({ navGroups, activePage, onNavigate, open, onClose, inert, today, syncStatus, lastSyncedAt }) {
   return (
     <aside
       inert={inert}
@@ -41,7 +41,7 @@ export default function AppSidebar({ navGroups, activePage, onNavigate, open, on
                     aria-current={isActive ? 'page' : undefined}
                     key={item.id}
                     onClick={() => onNavigate(item.id)}
-                    title={item.hint}
+                    title={item.badgeHint ? `${item.hint} · ${item.badgeHint}` : item.hint}
                     className={`w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-xs font-semibold transition ${
                       isActive ? 'ops-nav-active text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                     }`}
@@ -52,11 +52,16 @@ export default function AppSidebar({ navGroups, activePage, onNavigate, open, on
                     </span>
                     {item.badge ? (
                       <span
+                        aria-label={item.badgeHint}
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          item.badgeTone === 'rose' ? 'bg-rose-500 text-white' : isActive ? 'bg-teal-800 text-teal-100' : 'bg-slate-800 text-slate-300'
+                          item.badgeTone === 'rose'
+                            ? 'bg-rose-500 text-white'
+                            : item.badgeTone === 'amber'
+                              ? 'bg-amber-400 text-amber-950'
+                              : isActive ? 'bg-teal-800 text-teal-100' : 'bg-slate-800 text-slate-300'
                         }`}
                       >
-                        {item.badge}
+                        {item.badge > 99 ? '99+' : item.badge}
                       </span>
                     ) : null}
                   </button>
@@ -77,12 +82,7 @@ export default function AppSidebar({ navGroups, activePage, onNavigate, open, on
       </div>
 
       <div className="pt-4 border-t border-slate-800 text-[11px] text-slate-400 space-y-2">
-        <div className="flex items-center justify-between">
-          <span>{formatDateID(today)}</span>
-          <button onClick={onOpenReport} title="Unduh rekap Excel" className="inline-flex items-center gap-1 text-emerald-400 hover:underline font-semibold">
-            <FileSpreadsheet className="h-3.5 w-3.5" /> Laporan
-          </button>
-        </div>
+        <div>{formatDateID(today)}</div>
         <div className={`flex items-center gap-1.5 ${syncStatus === 'offline' ? 'text-amber-300' : 'text-slate-300'}`} role="status">
           {syncStatus === 'offline' ? <WifiOff className="h-3.5 w-3.5 shrink-0" /> : <Database className="h-3.5 w-3.5 text-teal-400 shrink-0" />}
           <span>{SYNC_LABEL[syncStatus]}</span>

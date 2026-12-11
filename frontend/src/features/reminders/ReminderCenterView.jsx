@@ -38,6 +38,9 @@ export default function ReminderCenterView({
   const [draftText, setDraftText] = useState('');
   const [copied, setCopied] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState('pengingat');
   const fileInputRef = useRef(null);
 
   const isAdmin = actor?.role === 'Admin';
@@ -47,9 +50,22 @@ export default function ReminderCenterView({
     if (initialTargetPic) setTargetPic(initialTargetPic);
   }, [initialTargetPic]);
 
+  const freshDraft = composeAiReminderDraft({ state, targetPicId: targetPic, tone, today });
+  const staleDraft = dirty && freshDraft !== draftText;
+
+  // Keep regenerating while the user has not touched the text; once they edit it, a background refresh of the
+  // workspace must not wipe their changes (they can pull the new draft with "Reset Draf").
   useEffect(() => {
-    setDraftText(composeAiReminderDraft({ state, targetPicId: targetPic, tone, today }));
-  }, [state, targetPic, tone, today]);
+    if (!dirty) setDraftText(freshDraft);
+  }, [freshDraft, dirty]);
+
+  useEffect(() => {
+    setDirty(false);
+  }, [targetPic, tone]);
+
+  useEffect(() => {
+    setShowAll(false);
+  }, [targetPic, kindFilter]);
 
   const reminders = generateReminders(state, today);
   const filteredReminders = reminders.filter((r) => {
@@ -69,7 +85,16 @@ export default function ReminderCenterView({
     }
   };
 
+  const kindCounts = reminders.reduce((acc, r) => ({ ...acc, [r.kind]: (acc[r.kind] || 0) + 1 }), {});
+  const kindLabel = (kind, label) => `${label} (${kindCounts[kind] || 0})`;
+  const visibleReminders = showAll ? filteredReminders : filteredReminders.slice(0, 30);
+  const relevantIssueCount = new Set(filteredReminders.map((r) => r.issueId)).size;
+
   const handleOpenWhatsApp = () => {
+    if (!draftText.trim()) {
+      onToast('Pesan masih kosong.');
+      return;
+    }
     window.open(`https://wa.me/?text=${encodeURIComponent(draftText)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -84,6 +109,7 @@ export default function ReminderCenterView({
       const data = await res.json();
       if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       setDraftText(data.text);
+      setDirty(true);
       onToast('Draf pesan dirapikan oleh AI. Periksa kembali sebelum dikirim.');
     } catch (err) {
       onToast(`AI belum bisa dipakai: ${err.message}`);
@@ -98,7 +124,7 @@ export default function ReminderCenterView({
       onToast('Tidak ada issue terlambat/jatuh tempo pada target ini untuk dicatat.');
       return;
     }
-    const targetLabel = targetPic === 'all' ? 'Seluruh Tim (Briefing Grup)' : findUser(state.users, targetPic).name;
+    const targetLabel = targetPic === 'all' ? 'Seluruh Tim (Briefing Grup)' : findUser(state.users, targetPic)?.name || targetPic;
     onLogReminderSent(relevantIssues, targetLabel);
   };
 
@@ -118,6 +144,24 @@ export default function ReminderCenterView({
         </p>
       </div>
 
+      <div role="tablist" aria-label="Bagian halaman" className="flex gap-1 border-b border-slate-200 no-print">
+        {[['pengingat', `Pengingat (${reminders.length})`], ['laporan', 'Laporan & Data']].map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            type="button"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition ${
+              tab === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'pengingat' && (<>
       {/* Top Two-Column Studio: AI Composer + Trigger Queue */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Left 6 cols: AI Message Composer */}
@@ -180,7 +224,10 @@ export default function ReminderCenterView({
               <span>Pratinjau Pesan (Format Tebal &amp; Bullet WhatsApp)</span>
               <button
                 type="button"
-                onClick={() => setDraftText(composeAiReminderDraft({ state, targetPicId: targetPic, tone, today }))}
+                onClick={() => {
+                  setDraftText(freshDraft);
+                  setDirty(false);
+                }}
                 className="inline-flex items-center gap-1 text-[11px] text-indigo-700 hover:underline"
               >
                 <RefreshCw className="h-3 w-3" /> Reset Draf
@@ -189,9 +236,21 @@ export default function ReminderCenterView({
             <textarea
               rows={13}
               value={draftText}
-              onChange={(e) => setDraftText(e.target.value)}
+              aria-label="Pratinjau pesan pengingat"
+              onChange={(e) => {
+                setDraftText(e.target.value);
+                setDirty(true);
+              }}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>{draftText.length} karakter{draftText.length > 1800 ? ' — terlalu panjang untuk tombol "Buka di WhatsApp", gunakan Salin.' : ''}</span>
+              {staleDraft && (
+                <span className="font-semibold text-amber-700" role="status">
+                  Data berubah sejak draf ini dibuat — klik Reset Draf untuk memperbarui.
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2.5 no-print">
@@ -215,7 +274,7 @@ export default function ReminderCenterView({
               onClick={handleMarkReminded}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-600 bg-teal-50 px-3.5 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
-              <Send className="h-3.5 w-3.5" /> Catat Sudah Diingatkan ke Riwayat
+              <Send className="h-3.5 w-3.5" /> Catat Sudah Diingatkan ({relevantIssueCount} issue)
             </button>
           </div>
           <p className="text-[11px] text-slate-500">Pesan tidak dikirim otomatis. Setelah mengirim lewat WhatsApp/Teams, catat pengingat ke riwayat.</p>
@@ -236,16 +295,18 @@ export default function ReminderCenterView({
             <select
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
+              aria-label="Filter pemicu"
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 no-print"
             >
               <option value="">Semua Pemicu ({reminders.length})</option>
-              <option value="overdue">Terlambat Tenggat</option>
-              <option value="blocked">Terhambat / Blocker</option>
-              <option value="due_soon">Mendekati Tenggat (H-2)</option>
-              <option value="eval_due">Jadwal Evaluasi Jatuh Tempo</option>
-              <option value="stale_update">Belum Update Sesuai Ritme</option>
-              <option value="approval_waiting">Menunggu Approval Close</option>
-              <option value="no_action">Issue Belum Ada Action</option>
+              <option value="overdue">{kindLabel('overdue', 'Terlambat Tenggat')}</option>
+              <option value="blocked">{kindLabel('blocked', 'Terhambat / Blocker')}</option>
+              <option value="due_soon">{kindLabel('due_soon', 'Mendekati Tenggat (H-2)')}</option>
+              <option value="eval_due">{kindLabel('eval_due', 'Jadwal Evaluasi Jatuh Tempo')}</option>
+              <option value="stale_update">{kindLabel('stale_update', 'Belum Update Sesuai Ritme')}</option>
+              <option value="approval_waiting">{kindLabel('approval_waiting', 'Menunggu Approval Close')}</option>
+              <option value="extension_request">{kindLabel('extension_request', 'Perpanjangan Menunggu Keputusan')}</option>
+              <option value="no_action">{kindLabel('no_action', 'Issue Belum Ada Action')}</option>
             </select>
           </div>
 
@@ -255,8 +316,8 @@ export default function ReminderCenterView({
                 Tidak ada item pengingat untuk filter saat ini.
               </div>
             ) : (
-              filteredReminders.map((r) => {
-                const pic = findUser(state.users, r.picId);
+              visibleReminders.map((r) => {
+                const pic = findUser(state.users, r.picId) || { name: r.picId };
                 return (
                   <div
                     key={r.id}
@@ -287,7 +348,7 @@ export default function ReminderCenterView({
                     </div>
 
                     <button
-                      onClick={() => onOpenIssue(r.issueId)}
+                      onClick={() => onOpenIssue(r.issueId, filteredReminders.map((x) => x.issueId).filter((id, i, a) => a.indexOf(id) === i))}
                       className="text-left text-xs font-bold text-slate-900 hover:text-teal-700 hover:underline block"
                     >
                       {r.issueId} — {r.headline}
@@ -298,17 +359,28 @@ export default function ReminderCenterView({
                 );
               })
             )}
+            {filteredReminders.length > visibleReminders.length && (
+              <button type="button" onClick={() => setShowAll(true)} className="w-full rounded-lg border border-slate-200 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">
+                Tampilkan semua ({filteredReminders.length})
+              </button>
+            )}
           </div>
         </section>
       </div>
 
       {['Admin', 'OM'].includes(actor?.role) && <ReminderAutomationPanel state={state} actor={actor} onToast={onToast} />}
+      </>)}
 
+      {tab === 'laporan' && (
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 no-print">
         <div>
           <h2 className="text-base font-bold text-slate-900">Laporan &amp; Data Workspace</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Unduh rekap Excel untuk rapat atau arsip. Snapshot JSON berguna sebagai cadangan sebelum perubahan besar.
+          </p>
+          <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            Data per <strong>{formatDateID(today)}</strong>: {state.issues.length} issue ({state.issues.filter((i) => i.status !== 'closed').length} aktif),{' '}
+            {state.actions.length} action, {state.evaluations.length} evaluasi.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -356,6 +428,7 @@ export default function ReminderCenterView({
           <p className="text-[11px] text-slate-500">Impor, pemulihan data contoh, dan pengosongan workspace hanya dapat dilakukan oleh Admin.</p>
         )}
       </section>
+      )}
     </div>
   );
 }

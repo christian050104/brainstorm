@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ConfirmationModal from '@/components/ui/Modal';
 import DeleteWithReason from '@/components/ui/DeleteWithReason';
 import {
   CADENCE_OPTIONS,
   ISSUE_CATEGORIES,
+  ISSUE_SCORE_SCALES,
   ROOT_CAUSES,
   SOURCE_TYPES,
   computeIssuePriority,
   computeIssueScore,
+  findSimilarIssues,
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
@@ -43,10 +45,10 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
           due: shiftDay(today, 7),
           cadence: 7,
           nextReview: shiftDay(today, 7),
-          impact: 4,
-          urgency: 4,
-          readiness: 4,
-          effort: 2,
+          impact: '',
+          urgency: '',
+          readiness: '',
+          effort: '',
           closeCriteria: '',
         }
   );
@@ -55,6 +57,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
 
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
+  const scoresComplete = ['impact', 'urgency', 'readiness', 'effort'].every((k) => Number(form[k]) >= 1);
   const previewPrio = computeIssuePriority({
     impact: Number(form.impact),
     urgency: Number(form.urgency),
@@ -65,6 +68,11 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
     readiness: Number(form.readiness),
     effort: Number(form.effort),
   });
+
+  const similarIssues = useMemo(
+    () => findSimilarIssues(state.issues, { title: form.title, location: form.location }, { excludeId: existingIssue?.id }),
+    [state.issues, form.title, form.location, existingIssue?.id]
+  );
 
   const ownerOptions = state.users.filter(
     (u) => (u.isActive !== false && u.role !== 'Admin') || u.id === form.owner
@@ -92,8 +100,20 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       for (const [k, label] of requiredStrings) {
         if (!String(form[k] || '').trim()) throw new Error(`${label} wajib diisi.`);
       }
+      if (!scoresComplete) {
+        throw new Error('Isi keempat skor prioritas (dampak, urgensi, kesiapan, usaha) agar prioritas issue tidak berupa tebakan.');
+      }
       if (!validDay(form.due) || !validDay(form.nextReview)) {
         throw new Error('Tanggal tenggat dan jadwal evaluasi harus valid.');
+      }
+      if (!existingIssue && form.due < today) {
+        throw new Error('Tenggat issue baru tidak boleh sebelum hari ini.');
+      }
+      if (form.nextReview > form.due) {
+        throw new Error('Jadwal evaluasi berikutnya tidak boleh melewati tenggat issue.');
+      }
+      if (!existingIssue && form.nextReview < today) {
+        throw new Error('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
       }
       if (form.owner === form.reviewer && state.users.length > 1) {
         throw new Error('Pemilik issue dan pemeriksa close harus orang yang berbeda agar verifikasi objektif.');
@@ -102,6 +122,16 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       const target = Number(form.target);
       if (!Number.isFinite(baseline) || !Number.isFinite(target)) {
         throw new Error('Baseline dan Target harus berupa angka.');
+      }
+      if (baseline === target) {
+        throw new Error('Baseline dan target tidak boleh sama — tentukan angka target yang ingin dicapai.');
+      }
+      if (form.direction === 'up' ? target < baseline : target > baseline) {
+        throw new Error(
+          form.direction === 'up'
+            ? 'Arah "Naik" mengharuskan target lebih besar dari baseline.'
+            : 'Arah "Turun" mengharuskan target lebih kecil dari baseline.'
+        );
       }
       if (existingIssue && !String(form.reason || '').trim()) {
         throw new Error('Isi alasan perubahan issue/target agar tercatat di riwayat audit.');
@@ -159,12 +189,25 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
             <input
               type="text"
               value={form.title}
+              maxLength={200}
               onChange={(e) => setField('title', e.target.value)}
               placeholder="Contoh: Pemenuhan SDM kurang 3 agent aktif di Lokasi A"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               required
             />
           </label>
+
+          {similarIssues.length > 0 && (
+            <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900">
+              <p className="font-bold">Mirip dengan issue yang masih aktif — pastikan bukan duplikat:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {similarIssues.map(({ issue, sameLocation }) => (
+                  <li key={issue.id}><span className="font-mono font-semibold">{issue.id}</span> · {issue.title}{sameLocation ? ' (lokasi sama)' : ''}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px]">Jika sama, tambahkan action pada issue tersebut daripada membuat issue baru.</p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block font-semibold text-slate-700">
@@ -263,7 +306,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
               >
                 {effectiveReviewers.map((u) => (
-                  <option key={u.id} value={u.id}>
+                  <option key={u.id} value={u.id} disabled={u.id === form.owner}>
                     {u.name} — {u.title || u.role}
                   </option>
                 ))}
@@ -342,6 +385,9 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
                 <option value="up">Naik · Minimal (≥ Target)</option>
                 <option value="down">Turun · Maksimal (≤ Target)</option>
               </select>
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                {form.direction === 'up' ? 'Baik jika angka makin besar.' : 'Baik jika angka makin kecil.'}
+              </span>
             </label>
 
             <label className="block font-semibold text-slate-700">
@@ -349,6 +395,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
               <input
                 type="date"
                 value={form.due}
+                min={existingIssue ? undefined : today}
                 onChange={(e) => setField('due', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 required
@@ -394,31 +441,36 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
             <div className="flex items-center justify-between">
               <span className="font-bold text-slate-800">Penilaian Skor Prioritas Issue (1 = Rendah, 5 = Sangat Tinggi)</span>
               <span className="rounded-md bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
-                {previewPrio} · Skor {previewScore.toFixed(2)}
+                {scoresComplete ? `${previewPrio} · Skor ${previewScore.toFixed(2)}` : 'Belum dinilai'}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                ['impact', 'Dampak Bisnis (Impact)'],
-                ['urgency', 'Mendesak (Urgency)'],
-                ['readiness', 'Kesiapan Data/Tim'],
-                ['effort', 'Beban Usaha (Effort)'],
-              ].map(([k, label]) => (
-                <label key={k} className="block font-semibold text-slate-600">
-                  {label}
-                  <select
-                    value={form[k]}
-                    onChange={(e) => setField(k, Number(e.target.value))}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-                  >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
+              {['impact', 'urgency', 'readiness', 'effort'].map((k) => {
+                const scale = ISSUE_SCORE_SCALES[k];
+                const chosen = Number(form[k]);
+                return (
+                  <label key={k} className="block font-semibold text-slate-600">
+                    {scale.label}
+                    <select
+                      value={form[k]}
+                      onChange={(e) => setField(k, e.target.value === '' ? '' : Number(e.target.value))}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    >
+                      <option value="" disabled>
+                        Pilih skor…
                       </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n} · {scale.levels[n - 1]}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-1 block min-h-[2rem] text-[11px] font-normal leading-snug text-slate-500">
+                      {chosen >= 1 ? scale.levels[chosen - 1] : 'Belum dipilih'}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
 

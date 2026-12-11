@@ -2,8 +2,8 @@ import Pagination, { usePagination } from '@/components/ui/Pagination';
 import IssueKanbanBoard from '@/features/issues/IssueKanbanBoard';
 import IssueGroupDetail from '@/features/issues/IssueGroupDetail';
 import { buildIssueSearchIndex, filterIssueList } from '@/lib/domain/issueFilters';
-import React, { useMemo, useState } from 'react';
-import { Filter, Kanban, LayoutList, MapPin, PieChart, Plus, Search, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bookmark, Download, Filter, Kanban, LayoutList, MapPin, PieChart, Plus, Search, X } from 'lucide-react';
 import {
   ISSUE_CATEGORIES,
   ISSUE_STATUS,
@@ -13,6 +13,13 @@ import {
   computeIssueProgress,
   computeIssueScore,
   findUser,
+  ISSUE_SORTS,
+  issueAgeDays,
+  matchesIssueAttention,
+  issuesToCsv,
+  sortIssues,
+  summarizeIssueAttention,
+  summarizeLocationCoverage,
 } from '@/lib/domain/opsEngine';
 import {
   CadenceBadge,
@@ -23,12 +30,15 @@ import {
   SourceBadge,
 } from '@/components/ui/Badge';
 
+const PRESET_KEY = 'momentum:issue-filter-presets';
+
 export default function IssueMappingView({
   state,
   today,
   initialFilters = {},
   onOpenIssue,
   onNewIssue,
+  suspended = false,
 }) {
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'kanban' | 'map'
   const [search, setSearch] = useState(initialFilters.search || '');
@@ -42,14 +52,23 @@ export default function IssueMappingView({
   const [boardReset, setBoardReset] = useState(0);
   const searchIndex = useMemo(() => buildIssueSearchIndex(state), [state.issues, state.actions, state.users]);
   const relatedUserIds = useMemo(() => new Set([...searchIndex.values()].flatMap((entry) => [...entry.pics])), [searchIndex]);
-  const filteredIssues = useMemo(() => filterIssueList(state, {
+  const [attention, setAttention] = useState(''); // 'overdue' | 'noAction' | 'review' | 'blocked'
+  const [sortMode, setSortMode] = useState('priority');
+  const withAction = useMemo(() => new Set(state.actions.map((action) => action.issue)), [state.actions]);
+  const attentionSummary = useMemo(() => summarizeIssueAttention(state, today), [state.issues, state.actions, today]);
+  const baseFiltered = useMemo(() => filterIssueList(state, {
     search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter,
   }, { ignoreStatus: viewMode === 'kanban', index: searchIndex }), [state, searchIndex, search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, viewMode]);
+  const filteredIssues = useMemo(
+    () => sortIssues(attention ? baseFiltered.filter((issue) => matchesIssueAttention(issue, attention, today, withAction)) : baseFiltered, sortMode),
+    [baseFiltered, attention, today, withAction, sortMode]
+  );
 
-  const filterKey = JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter]);
+  const openFromList = (id) => onOpenIssue(id, filteredIssues.map((issue) => issue.id));
+  const filterKey = JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, attention, sortMode]);
   const pagination = usePagination(filteredIssues, filterKey);
 
-  const hasFilters = Boolean(search || statusFilter || categoryFilter || sourceFilter || picFilter || prioFilter);
+  const hasFilters = Boolean(search || statusFilter || categoryFilter || sourceFilter || picFilter || prioFilter || attention);
 
   const clearFilters = () => {
     setSearch('');
@@ -58,8 +77,48 @@ export default function IssueMappingView({
     setSourceFilter('');
     setPicFilter('');
     setPrioFilter('');
+    setAttention('');
     setSelectedGroup(null);
     setBoardReset((value) => value + 1);
+  };
+
+  const coverage = useMemo(() => summarizeLocationCoverage(filteredIssues), [filteredIssues]);
+
+  // Saved filter presets live in this browser only.
+  const [presets, setPresets] = useState([]);
+  const [presetName, setPresetName] = useState('');
+  const [namingPreset, setNamingPreset] = useState(false);
+  useEffect(() => {
+    try { setPresets(JSON.parse(window.localStorage.getItem(PRESET_KEY) || '[]')); } catch { setPresets([]); }
+  }, []);
+  const persistPresets = (next) => {
+    setPresets(next);
+    try { window.localStorage.setItem(PRESET_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
+  const currentFilters = { search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter, attention, sort: sortMode };
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    persistPresets([...presets.filter((p) => p.name !== name), { name, filters: currentFilters }].slice(-8));
+    setPresetName('');
+    setNamingPreset(false);
+  };
+  const applyPreset = ({ filters: f }) => {
+    setSearch(f.search || ''); setStatusFilter(f.status || ''); setCategoryFilter(f.category || '');
+    setSourceFilter(f.source || ''); setPicFilter(f.pic || ''); setPrioFilter(f.priority || '');
+    setAttention(f.attention || ''); setSortMode(ISSUE_SORTS[f.sort] ? f.sort : 'priority');
+  };
+
+  const exportCsv = () => {
+    const blob = new Blob(['﻿', issuesToCsv(state, filteredIssues, today)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `register-issue-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   const locations = Array.from(new Set(filteredIssues.map((issue) => issue.location)));
@@ -130,6 +189,53 @@ export default function IssueMappingView({
           </button>
         </div>
       </div>
+
+      {/* Where do things stand? Clickable counts of what needs attention (active issues). */}
+      <div role="group" aria-label="Ringkasan perhatian issue" className="flex flex-wrap items-center gap-2 no-print">
+        {[
+          ['overdue', 'Lewat tenggat', 'border-rose-200 bg-rose-50 text-rose-800'],
+          ['noAction', 'Belum ada action', 'border-amber-200 bg-amber-50 text-amber-900'],
+          ['review', 'Menunggu review close', 'border-indigo-200 bg-indigo-50 text-indigo-800'],
+          ['blocked', 'Sedang terhambat', 'border-orange-200 bg-orange-50 text-orange-900'],
+        ].map(([key, label, tone]) => (
+          <button key={key} type="button" aria-pressed={attention === key} onClick={() => setAttention(attention === key ? '' : key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${tone} ${attention === key ? 'ring-2 ring-offset-1 ring-teal-600' : 'hover:brightness-95'}`}>
+            {label}<span className="rounded-full bg-white/80 px-1.5 text-[11px] font-extrabold">{attentionSummary[key]}</span>
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-2">
+          {viewMode === 'table' && (
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+              Urutkan
+              <select aria-label="Urutkan issue" value={sortMode} onChange={(e) => setSortMode(e.target.value)} className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700">
+                {Object.entries(ISSUE_SORTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={exportCsv} disabled={filteredIssues.length === 0} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <Download className="h-3.5 w-3.5" /> Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      {(presets.length > 0 || hasFilters) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs no-print" aria-label="Filter tersimpan" role="group">
+          {presets.length > 0 && <span className="font-semibold text-slate-500">Filter tersimpan:</span>}
+          {presets.map((preset) => (
+            <span key={preset.name} className="inline-flex items-center overflow-hidden rounded-full border border-slate-300 bg-white">
+              <button type="button" onClick={() => applyPreset(preset)} className="px-3 py-1 font-semibold text-slate-700 hover:bg-slate-50">{preset.name}</button>
+              <button type="button" aria-label={`Hapus filter tersimpan ${preset.name}`} onClick={() => persistPresets(presets.filter((p) => p.name !== preset.name))} className="border-l border-slate-200 px-2 py-1 text-slate-400 hover:text-rose-700"><X size={12} /></button>
+            </span>
+          ))}
+          {hasFilters && !namingPreset && <button type="button" onClick={() => setNamingPreset(true)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-teal-500 px-3 py-1 font-semibold text-teal-700 hover:bg-teal-50"><Bookmark className="h-3 w-3" /> Simpan filter ini</button>}
+          {namingPreset && (
+            <span className="inline-flex items-center gap-1.5">
+              <input aria-label="Nama filter" autoFocus value={presetName} onChange={(e) => setPresetName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); savePreset(); } if (e.key === 'Escape') setNamingPreset(false); }} maxLength={30} placeholder="Nama filter" className="h-8 rounded-lg border border-slate-300 px-2 text-xs" />
+              <button type="button" onClick={savePreset} className="h-8 rounded-lg bg-teal-600 px-3 font-semibold text-white hover:bg-teal-700">Simpan</button>
+              <button type="button" onClick={() => setNamingPreset(false)} className="h-8 px-2 font-semibold text-slate-500">Batal</button>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="issue-filter-panel rounded-xl border border-slate-200 bg-white p-4 shadow-xs no-print">
@@ -263,7 +369,7 @@ export default function IssueMappingView({
                       <tr key={issue.id} className="hover:bg-slate-50/80 transition">
                         <td className="py-3.5 pr-3 align-top max-w-xs">
                           <button
-                            onClick={() => onOpenIssue(issue.id)}
+                            onClick={() => openFromList(issue.id)}
                             className="text-left font-bold text-sm text-slate-900 hover:text-teal-700 hover:underline leading-snug"
                           >
                             {issue.title}
@@ -308,6 +414,9 @@ export default function IssueMappingView({
                           <div>
                             <IssueStatusBadge status={issue.status} />
                           </div>
+                          {issueAgeDays(issue, today) !== null && issue.status !== 'closed' && (
+                            <div className="text-[10px] text-slate-500" title={`Dicatat ${issue.createdAt.slice(0, 10)}`}>Umur {issueAgeDays(issue, today)} hari</div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -320,7 +429,7 @@ export default function IssueMappingView({
         </div>
       )}
 
-      {viewMode === 'kanban' && <IssueKanbanBoard key={boardReset} issues={filteredIssues} state={state} today={today} filterKey={filterKey} statusFilter={statusFilter} onStatusChange={setStatusFilter} hasExternalFilters={hasFilters} onResetFilters={clearFilters} onOpenIssue={onOpenIssue} />}
+      {viewMode === 'kanban' && <IssueKanbanBoard key={boardReset} issues={filteredIssues} state={state} today={today} filterKey={filterKey} statusFilter={statusFilter} onStatusChange={setStatusFilter} hasExternalFilters={hasFilters} onResetFilters={clearFilters} onOpenIssue={openFromList} />}
 
       {/* Click a mapping group to inspect related issues without losing the map or filters. */}
       {viewMode === 'map' && (
@@ -370,7 +479,40 @@ export default function IssueMappingView({
               </div>
             </section>
           </div>
-          {selectedGroup && <IssueGroupDetail group={selectedGroup} issues={groupIssues} filterKey={filterKey} state={state} today={today} onOpenIssue={onOpenIssue} onClose={closeGroup} />}
+          <section className="rounded-xl border border-slate-200 bg-white p-5" aria-label="Peta panas lokasi dan sumber temuan">
+            <h2 className="text-sm font-bold text-slate-900">Peta Panas: Lokasi × Sumber Temuan</h2>
+            <p className="mb-4 mt-1 text-xs text-slate-500">Issue aktif (belum Closed). Lokasi yang hanya terpetakan dari satu sumber perlu dikonfirmasi lewat sumber lain agar tidak bias.</p>
+            {coverage.length === 0 ? <p className="py-4 text-xs text-slate-500">Tidak ada issue aktif sesuai filter.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+                      <th className="py-2 pr-3">Lokasi</th>
+                      {Object.entries(SOURCE_TYPES).map(([key, config]) => <th key={key} className="px-2 py-2 text-center">{config.label}</th>)}
+                      <th className="py-2 pl-2 text-center">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {coverage.map((row) => (
+                      <tr key={row.location}>
+                        <td className="py-2 pr-3 font-semibold text-slate-700">
+                          {row.location}
+                          {row.singleSource && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Hanya 1 sumber</span>}
+                        </td>
+                        {Object.keys(SOURCE_TYPES).map((key) => {
+                          const n = row.bySource[key] || 0;
+                          const shade = n === 0 ? 'bg-slate-50 text-slate-300' : n >= 4 ? 'bg-teal-600 text-white' : n >= 2 ? 'bg-teal-300 text-teal-950' : 'bg-teal-100 text-teal-900';
+                          return <td key={key} className="px-1 py-1 text-center"><span className={`inline-flex h-8 w-full min-w-10 items-center justify-center rounded-md font-bold ${shade}`}>{n}</span></td>;
+                        })}
+                        <td className="py-2 pl-2 text-center font-extrabold text-slate-900">{row.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          {selectedGroup && !suspended && <IssueGroupDetail group={selectedGroup} issues={groupIssues} filterKey={filterKey} state={state} today={today} onOpenIssue={(id) => onOpenIssue(id, groupIssues.map((issue) => issue.id))} onClose={closeGroup} />}
         </div>
       )}
     </div>
