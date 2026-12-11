@@ -18,9 +18,13 @@ export const POLL_INTERVAL_MS = 20_000;
 export function useWorkspace(initialWorkspace) {
   const [state, setState] = useState(initialWorkspace);
   const [syncStatus, setSyncStatus] = useState('saved');
-  const [lastSyncedAt, setLastSyncedAt] = useState(() => new Date().toISOString());
+  const [lastSyncedAt, setLastSyncedAt] = useState(null); // set after mount: a render-time clock differs between server and browser (hydration mismatch)
   const revision = useRef(initialWorkspace?.updatedOnServerAt || null);
   const inFlight = useRef(0);
+
+  useEffect(() => {
+    setLastSyncedAt(new Date().toISOString());
+  }, []);
 
   const applyWorkspace = useCallback((workspace) => {
     if (!workspace) return;

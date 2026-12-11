@@ -42,6 +42,7 @@ import ExportReportModal from '@/features/reports/ExportReportModal';
 import OrgSetupView from '@/features/team/OrgSetupView';
 import AdminAccountView from '@/features/team/AdminAccountView';
 import ProfileSettingsModal from '@/features/profile/ProfileSettingsModal';
+import WelcomeCelebration from '@/features/auth/WelcomeCelebration';
 
 function defaultPageFor(role) {
   return role === 'Management' ? 'dashboard' : 'my-work';
@@ -621,6 +622,8 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           }}
         />
       )}
+
+      <WelcomeCelebration name={(actor.name || '').split(' ')[0]} role={actor.role} />
 
       {toastMsg && (
         <div role="status" className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-xl border border-slate-700 no-print">

@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe('LoginForm and Authenticated Session UI', () => {
-  it('fills quick Area 1 email chip and submits login credentials to Python API proxy', async () => {
+  it('submits login credentials to Python API proxy', async () => {
     global.fetch = vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -35,12 +35,11 @@ describe('LoginForm and Authenticated Session UI', () => {
 
     render(<LoginForm backendOnline />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Jhon \(Analyst\)/i }));
-    const emailField = screen.getByLabelText(/Email Akun/i);
-    expect(emailField.value).toBe('jhon@momentum.ops');
+    fireEvent.change(screen.getByLabelText(/Email Akun/i), { target: { value: 'jhon@momentum.ops' } });
+    expect(screen.queryByText(/Isi cepat/i)).toBeNull();
 
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'SecretPass#2026' } });
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({ method: 'POST' }));
@@ -57,7 +56,7 @@ describe('LoginForm and Authenticated Session UI', () => {
     render(<LoginForm backendOnline />);
     fireEvent.change(screen.getByLabelText(/Email Akun/i), { target: { value: 'salah@momentum.ops' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'apapun123' } });
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
 
     expect(await screen.findByText(/Validasi Email Gagal/i)).toBeTruthy();
     expect(screen.getByLabelText(/Email Akun/i).getAttribute('aria-invalid')).toBe('true');
@@ -74,7 +73,7 @@ describe('LoginForm and Authenticated Session UI', () => {
     render(<LoginForm backendOnline />);
     fireEvent.change(screen.getByLabelText(/Email Akun/i), { target: { value: 'jhon@momentum.ops' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'salah123' } });
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
 
     expect(await screen.findByText(/Validasi Password Gagal/i)).toBeTruthy();
     expect(screen.getByText(/Email terdaftar/i)).toBeTruthy();
@@ -85,15 +84,15 @@ describe('LoginForm and Authenticated Session UI', () => {
     global.fetch = vi.fn();
     render(<LoginForm backendOnline />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
     expect(await screen.findByText(/Validasi Email Gagal/i)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/Email Akun/i), { target: { value: 'jhon@momentum' } });
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
     expect((await screen.findAllByText(/Format email tidak valid/i)).length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText(/Email Akun/i), { target: { value: 'jhon@momentum.ops' } });
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Momentum Ops/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Masuk$/ }));
     expect(await screen.findByText(/Validasi Password Gagal/i)).toBeTruthy();
     expect(global.fetch).not.toHaveBeenCalled();
   });

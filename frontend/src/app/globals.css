@@ -188,3 +188,57 @@
 
 .pic-task-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 900px) { .pic-task-filters { grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) minmax(180px, 1fr); } }
+
+
+/* ---------- Login page motion ---------- */
+@keyframes login-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes login-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes login-drift-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, 40px) scale(1.12); } }
+@keyframes login-drift-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-55px, -35px) scale(1.1); } }
+@keyframes login-sheen { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@keyframes login-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+@keyframes login-pop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+.login-rise { opacity: 0; animation: login-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; animation-delay: var(--d, 0ms); }
+.login-float { animation: login-float 6s ease-in-out infinite; }
+.login-blob-a { animation: login-drift-a 16s ease-in-out infinite; }
+.login-blob-b { animation: login-drift-b 19s ease-in-out infinite; }
+.login-shake { animation: login-shake 0.45s ease; }
+.login-pop { animation: login-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.login-spinner { animation: login-spin 0.8s linear infinite; }
+.login-panel {
+  background-size: 200% 200%;
+  animation: login-sheen 22s linear infinite alternate;
+}
+.login-btn { position: relative; overflow: hidden; }
+.login-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+.login-btn:not(:disabled):hover::after { transform: translateX(120%); transition: transform 0.8s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-rise, .login-float, .login-blob-a, .login-blob-b, .login-shake, .login-pop, .login-panel { animation: none; opacity: 1; transform: none; }
+  .login-btn::after { display: none; }
+}
+
+/* ---------- Welcome after login ---------- */
+@keyframes welcome-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 108vh, 0) rotate(var(--spin)); opacity: 0.9; }
+}
+@keyframes welcome-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes welcome-card-in { 0% { opacity: 0; transform: translateY(24px) scale(0.92); } 60% { transform: translateY(-4px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+@keyframes welcome-bounce { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-10px) rotate(-8deg); } 60% { transform: translateY(0) rotate(8deg); } }
+.welcome-overlay { animation: welcome-in 0.3s ease both; }
+.welcome-card { animation: welcome-card-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.welcome-emoji { display: inline-block; animation: welcome-bounce 1.4s ease-in-out 0.6s 2; }
+.welcome-confetti { position: absolute; top: 0; animation-name: welcome-fall; animation-timing-function: linear; animation-fill-mode: both; will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-card, .welcome-emoji, .welcome-overlay { animation: none; }
+}

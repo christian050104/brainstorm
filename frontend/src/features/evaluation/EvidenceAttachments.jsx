@@ -13,7 +13,9 @@ export default function EvidenceAttachments({ attachments, users, canAdd, canDel
   const [error, setError] = useState('');
   const [confirmId, setConfirmId] = useState(null);
 
-  if (!attachments.length && !canAdd) return null;
+  // Late evidence is only offered while the evaluation has none; once files exist they are shown read-only.
+  const showAdd = canAdd && attachments.length === 0;
+  if (!attachments.length && !showAdd) return null;
 
   const handlePick = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -99,7 +101,7 @@ export default function EvidenceAttachments({ attachments, users, canAdd, canDel
         </div>
       )}
 
-      {canAdd && (
+      {showAdd && (
         <div>
           <input ref={inputRef} type="file" multiple accept={EVIDENCE_ACCEPT} className="hidden" onChange={handlePick} />
           <button
@@ -109,7 +111,7 @@ export default function EvidenceAttachments({ attachments, users, canAdd, canDel
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-teal-800 hover:underline disabled:opacity-60"
           >
             {busy ? <Upload className="h-3.5 w-3.5 animate-pulse" /> : <Paperclip className="h-3.5 w-3.5" />}
-            {busy ? 'Memproses…' : attachments.length ? 'Tambah lampiran' : 'Lampirkan foto / dokumen bukti'}
+            {busy ? 'Memproses…' : 'Tambah bukti susulan'}
           </button>
         </div>
       )}

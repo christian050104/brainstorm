@@ -86,5 +86,15 @@ describe('EvidenceAttachments', () => {
     await user.click(screen.getByRole('button', { name: 'Hapus lampiran rekap.pdf' }));
     await user.click(screen.getByRole('button', { name: 'Ya' }));
     expect(onDelete).toHaveBeenCalledWith('ATT-1');
+    // Evidence already exists: no add control, even though canAdd is true.
+    expect(screen.queryByRole('button', { name: /Tambah bukti susulan/ })).toBeNull();
+  });
+
+  it('offers late evidence only while the evaluation has none', () => {
+    const props = { users: [], canDeleteItem: () => false, onUpload: vi.fn(), onDelete: vi.fn() };
+    const { rerender, container } = render(<EvidenceAttachments {...props} attachments={[]} canAdd />);
+    expect(screen.getByRole('button', { name: /Tambah bukti susulan/ })).toBeTruthy();
+    rerender(<EvidenceAttachments {...props} attachments={[]} canAdd={false} />);
+    expect(container.textContent).toBe('');
   });
 });

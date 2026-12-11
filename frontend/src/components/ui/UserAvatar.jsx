@@ -35,6 +35,7 @@ const SIZE_CLASSES = {
   md: 'h-10 w-10 text-xs',
   lg: 'h-12 w-12 text-sm',
   xl: 'h-24 w-24 text-2xl',
+  '2xl': 'h-36 w-36 text-4xl',
 };
 
 export default function UserAvatar({ user, size = 'md', className = '' }) {

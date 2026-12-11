@@ -30,18 +30,19 @@ function compressImageToAvatarDataUrl(file) {
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
-          const targetSize = 256;
-          canvas.width = targetSize;
-          canvas.height = targetSize;
+          // Keep the whole picture (no cropping); small round avatars crop it for display with object-cover.
+          const MAX_SIDE = 720;
+          const ratio = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
           const ctx = canvas.getContext('2d');
           if (!ctx) {
             resolve(rawDataUrl);
             return;
           }
-          const minSide = Math.min(img.width, img.height);
-          const sx = (img.width - minSide) / 2;
-          const sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const compressed = canvas.toDataURL('image/jpeg', 0.86);
           resolve(compressed);
         } catch {
@@ -80,6 +81,7 @@ export default function ProfileSettingsModal({
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || (user?.username ? `${user.username}@momentum.ops` : ''));
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || null);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
   const fileInputRef = useRef(null);
@@ -211,16 +213,26 @@ export default function ProfileSettingsModal({
             {/* Avatar Photo Editor */}
             <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="relative group shrink-0">
-                <UserAvatar
-                  user={{ ...user, name, avatarUrl }}
-                  size="xl"
-                  className="ring-4 ring-white shadow-md"
-                />
+                <button
+                  type="button"
+                  onClick={() => avatarUrl && setZoomOpen(true)}
+                  disabled={!avatarUrl}
+                  title={avatarUrl ? 'Klik untuk melihat foto lebih besar' : undefined}
+                  aria-label="Lihat foto profil lebih besar"
+                  className={`block rounded-full ${avatarUrl ? 'cursor-zoom-in' : 'cursor-default'}`}
+                >
+                  <UserAvatar
+                    user={{ ...user, name, avatarUrl }}
+                    size="2xl"
+                    className="ring-4 ring-white shadow-md transition group-hover:shadow-lg"
+                  />
+                </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   title="Pilih foto baru"
-                  className="absolute bottom-0 right-0 rounded-full bg-teal-600 p-2 text-white shadow-md hover:bg-teal-700 transition"
+                  aria-label="Pilih foto baru"
+                  className="absolute bottom-1 right-1 rounded-full bg-teal-600 p-2 text-white shadow-md hover:bg-teal-700 transition"
                 >
                   <Camera className="h-3.5 w-3.5" />
                 </button>
@@ -229,8 +241,7 @@ export default function ProfileSettingsModal({
               <div className="space-y-2 text-center sm:text-left">
                 <div className="font-bold text-slate-900">Foto Avatar Profil</div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Unggah foto JPG, PNG, atau WebP. Gambar otomatis dipotong proporsional (persegi bulat) dan disimpan ke
-                  database MySQL.
+                  Unggah foto JPG, PNG, atau WebP. Foto disimpan utuh dan tampil bulat di avatar kecil. Klik foto untuk melihatnya lebih besar.
                 </p>
                 <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-0.5">
                   <button
@@ -408,6 +419,51 @@ export default function ProfileSettingsModal({
             </button>
           </div>
         </form>
+      )}
+      {zoomOpen && avatarUrl && (
+        <ConfirmationModal
+          title="Foto Profil"
+          subtitle={`${name || user?.name || ''} · ${user?.title || ROLES[user?.role]?.label || user?.role || ''}`}
+          maxWidth="max-w-md"
+          closeOnBackdrop
+          onClose={() => setZoomOpen(false)}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <Camera className="h-3.5 w-3.5" /> Ganti Foto
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomOpen(false)}
+                className="rounded-lg bg-gradient-to-b from-[#f47a20] to-[#d9590f] px-5 py-2 text-xs font-bold text-white shadow-sm hover:brightness-105"
+              >
+                Tutup
+              </button>
+            </div>
+          }
+        >
+          <div
+            className="relative flex items-center justify-center px-6 py-10"
+            style={{ background: 'radial-gradient(circle at 50% 38%, #ffffff 0%, #e8f0fe 55%, #d3e3fb 100%)' }}
+          >
+            <div aria-hidden="true" className="absolute h-72 w-72 rounded-full bg-[#f26a1b]/15 blur-3xl" />
+            <div className="relative rounded-3xl bg-gradient-to-br from-[#f47a20] via-[#fbbf24] to-[#1d4ed8] p-[5px] shadow-[0_24px_50px_-18px_rgba(16,32,90,0.55)]">
+              <img
+                src={avatarUrl}
+                alt={`Foto profil ${name || user?.name || ''}`}
+                className="block max-h-[60vh] w-auto max-w-full rounded-[1.25rem] border-[6px] border-white bg-white object-contain"
+                style={{ minWidth: 'min(18rem, 100%)' }}
+              />
+            </div>
+          </div>
+        </ConfirmationModal>
       )}
     </ConfirmationModal>
   );
