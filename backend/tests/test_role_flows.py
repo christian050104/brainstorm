@@ -41,7 +41,6 @@ ISSUE_FIELDS = {
     "unit": "agent",
     "closeCriteria": "3 agent aktif dan bukti absensi",
     "owner": "koord-harry",
-    "reviewer": "mgmt-firdaus",
     "baseline": 0,
     "target": 3,
     "direction": "up",
@@ -60,14 +59,22 @@ def _issue_payload(**over):
 
 def test_full_lifecycle_and_permissions(login):
     jolly, harry, rahmat, apul = login("jolly"), login("harry"), login("rahmat"), login("apul")
-    firdaus, jhon, admin = login("firdaus"), login("jhon"), login("admin")
+    jhon, admin = login("jhon"), login("admin")
 
-    # 1. Pemetaan issue: semua orang tim boleh memetakan temuan.
-    body = step("apul", "TL memetakan temuan baru (semua orang boleh)", cmd(apul, "issue.save", _issue_payload(owner="leader-apul")), 200)
-    apul_issue = body["issueId"]
-    body = step("jolly", "OM memetakan issue SDM (owner Harry, reviewer Firdaus)", cmd(jolly, "issue.save", _issue_payload()), 200)
+    # 1. Pemetaan issue: hanya OM dan Koordinator yang membuat issue; pembuat otomatis menjadi pemeriksa close.
+    step("apul", "TL membuat issue baru", cmd(apul, "issue.save", _issue_payload(owner="leader-apul")), 403, "Operation Manager atau Koordinator")
+    step("jhon", "Analyst membuat issue baru", cmd(jhon, "issue.save", _issue_payload()), 403, "Operation Manager atau Koordinator")
+    step("admin", "Admin membuat issue baru", cmd(admin, "issue.save", _issue_payload()), 403, "Operation Manager atau Koordinator")
+    body = step("jolly", "OM menugaskan issue SDM ke Koordinator Harry", cmd(jolly, "issue.save", _issue_payload()), 200)
     iid = body["issueId"]
-    step("jolly", "owner = reviewer ditolak", cmd(jolly, "issue.save", _issue_payload(reviewer="koord-harry")), 400, "berbeda")
+    ws = jolly.get("/api/workspace").json()["workspace"]
+    assert next(i for i in ws["issues"] if i["id"] == iid)["reviewer"] == "om-jolly", "pembuat issue harus menjadi pemeriksa"
+    step("jolly", "OM menugaskan ke Expert (bawahan langsung OM)", cmd(jolly, "issue.save", _issue_payload(owner="expert-tri")), 200)
+    step("jolly", "OM menugaskan langsung ke TL (bukan bawahan langsung)", cmd(jolly, "issue.save", _issue_payload(owner="leader-apul")), 400, "bawahan langsung")
+    step("jolly", "OM menugaskan dirinya sendiri", cmd(jolly, "issue.save", _issue_payload(owner="om-jolly")), 400, "berbeda")
+    body = step("harry", "Koordinator membuat issue turunan untuk TL timnya", cmd(harry, "issue.save", _issue_payload(owner="leader-apul")), 200)
+    apul_issue = body["issueId"]
+    step("harry", "Koordinator menugaskan TL tim Koordinator lain", cmd(harry, "issue.save", _issue_payload(owner="leader-arif")), 400, "bawahan langsung")
     step("jolly", "target = baseline ditolak", cmd(jolly, "issue.save", _issue_payload(target=0)), 400, "target")
     step("jolly", "judul kosong ditolak", cmd(jolly, "issue.save", _issue_payload(title="")), 400, "wajib")
 
@@ -201,12 +208,12 @@ def test_full_lifecycle_and_permissions(login):
     step("harry", "pemohon menyetujui close sendiri", cmd(harry, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
     step("rahmat", "PIC menyetujui close", cmd(rahmat, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
     step("apul", "TL menyetujui close", cmd(apul, "issue.decide", {"issueId": iid, "kind": "approve", "note": "ok"}), 403)
-    step("firdaus", "reviewer mengembalikan pengajuan (tanpa catatan ditolak)", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "reject"}), 400, "catatan")
-    step("firdaus", "reviewer mengembalikan pengajuan", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "reject", "note": "foto bukti kurang jelas"}), 200)
+    step("jolly", "reviewer (OM pembuat) mengembalikan pengajuan (tanpa catatan ditolak)", cmd(jolly, "issue.decide", {"issueId": iid, "kind": "reject"}), 400, "catatan")
+    step("jolly", "reviewer (OM pembuat) mengembalikan pengajuan", cmd(jolly, "issue.decide", {"issueId": iid, "kind": "reject", "note": "foto bukti kurang jelas"}), 200)
     ws = harry.get("/api/workspace").json()["workspace"]
     assert next(i for i in ws["issues"] if i["id"] == iid)["status"] in ("active", "blocked")
     body = step("harry", "owner ajukan close lagi", cmd(harry, "evaluation.add", {**base_eval, "actual": 3, "evidence": "Absensi 3 agent + foto", "decision": "request"}), 200)
-    step("firdaus", "reviewer menyetujui close", cmd(firdaus, "issue.decide", {"issueId": iid, "kind": "approve", "note": "bukti sah"}), 200)
+    step("jolly", "reviewer (OM pembuat) menyetujui close", cmd(jolly, "issue.decide", {"issueId": iid, "kind": "approve", "note": "bukti sah"}), 200)
 
     # 9. Setelah Closed
     step("harry", "hapus issue Closed", cmd(harry, "issue.delete", {"issueId": iid, "reason": "x"}), 403)
@@ -248,3 +255,39 @@ def test_full_lifecycle_and_permissions(login):
     for line in REPORT:
         print(line)
     print(f"Total langkah: {len(REPORT)}")
+
+
+def test_measurable_indicator_is_optional(login):
+    """Indikator hasil terukur (indikator, baseline, target, satuan, arah) boleh dikosongkan."""
+    jolly, harry = login("jolly"), login("harry")
+    empty = {"metric": "", "unit": "", "baseline": None, "target": None, "direction": ""}
+    body = step("jolly", "OM membuat issue tanpa indikator terukur", cmd(jolly, "issue.save", _issue_payload(**empty)), 200)
+    iid = body["issueId"]
+    issue = next(i for i in jolly.get("/api/workspace").json()["workspace"]["issues"] if i["id"] == iid)
+    assert (issue["metric"], issue["unit"], issue["baseline"], issue["target"], issue["direction"]) == ("", "", None, None, "")
+
+    step("jolly", "target tanpa baseline & arah ditolak", cmd(jolly, "issue.save", _issue_payload(**{**empty, "target": 5})), 400, "arah")
+    step("jolly", "arah bertentangan dengan baseline → target ditolak", cmd(jolly, "issue.save", _issue_payload(baseline=10, target=5, direction="up")), 400, "arah")
+    body = step("jolly", "arah dikosongkan → otomatis dari baseline → target", cmd(jolly, "issue.save", _issue_payload(baseline=10, target=5, direction="")), 200)
+    inferred = next(i for i in jolly.get("/api/workspace").json()["workspace"]["issues"] if i["id"] == body["issueId"])
+    assert inferred["direction"] == "down"
+
+    base_eval = {"issueId": iid, "observation": "Roster mulai terisi", "evidence": "Rekap roster", "decision": "continue", "nextReview": _day(7)}
+    step("harry", "evaluasi tanpa nilai aktual pada issue tanpa target", cmd(harry, "evaluation.add", base_eval), 200)
+    ws = jolly.get("/api/workspace").json()["workspace"]
+    assert next(e for e in ws["evaluations"] if e["issue"] == iid)["actual"] is None
+    step("jolly", "evaluasi tanpa nilai aktual pada issue bertarget ditolak", cmd(jolly, "evaluation.add", {**base_eval, "issueId": body["issueId"]}), 400, "aktual")
+
+
+def test_closing_rules_without_target():
+    from backend.app.domain.rules import get_closing_errors, has_measurable_target, is_target_met
+
+    issue = {"id": "ISS-X", "target": None, "direction": "", "baseline": None}
+    action = {"issue": "ISS-X", "status": "done", "checklist": [{"done": True}]}
+    evaluation = {"issue": "ISS-X", "actual": None, "evidence": "Foto roster", "createdAt": "2026-12-14T08:00:00Z", "id": "E1"}
+    ws = {"issues": [issue], "actions": [action], "evaluations": [evaluation]}
+    assert not has_measurable_target(issue)
+    assert not is_target_met(issue, evaluation)
+    assert get_closing_errors(ws, "ISS-X") == []
+    issue.update(target=3, direction="up")
+    assert get_closing_errors(ws, "ISS-X") == ["Aktual evaluasi belum mencapai target."]

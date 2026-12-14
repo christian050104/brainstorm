@@ -20,8 +20,6 @@ KNOWN_USERNAMES = {
     "sys-admin": "admin",
     "analyst-jhon": "jhon",
     "om-jolly": "jolly",
-    "mgmt-firdaus": "firdaus",
-    "mgmt-astri": "astri",
     "expert-tri": "tri",
     "it-wawan": "wawan",
     "koord-harry": "harry",
@@ -103,6 +101,35 @@ def is_admin_role(user: dict[str, Any]) -> bool:
     return user.get("role") in ("Admin", "OM", "Management", "Analyst")
 
 
+# Issues are created by the OM (assigning anyone who reports directly to them) or a Koordinator (SPV, assigning their
+# own team). The creator automatically becomes the close reviewer. Mirrors frontend/src/lib/domain/opsEngine.js.
+ISSUE_CREATOR_ROLES = ("OM", "SPV")
+
+
+def can_create_issue(actor: dict[str, Any]) -> bool:
+    return actor.get("role") in ISSUE_CREATOR_ROLES
+
+
+def reports_to_names(text: Any) -> list[str]:
+    parts = re.split(r"\s*(?:/|&|,|\bdan\b)\s*", str(text or ""), flags=re.IGNORECASE)
+    return [p.strip().lower() for p in parts if p.strip()]
+
+
+def direct_reports(users: list[dict[str, Any]], manager: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not manager:
+        return []
+    name = str(manager.get("name") or "").strip().lower()
+    if not name:
+        return []
+    return [
+        u for u in users
+        if u.get("id") != manager.get("id")
+        and u.get("isActive", True) is not False
+        and u.get("role") != "Admin"
+        and name in reports_to_names(u.get("reportsTo"))
+    ]
+
+
 def can_manage_issue(issue: dict[str, Any], actor: dict[str, Any]) -> bool:
     return is_admin_role(actor) or issue.get("owner") == actor.get("id")
 
@@ -115,10 +142,27 @@ def can_edit_action(issue: dict[str, Any], action: dict[str, Any], actor: dict[s
     return can_manage_issue(issue, actor) or action.get("pic") == actor.get("id")
 
 
+def _finite(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def has_measurable_target(issue: dict[str, Any]) -> bool:
+    """Indikator hasil terukur is optional: only issues with a numeric target and a direction are measured."""
+    return _finite(issue.get("target")) is not None and issue.get("direction") in ("up", "down")
+
+
 def is_target_met(issue: dict[str, Any], evaluation: dict[str, Any] | None) -> bool:
-    if not evaluation:
+    if not evaluation or not has_measurable_target(issue):
         return False
-    actual = float(evaluation["actual"])
+    actual = _finite(evaluation.get("actual"))
+    if actual is None:
+        return False
     target = float(issue["target"])
     return actual >= target if issue["direction"] == "up" else actual <= target
 
@@ -149,7 +193,7 @@ def get_closing_errors(workspace: dict[str, Any], issue_id: str) -> list[str]:
         errors.append("Seluruh action dan item checklist PIC harus diselesaikan (100% close).")
     if not latest_eval or not str(latest_eval.get("evidence") or "").strip():
         errors.append("Catat evaluasi hasil terbaru lengkap dengan bukti pengukuran.")
-    if latest_eval and not is_target_met(issue, latest_eval):
+    if latest_eval and has_measurable_target(issue) and not is_target_met(issue, latest_eval):
         errors.append("Aktual evaluasi belum mencapai target.")
     return errors
 
@@ -181,7 +225,7 @@ def validate_workspace_payload(candidate: dict[str, Any]) -> dict[str, Any]:
         if not iid or iid in issue_ids:
             raise ApiError("ID issue kosong atau duplikat.", 400)
         issue_ids.add(iid)
-        for req_field in ("title", "category", "location", "metric", "unit", "evidence", "closeCriteria"):
+        for req_field in ("title", "category", "location", "evidence", "closeCriteria"):
             if not str(i.get(req_field) or "").strip():
                 raise ApiError(f'Field issue "{req_field}" wajib diisi.', 400)
         if i.get("status") not in VALID_ISSUE_STATUS:
@@ -190,17 +234,13 @@ def validate_workspace_payload(candidate: dict[str, Any]) -> dict[str, Any]:
             raise ApiError(f"PIC pemilik/pemeriksa pada {iid} tidak terdaftar.", 400)
         if i.get("owner") == i.get("reviewer"):
             raise ApiError(f"Pemilik dan pemeriksa {iid} harus berbeda.", 400)
-        if i.get("direction") not in ("up", "down") or int(i.get("cadence") or 0) not in (1, 7, 14):
+        if i.get("direction") not in ("up", "down", "", None) or int(i.get("cadence") or 0) not in (1, 7, 14):
             raise ApiError(f"Arah target atau ritme evaluasi pada {iid} tidak valid.", 400)
         if not valid_day(i.get("due")) or not valid_day(i.get("nextReview")):
             raise ApiError(f"Format tanggal pada {iid} tidak valid.", 400)
-        try:
-            b_val = float(i.get("baseline"))
-            t_val = float(i.get("target"))
-            if not math.isfinite(b_val) or not math.isfinite(t_val):
-                raise ValueError
-        except (TypeError, ValueError):
-            raise ApiError(f"Baseline/target pada {iid} harus berupa angka.", 400)
+        for num_field in ("baseline", "target"):
+            if i.get(num_field) not in (None, "") and _finite(i.get(num_field)) is None:
+                raise ApiError(f"Baseline/target pada {iid} harus berupa angka.", 400)
 
     action_ids: set[str] = set()
     for a in candidate["actions"]:
@@ -234,11 +274,7 @@ def validate_workspace_payload(candidate: dict[str, Any]) -> dict[str, Any]:
         if not eid or eid in eval_ids or e.get("issue") not in issue_ids:
             raise ApiError("Data evaluasi tidak valid atau duplikat.", 400)
         eval_ids.add(eid)
-        try:
-            act_val = float(e.get("actual"))
-            if not math.isfinite(act_val):
-                raise ValueError
-        except (TypeError, ValueError):
+        if e.get("actual") not in (None, "") and _finite(e.get("actual")) is None:
             raise ApiError("Nilai aktual evaluasi harus berupa angka.", 400)
         if not valid_day(e.get("nextReview")) or e.get("actor") not in user_ids:
             raise ApiError("Tanggal atau pelaku evaluasi tidak valid.", 400)

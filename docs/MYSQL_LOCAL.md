@@ -37,7 +37,7 @@ Buka **`http://localhost:3000`** — Anda akan langsung diarahkan ke halaman **L
 
 Seluruh data aplikasi sekarang disimpan secara relasional di MySQL (bukan lagi di file JSON):
 
-1. `users` — 17 akun organisasi Area 1 (`username`, `password_hash` PBKDF2-SHA256, `name`, `title`, `role`, `channel`, `site`, `is_active`).
+1. `users` — 15 akun organisasi Area 1 (+ `admin`) (`username`, `password_hash` PBKDF2-SHA256, `name`, `title`, `role`, `channel`, `site`, `is_active`).
 2. `auth_sessions` — sesi login aktif dengan token ter-hash SHA-256 (`HttpOnly` cookie).
 3. `issues` — daftar 60 issue operasional beserta baseline, target, arah, skor prioritas, jadwal review, dan data verifikasi penutupan (`closure_*`).
 4. `actions` — rencana tindakan perbaikan terhubung ke `issues.id` dan `users.id` (`pic_id`), lengkap dengan estimasi dampak & effort.
@@ -65,7 +65,7 @@ Seluruh data aplikasi sekarang disimpan secara relasional di MySQL (bukan lagi d
     1. **Tim Baru:** Menambah akun anggota tim baru lengkap dengan username, password, role wewenang, jabatan spesifik, channel (`CTB Household`, `OBC Dunning`, `Mobile Visitor`, dll.), regional/lokasi, dan atasan.
     2. **Perubahan Struktur Tim:** Mengedit nama, username, mutasi jabatan/role, perpindahan channel/regional, atau mereset password PIC (otomatis tersinkron ke bagan **Organization Setup**).
     3. **Pengurangan Tim:** Menonaktifkan akun (*Offboarding*) disertai **Serah Terima Tugas Aktif otomatis** (*issue* terbuka, *action/checklist* belum selesai, & jadwal *review close* dipindahkan ke PIC pengganti dalam 1 transaksi MySQL tanpa menghapus histori audit lama), mengaktifkan kembali akun, atau menghapus akun permanen.
-- Daftar lengkap **18 username** (`admin` + 17 akun organisasi Area 1 seperti `jhon`, `jolly`, `firdaus`, `astri`, `harry`, `azhrina`, `apul`, `tri`, `wawan`, dll.) beserta **password awal lokal** tersimpan aman di luar Git pada:
+- Daftar lengkap **16 username** (`admin` + 15 akun organisasi Area 1 seperti `jhon`, `jolly`, `harry`, `azhrina`, `apul`, `tri`, `wawan`, dll.) beserta **password awal lokal** tersimpan aman di luar Git pada:
   `%USERPROFILE%\.momentum-ops\login-accounts.md`
 - Setelah login, setiap pengguna dapat mengganti foto, nama, email, dan password sendiri lewat **avatar profil** di kanan atas.
 

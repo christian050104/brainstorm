@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Flame, Pencil, Search, X } from 'lucide-react';
 import {
   ACTION_QUADRANTS, EFFORT_LEVELS, IMPACT_LEVELS, classifyActionQuadrant, computeActionFocus,
-  canEditAction, computeIssuePriority, computeIssueScore, findUser, getIssueEvaluations, isTargetMet, shiftDay, summarizeActionAttention,
+  canEditAction, computeIssuePriority, computeIssueScore, findUser, getIssueEvaluations, hasMeasurableTarget, hasNumber, isTargetMet, shiftDay, summarizeActionAttention,
 } from '@/lib/domain/opsEngine';
 import { normalizeIssueQuery } from '@/lib/domain/issueFilters';
 import { ActionStatusBadge, DueBadge, PriorityBadge } from '@/components/ui/Badge';
@@ -80,7 +80,11 @@ function ActionCard({ action, issue, users, today, latestEval, canRate, onRate, 
         <span className="text-[11px] text-slate-500">{IMPACT_LEVELS[action.impactLevel]?.label || 'Dampak belum dinilai'} · {EFFORT_LEVELS[action.effortLevel]?.label || 'Usaha belum dinilai'}</span>
         {action.expectedImpact && <span className="line-clamp-2 text-xs leading-relaxed text-slate-600" title={action.expectedImpact}>Estimasi: {action.expectedImpact}</span>}
         <span className="text-[11px] text-slate-600" data-testid={`result-${action.id}`}>
-          Hasil issue: <strong>{issue.baseline}</strong> → <strong className={met ? 'text-emerald-700' : 'text-slate-800'}>{latestEval ? latestEval.actual : 'belum dievaluasi'}</strong>{latestEval ? ` ${issue.unit}` : ''} <span className="text-slate-400">(target {arrow} {issue.target} {issue.unit})</span>{met && <span className="ml-1 font-bold text-emerald-700">✓ tercapai</span>}
+          {hasMeasurableTarget(issue) ? (
+            <>Hasil issue: <strong>{hasNumber(issue.baseline) ? issue.baseline : '—'}</strong> → <strong className={met ? 'text-emerald-700' : 'text-slate-800'}>{latestEval && hasNumber(latestEval.actual) ? latestEval.actual : 'belum dievaluasi'}</strong>{latestEval && hasNumber(latestEval.actual) && issue.unit ? ` ${issue.unit}` : ''} <span className="text-slate-400">(target {arrow} {issue.target}{issue.unit ? ` ${issue.unit}` : ''})</span>{met && <span className="ml-1 font-bold text-emerald-700">✓ tercapai</span>}</>
+          ) : (
+            <>Hasil issue: <strong>tanpa target terukur</strong> · {latestEval ? 'sudah dievaluasi' : 'belum dievaluasi'}</>
+          )}
         </span>
         <span className="mt-auto block w-full pt-1">
           <span className="mb-1 flex items-center justify-between text-[11px] text-slate-500"><span>Checklist {done}/{total}</span><strong className="text-teal-700">{percent}%</strong></span>

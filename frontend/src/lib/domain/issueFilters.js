@@ -35,6 +35,7 @@ export function filterIssueList(state, filters = {}, { ignoreStatus = false, ind
       (!filters.category || issue.category === filters.category) &&
       (!filters.source || issue.sourceType === filters.source) &&
       (!filters.priority || computeIssuePriority(issue) === filters.priority) &&
+      (!filters.cadence || Number(issue.cadence) === Number(filters.cadence)) &&
       (!filters.pic || entry?.pics.has(filters.pic));
   }).sort((a, b) => computeIssuePriority(a).localeCompare(computeIssuePriority(b)) || computeIssueScore(b) - computeIssueScore(a) || a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 }

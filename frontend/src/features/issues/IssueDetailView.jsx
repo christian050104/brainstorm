@@ -38,6 +38,7 @@ import {
   getClosingErrors,
   getIssueActions,
   getIssueEvaluations,
+  hasNumber,
   isTargetMet,
   issueAgeDays,
   SOURCE_TYPES,
@@ -63,7 +64,11 @@ function logKind(text) {
 const LOG_FILTERS = [['all', 'Semua'], ['checklist', 'Checklist'], ['evaluasi', 'Evaluasi'], ['close', 'Close'], ['lainnya', 'Lainnya']];
 
 function TrendChart({ issue, evaluations }) {
-  const points = [{ label: 'Baseline', value: Number(issue.baseline) }, ...evaluations.map((ev, i) => ({ label: `Evaluasi #${i + 1}`, value: Number(ev.actual) }))];
+  const points = [
+    ...(hasNumber(issue.baseline) ? [{ label: 'Baseline', value: Number(issue.baseline) }] : []),
+    ...evaluations.filter((ev) => hasNumber(ev.actual)).map((ev, i) => ({ label: `Evaluasi #${i + 1}`, value: Number(ev.actual) })),
+  ];
+  if (!points.length) return null;
   const target = Number(issue.target);
   const values = [...points.map((p) => p.value), target].filter(Number.isFinite);
   const min = Math.min(...values);
@@ -78,7 +83,7 @@ function TrendChart({ issue, evaluations }) {
   const x = (i) => L + (points.length === 1 ? 0 : (i / (points.length - 1)) * (W - L - R));
   const y = (v) => T + (1 - (v - min) / span) * (H - T - B);
   const path = points.map((pt, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(pt.value).toFixed(1)}`).join(' ');
-  const summary = `Tren ${issue.metric}: ${points.map((pt) => `${pt.label} ${pt.value}`).join(', ')}; target ${target} ${issue.unit}.`;
+  const summary = `Tren ${issue.metric || 'indikator'}: ${points.map((pt) => `${pt.label} ${pt.value}`).join(', ')}; target ${target} ${issue.unit}.`;
   return (
     <figure className="mb-4 rounded-lg border border-slate-200 bg-white p-3">
       <svg role="img" aria-label={summary} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full">
@@ -89,7 +94,7 @@ function TrendChart({ issue, evaluations }) {
           <g key={pt.label}>
             <circle cx={x(i)} cy={y(pt.value)} r="4" fill="#4f46e5" stroke="#fff" strokeWidth="1.5" />
             <text x={x(i)} y={y(pt.value) - 8} textAnchor="middle" fontSize="10" fontWeight="700" fill="#1e1b4b">{pt.value}</text>
-            <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="9" fill="#64748b">{i === 0 ? 'Baseline' : `#${i}`}</text>
+            <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="9" fill="#64748b">{pt.label === 'Baseline' ? 'Baseline' : pt.label.replace('Evaluasi ', '')}</text>
           </g>
         ))}
       </svg>
@@ -386,7 +391,7 @@ export default function IssueDetailView({
                 ) : (
                   <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">
                     Pemeriksa yang berwenang menyetujui adalah <strong>{reviewer.name}</strong> atau{' '}
-                    <strong>OM / Management / Admin</strong>, dan bukan orang yang mengajukan close. Minta salah
+                    <strong>OM / Admin</strong>, dan bukan orang yang mengajukan close. Minta salah
                     satu dari mereka login dan membuka issue ini untuk menyetujui atau mengembalikan.
                   </div>
                 )}
@@ -434,11 +439,22 @@ export default function IssueDetailView({
               </p>
             </div>
 
+            {!prog.measurable && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                <span className="text-[11px] font-semibold uppercase text-slate-500">Indikator Hasil Terukur</span>
+                <div className="mt-1 text-sm font-bold text-slate-800">
+                  {issue.metric ? `${issue.metric} — tanpa target angka` : 'Tidak memakai target angka'}
+                </div>
+                <p className="mt-0.5">Close dinilai dari penyelesaian action &amp; checklist serta bukti evaluasi terakhir.</p>
+              </div>
+            )}
+
+            {prog.measurable && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <span className="text-[11px] font-semibold uppercase text-slate-500">Baseline Awal</span>
                 <div className="mt-1 text-2xl font-extrabold text-slate-900">
-                  {issue.baseline} <span className="text-sm font-semibold text-slate-500">{issue.unit}</span>
+                  {hasNumber(issue.baseline) ? issue.baseline : '—'} <span className="text-sm font-semibold text-slate-500">{issue.unit}</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">{issue.metric}</div>
               </div>
@@ -446,7 +462,7 @@ export default function IssueDetailView({
               <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3.5">
                 <span className="text-[11px] font-semibold uppercase text-indigo-700">Aktual Evaluasi Terbaru</span>
                 <div className="mt-1 text-2xl font-extrabold text-indigo-950">
-                  {prog.latestEval ? (
+                  {prog.latestEval && hasNumber(prog.latestEval.actual) ? (
                     <>
                       {prog.latestEval.actual}{' '}
                       <span className="text-sm font-semibold text-indigo-700">{issue.unit}</span>
@@ -474,6 +490,7 @@ export default function IssueDetailView({
                 <div className="text-[11px] text-emerald-700 mt-0.5">Ukuran hasil bisnis</div>
               </div>
             </div>
+            )}
 
             <div className="rounded-lg border border-slate-200 p-3.5 text-xs space-y-2">
               <div>
@@ -490,6 +507,7 @@ export default function IssueDetailView({
                     <div className="h-full bg-teal-600 rounded-full" style={{ width: `${prog.checklistPct}%` }} />
                   </div>
                 </div>
+                {prog.measurable && (
                 <div>
                   <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
                     <span>Pencapaian Dampak Indikator Bisnis</span>
@@ -502,6 +520,7 @@ export default function IssueDetailView({
                     />
                   </div>
                 </div>
+                )}
               </div>
             </div>
           </section>
@@ -743,21 +762,22 @@ export default function IssueDetailView({
                   3. Evaluasi Berkala &amp; Tren Perubahan Hasil ({evaluations.length} Siklus)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Mencatat perkembangan indikator dari Baseline ({issue.baseline} {issue.unit}) menuju Target (
-                  {issue.target} {issue.unit}).
+                  {prog.measurable
+                    ? `Mencatat perkembangan indikator dari Baseline (${hasNumber(issue.baseline) ? `${issue.baseline} ${issue.unit || ''}`.trim() : '—'}) menuju Target (${`${issue.target} ${issue.unit || ''}`.trim()}).`
+                    : 'Issue tanpa target terukur: evaluasi mencatat perkembangan, bukti hasil, dan keputusan tindak lanjut.'}
                 </p>
               </div>
             </div>
 
-            {evaluations.length > 0 && <TrendChart issue={issue} evaluations={chronologicalEvals} />}
+            {prog.measurable && evaluations.length > 0 && <TrendChart issue={issue} evaluations={chronologicalEvals} />}
 
             {/* Visual Step Progression Strip */}
-            {chronologicalEvals.length > 0 && (
+            {prog.measurable && chronologicalEvals.length > 0 && (
               <div className="mb-4 flex items-center gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                 <div className="rounded-md bg-white border border-slate-200 px-3 py-1.5 shrink-0">
                   <div className="text-[10px] text-slate-500 uppercase font-semibold">Baseline</div>
                   <div className="font-extrabold text-slate-800">
-                    {issue.baseline} {issue.unit}
+                    {hasNumber(issue.baseline) ? `${issue.baseline} ${issue.unit || ''}` : '—'}
                   </div>
                 </div>
                 {chronologicalEvals.map((ev, idx) => {
@@ -774,7 +794,7 @@ export default function IssueDetailView({
                           Evaluasi #{idx + 1} ({formatDateID(ev.createdAt.slice(0, 10))})
                         </div>
                         <div className={`font-extrabold ${met ? 'text-emerald-800' : 'text-indigo-900'}`}>
-                          {ev.actual} {issue.unit} {met ? '✅' : ''}
+                          {hasNumber(ev.actual) ? `${ev.actual} ${issue.unit || ''}` : '—'} {met ? '✅' : ''}
                         </div>
                       </div>
                     </React.Fragment>
@@ -811,10 +831,12 @@ export default function IssueDetailView({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-bold text-slate-900">
-                          Aktual: {ev.actual} {issue.unit}{' '}
-                          <span className={met ? 'text-emerald-700' : 'text-amber-700'}>
-                            ({met ? 'Target Tercapai' : 'Belum Mencapai Target'})
-                          </span>
+                          {hasNumber(ev.actual) ? `Aktual: ${ev.actual} ${issue.unit || ''}` : `Evaluasi #${evaluations.length - evIndex}`}{' '}
+                          {prog.measurable && (
+                            <span className={met ? 'text-emerald-700' : 'text-amber-700'}>
+                              ({met ? 'Target Tercapai' : 'Belum Mencapai Target'})
+                            </span>
+                          )}
                         </span>
                         <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                           Keputusan:{' '}

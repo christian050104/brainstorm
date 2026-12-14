@@ -71,6 +71,14 @@ async function ensureMysqlRunning() {
 }
 
 async function main() {
+  // A second launcher would start another Next.js on :3001 writing into the same build folder,
+  // corrupting it (pages lose their CSS) and logging everyone out. Reuse the running app instead.
+  if (await checkTcpPort('127.0.0.1', 3000)) {
+    console.log('[momentum] Momentum Ops sudah berjalan di http://localhost:3000 — tidak menjalankan server kedua.');
+    if (!args.has('--no-open') && childEnv.BROWSER !== 'none') await openBrowserWhenReady('http://localhost:3000/');
+    process.exit(0);
+  }
+
   await ensureMysqlRunning();
 
   console.log('[momentum] Memastikan skema & migrasi MySQL terbaru...');
@@ -82,6 +90,19 @@ async function main() {
   if (migrate.status !== 0) {
     console.error('[momentum] Gagal menjalankan migrasi MySQL Python.');
     process.exit(migrate.status || 1);
+  }
+
+  // Every fresh start of the system logs everyone out, so the app always opens on the login page.
+  console.log('[momentum] Mengakhiri semua sesi login lama (wajib login ulang setelah sistem dinyalakan)...');
+  const revoke = spawnSync(
+    'python',
+    ['-c', 'from backend.app.services.auth_service import revoke_all_sessions; print(revoke_all_sessions())'],
+    { encoding: 'utf8', cwd: rootDir, env: childEnv },
+  );
+  if (revoke.status === 0) {
+    console.log(`[momentum] ${revoke.stdout.trim() || 0} sesi lama dihapus.`);
+  } else {
+    console.error('[momentum] Gagal menghapus sesi lama:', (revoke.stderr || '').trim());
   }
 
   const children = [];
@@ -151,6 +172,38 @@ async function main() {
     shutdown();
     process.exit(code ?? 0);
   });
+
+  if (!args.has('--no-open') && childEnv.BROWSER !== 'none') {
+    openBrowserWhenReady('http://localhost:3000/login');
+  }
+}
+
+/** Wait until Next.js accepts connections, then open the login page in the default browser (once). */
+async function openBrowserWhenReady(url) {
+  for (let i = 0; i < 120; i += 1) {
+    if (await checkTcpPort('127.0.0.1', 3000, 500)) {
+      // Let dev mode compile the login page first so the browser doesn't sit on a blank tab.
+      try {
+        await fetch(url, { redirect: 'manual' });
+      } catch {
+        // ignore — the browser will retry
+      }
+      console.log(`[momentum] Membuka ${url} di browser...`);
+      const opener =
+        process.platform === 'win32'
+          ? ['cmd.exe', ['/c', 'start', '', url]]
+          : process.platform === 'darwin'
+            ? ['open', [url]]
+            : ['xdg-open', [url]];
+      try {
+        spawn(opener[0], opener[1], { stdio: 'ignore', detached: true }).unref();
+      } catch {
+        console.log(`[momentum] Buka manual: ${url}`);
+      }
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 
 main().catch((err) => {

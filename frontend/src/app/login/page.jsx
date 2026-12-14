@@ -10,6 +10,7 @@ export default async function LoginPage() {
   const token = cookieStore.get('momentum_session')?.value;
 
   let backendOnline = false;
+  let alreadyLoggedIn = false;
   try {
     const healthRes = await fetch(`${PYTHON_API_URL}/api/health`, { cache: 'no-store' });
     backendOnline = healthRes.ok;
@@ -19,12 +20,15 @@ export default async function LoginPage() {
         headers: { cookie: `momentum_session=${token}` },
         cache: 'no-store',
       });
-      if (meRes.ok) {
-        redirect('/');
-      }
+      alreadyLoggedIn = meRes.ok;
     }
   } catch {
     backendOnline = false;
+  }
+
+  // redirect() throws internally, so it must stay outside the try/catch above.
+  if (alreadyLoggedIn) {
+    redirect('/');
   }
 
   return <LoginForm backendOnline={backendOnline} />;

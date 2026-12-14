@@ -18,9 +18,13 @@ APP_GUIDE = """PANDUAN APLIKASI (Momentum Ops): alur Issue -> Action Improvement
 Menu: Dashboard Tim (ringkasan), Tugas Saya (pekerjaan pribadi + reminder), Pemetaan Issue (daftar/papan issue, ekspor Excel),
 Prioritas Action (matriks dampak x usaha), Checklist per PIC (tugas per orang, ringkasan tim), Evaluasi Berkala (jadwal & catat hasil),
 Reminder & Laporan (pesan pengingat WA, laporan Excel, snapshot), Struktur Tim (susunan organisasi), Manajemen Akun (Admin).
-Aturan: pemilik issue dan pemeriksa close harus orang berbeda; close hanya jika semua action & checklist selesai, evaluasi terakhir
-punya bukti dan target tercapai; pemeriksa tidak boleh menambah/menghapus bukti; PIC dapat mengajukan perpanjangan tenggat
-(disetujui manajer, bukan oleh pemohon sendiri). Peran: Admin, Management, OM, Analyst, Expert, IT, SPV, Support, TL, Agent."""
+Cakupan organisasi berhenti di Operation Manager (OM) sebagai puncak. Issue baru hanya dibuat oleh OM atau Koordinator (SPV):
+OM menugaskan pelaksana dari bawahan langsungnya, Koordinator membuat issue turunan untuk timnya; pembuat issue otomatis
+menjadi pemeriksa close. Indikator hasil terukur (indikator, baseline, target, satuan, arah target) bersifat opsional;
+issue tanpa target terukur dinilai dari penyelesaian action & bukti evaluasi saja.
+Aturan: pelaksana (pemilik) issue dan pemeriksa close harus orang berbeda; close hanya jika semua action & checklist selesai, evaluasi terakhir
+punya bukti dan (bila issue punya target terukur) target tercapai; pemeriksa tidak boleh menambah/menghapus bukti; PIC dapat mengajukan perpanjangan tenggat
+(disetujui manajer, bukan oleh pemohon sendiri). Peran: Admin, OM, Analyst, Expert, IT, SPV, Support, TL, Agent."""
 
 
 def _cut(value: Any, n: int = 140) -> str:
@@ -54,12 +58,21 @@ def build_context(ws: dict[str, Any], today: str, actor: dict[str, Any]) -> str:
     lines.append(f"\nISSUE ({len(issues)} total; prioritas P1 tertinggi s/d P3; status: open/active/blocked/review/closed):")
     for i in issues[:MAX_ISSUES]:
         ev = evals.get(i["id"])
-        last = f"aktual terakhir {ev['actual']} {i.get('unit', '')} ({str(ev.get('createdAt', ''))[:10]})" if ev else "belum ada evaluasi"
+        last = (
+            f"aktual terakhir {ev.get('actual') if ev.get('actual') is not None else '-'} {i.get('unit') or ''} ({str(ev.get('createdAt', ''))[:10]})"
+            if ev
+            else "belum ada evaluasi"
+        )
+        measure = (
+            f"indikator {_cut(i.get('metric') or '-', 60)}: baseline {i.get('baseline') if i.get('baseline') is not None else '-'} "
+            f"-> target {i.get('target')} {i.get('unit') or ''}"
+            if i.get("target") is not None
+            else "tanpa target terukur"
+        )
         lines.append(
             f"- {i['id']} | {_cut(i['title'])} | prioritas {issue_priority(i)} | {i.get('status')} | {i.get('category')} | {i.get('location')} | "
             f"akar masalah: {i.get('rootCause') or '-'} | pemilik: {name(i.get('owner'))} | pemeriksa: {name(i.get('reviewer'))} | "
-            f"tenggat {i.get('due')} | evaluasi berikutnya {i.get('nextReview')} | indikator {_cut(i.get('metric'), 60)}: "
-            f"baseline {i.get('baseline')} -> target {i.get('target')} {i.get('unit', '')} | {last}"
+            f"tenggat {i.get('due')} | evaluasi berikutnya {i.get('nextReview')} | {measure} | {last}"
         )
 
     actions = ws.get("actions", [])

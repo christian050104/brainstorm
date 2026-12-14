@@ -146,14 +146,15 @@
 @container (min-width: 480px) {
   .issue-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .issue-filter-search { grid-column: 1 / -1; }
-  .issue-filter-grid > select:last-child { grid-column: 1 / -1; }
+  /* Search is child 1, so an odd number of selects leaves the last one alone on its row: let it span. */
+  .issue-filter-grid > select:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 @container (min-width: 780px) {
-  .issue-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .issue-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .issue-filter-grid > select:last-child { grid-column: auto; }
 }
 @container (min-width: 1180px) {
-  .issue-filter-grid { grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(0, 1fr)) minmax(112px, .7fr); }
+  .issue-filter-grid { grid-template-columns: minmax(220px, 1.8fr) repeat(5, minmax(0, 1fr)) minmax(132px, .9fr); }
   .issue-filter-search { grid-column: auto; }
 }
 
@@ -166,10 +167,10 @@
 @media print { .kanban-board { display: block; overflow: visible; } .kanban-column { width: 100%; height: auto; margin-bottom: 16px; break-inside: avoid; } .kanban-card-list { overflow: visible; } }
 
 @container (min-width: 780px) {
-  .issue-filter-grid-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .issue-filter-grid-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 1180px) {
-  .issue-filter-grid-board { grid-template-columns: minmax(260px, 2fr) repeat(3, minmax(0, 1fr)) minmax(112px, .7fr); }
+  .issue-filter-grid-board { grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(0, 1fr)) minmax(132px, .9fr); }
 }
 .issue-filter-control[type="search"]::-webkit-search-cancel-button { appearance: none; }
 

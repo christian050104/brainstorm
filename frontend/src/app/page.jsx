@@ -16,6 +16,7 @@ export default async function HomePage() {
 
   let data = null;
   let backendUnreachable = false;
+  let sessionExpired = false;
 
   try {
     const res = await fetch(`${PYTHON_API_URL}/api/workspace`, {
@@ -24,16 +25,20 @@ export default async function HomePage() {
     });
 
     if (res.status === 401) {
-      redirect('/login');
-    }
-
-    if (res.ok) {
+      // Stale cookie (e.g. sessions are cleared on every system start). redirect() throws, so it must
+      // run outside this try/catch — otherwise it is swallowed and shown as "backend belum berjalan".
+      sessionExpired = true;
+    } else if (res.ok) {
       data = await res.json();
     } else {
       backendUnreachable = true;
     }
   } catch {
     backendUnreachable = true;
+  }
+
+  if (sessionExpired) {
+    redirect('/login');
   }
 
   if (backendUnreachable || !data?.ok) {

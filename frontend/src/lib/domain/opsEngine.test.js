@@ -16,7 +16,10 @@ import EvaluationModal from '@/features/evaluation/EvaluationFormModal';
 import DecisionModal from '@/features/issues/DecisionModal';
 import ConfirmModal from '@/components/ui/ConfirmDialog';
 import {
+  canCreateIssue,
   classifyActionQuadrant,
+  directReports,
+  reportsToNames,
   composeAiReminderDraft,
   computeEvaluationHealth,
   computeIssuePriority,
@@ -74,9 +77,22 @@ describe('Momentum Operational Improvement Engine', () => {
     expect(computeOutcomeProgressPct(downIssue, { actual: 10 })).toBe(50);
   });
 
+  it('lets only the OM and Koordinator create issues, each assigning their own direct reports', () => {
+    const seed = createDemoSeed(today);
+    const user = (id) => seed.users.find((u) => u.id === id);
+    const ids = (list) => list.map((u) => u.id).sort();
+    expect(['om-jolly', 'koord-harry', 'koord-azhrina'].every((id) => canCreateIssue(user(id)))).toBe(true);
+    expect(['analyst-jhon', 'sys-admin', 'leader-apul', 'expert-tri', 'admin-rahmat'].some((id) => canCreateIssue(user(id)))).toBe(false);
+    expect(ids(directReports(seed.users, user('om-jolly')))).toEqual(['analyst-jhon', 'expert-tri', 'it-wawan', 'koord-azhrina', 'koord-harry']);
+    expect(ids(directReports(seed.users, user('koord-harry')))).toEqual(['admin-ismail', 'admin-rahmat', 'leader-antra', 'leader-apul', 'leader-ricky', 'leader-ridho']);
+    expect(ids(directReports(seed.users, user('koord-azhrina')))).toEqual(['admin-ismail', 'admin-rahmat', 'leader-apul', 'leader-arif', 'leader-chea', 'leader-hamzah']);
+    expect(reportsToNames('Harry Kurniawan R & Azhrina N')).toEqual(['harry kurniawan r', 'azhrina n']);
+  });
+
   it('tracks open vs closed checklists per PIC accurately across Area 1 Org Setup', () => {
     const seed = createDemoSeed(today);
-    expect(seed.users).toHaveLength(18);
+    expect(seed.users).toHaveLength(16);
+    expect(seed.users.some((u) => /firdaus|astri/i.test(u.name))).toBe(false); // scope ends at the OM
     expect(seed.users[0]).toMatchObject({ id: 'analyst-jhon', name: 'Jhon', title: 'Analyst' });
     expect(seed.users.some((u) => u.id === 'sys-admin' && u.role === 'Admin')).toBe(true);
     expect(seed.users.some((u) => u.name.toLowerCase().includes('fahmi'))).toBe(false);
@@ -377,5 +393,52 @@ describe('Momentum Operational Improvement Engine', () => {
     invalidChecks.actions[0].checklist[0].done = 'false';
     expect(() => validateWorkspaceState(invalidChecks)).toThrow(/Checklist/);
     expect(() => normalizeLegacyOrV2State({ schema: 99 }, DEFAULT_USERS)).toThrow(/backup/);
+  });
+});
+
+describe('optional measurable indicator', () => {
+  it('closes an issue without a target on finished actions + evidence, and infers direction', async () => {
+    const ops = await import('./opsEngine.js');
+    const issue = { id: 'ISS-X', target: null, baseline: null, direction: '', unit: '' };
+    const state = {
+      issues: [issue],
+      actions: [{ issue: 'ISS-X', status: 'done', checklist: [{ done: true }] }],
+      evaluations: [{ id: 'E1', issue: 'ISS-X', actual: null, evidence: 'Foto roster', createdAt: '2026-12-14T08:00:00Z' }],
+    };
+    expect(ops.hasMeasurableTarget(issue)).toBe(false);
+    expect(ops.computeOutcomeProgressPct(issue, state.evaluations[0])).toBeNull();
+    expect(ops.getClosingErrors(state, 'ISS-X')).toEqual([]);
+    expect(ops.computeIssueProgress(state, 'ISS-X').measurable).toBe(false);
+    issue.target = 3;
+    issue.direction = 'up';
+    expect(ops.getClosingErrors(state, 'ISS-X')).toHaveLength(1);
+    expect(ops.inferDirection(10, 5)).toBe('down');
+    expect(ops.inferDirection('', 5)).toBe('');
+    expect(ops.hasNumber(null)).toBe(false);
+    expect(ops.hasNumber(0)).toBe(true);
+  });
+});
+
+describe('views with an issue that has no measurable target', () => {
+  it('render without crashing and say "tanpa target terukur"', () => {
+    const today = '2026-12-09';
+    const seed = createDemoSeed(today);
+    const noop = () => {};
+    seed.issues = seed.issues.map((i) => (i.id === 'ISS-001' ? { ...i, metric: '', unit: '', baseline: null, target: null, direction: '' } : i));
+    seed.evaluations = seed.evaluations.map((e) => (e.issue === 'ISS-001' ? { ...e, actual: null } : e));
+    const detailHtml = renderToString(
+      React.createElement(IssueDetailView, {
+        state: seed, issueId: 'ISS-001', actor: seed.users[0], today, onBack: noop, onEditIssue: noop, onNewAction: noop,
+        onEditAction: noop, onToggleChecklist: noop, onAddChecklistItem: noop, onEvaluate: noop, onDecision: noop,
+      })
+    );
+    expect(detailHtml).toContain('Tidak memakai target angka');
+    expect(detailHtml).not.toContain('NaN');
+    const matrixHtml = renderToString(React.createElement(ActionMatrixView, { state: seed, today, onOpenIssue: noop }));
+    expect(matrixHtml).not.toContain('NaN');
+    const mapHtml = renderToString(React.createElement(IssueMappingView, { state: seed, today, onOpenIssue: noop, onNewIssue: noop }));
+    expect(mapHtml).not.toContain('NaN');
+    const dashHtml = renderToString(React.createElement(DashboardView, { state: seed, today, onNavigate: noop, onOpenIssue: noop, onNewIssue: noop, onSelectPicTasks: noop, onToast: noop }));
+    expect(dashHtml).not.toContain('NaN');
   });
 });

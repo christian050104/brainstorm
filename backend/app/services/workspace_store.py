@@ -13,6 +13,22 @@ from ..core.errors import ApiError
 from ..domain.rules import EMAIL_REGEX, derive_username, validate_avatar_data_url
 
 
+
+def _num_out(value):
+    """DB DOUBLE (nullable) -> int when whole, float otherwise, None when empty."""
+    if value is None:
+        return None
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _num_in(value):
+    """Workspace number (nullable) -> float for the DB, None when empty."""
+    if value is None or value == "":
+        return None
+    return float(value)
+
+
 def now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -116,11 +132,11 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
                 "rootCause": r["root_cause"],
                 "owner": r["owner_id"],
                 "reviewer": r["reviewer_id"],
-                "metric": r["metric"],
-                "baseline": int(r["baseline"]) if float(r["baseline"]).is_integer() else float(r["baseline"]),
-                "target": int(r["target"]) if float(r["target"]).is_integer() else float(r["target"]),
-                "direction": r["direction"],
-                "unit": r["unit"],
+                "metric": r["metric"] or "",
+                "baseline": _num_out(r["baseline"]),
+                "target": _num_out(r["target"]),
+                "direction": r["direction"] or "",
+                "unit": r["unit"] or "",
                 "due": r["due_date"],
                 "impact": int(r["impact"]),
                 "urgency": int(r["urgency"]),
@@ -183,7 +199,7 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
         {
             "id": r["id"],
             "issue": r["issue_id"],
-            "actual": int(r["actual_value"]) if float(r["actual_value"]).is_integer() else float(r["actual_value"]),
+            "actual": _num_out(r["actual_value"]),
             "observation": r["observation"],
             "evidence": r["evidence"],
             "decision": r["decision"],
@@ -368,11 +384,11 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     i.get("rootCause") or "Metode / Alur Kerja Belum Standar",
                     i["owner"],
                     i["reviewer"],
-                    i["metric"],
-                    float(i["baseline"]),
-                    float(i["target"]),
-                    i["direction"],
-                    i["unit"],
+                    i.get("metric") or None,
+                    _num_in(i.get("baseline")),
+                    _num_in(i.get("target")),
+                    i.get("direction") or None,
+                    i.get("unit") or None,
                     i["due"],
                     int(i["impact"]),
                     int(i["urgency"]),
@@ -465,7 +481,7 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
             (
                 e["id"],
                 e["issue"],
-                float(e["actual"]),
+                _num_in(e.get("actual")),
                 e["observation"],
                 e["evidence"],
                 e["decision"],

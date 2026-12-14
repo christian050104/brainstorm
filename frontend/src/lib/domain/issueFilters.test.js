@@ -27,6 +27,17 @@ describe('issue search and filters', () => {
     expect(filterIssueList(state, { ...filters, status: 'closed' })).toEqual([]);
     expect(ids(filterIssueList(state, { ...filters, status: 'closed' }, { ignoreStatus: true }))).toEqual(['ISS-003']);
   });
+  it('filters by evaluation cadence (Daily/Weekly/Biweekly) and combines it with priority', () => {
+    const state = createDemoSeed(today);
+    for (const cadence of [1, 7, 14]) {
+      const expected = state.issues.filter((issue) => issue.cadence === cadence).map((issue) => issue.id).sort();
+      expect(expected.length).toBeGreaterThan(0);
+      expect(ids(filterIssueList(state, { cadence: String(cadence) }))).toEqual(expected);
+    }
+    const p1Weekly = filterIssueList(state, { cadence: '7', priority: 'P1' });
+    expect(p1Weekly.every((issue) => issue.cadence === 7)).toBe(true);
+    expect(p1Weekly.length).toBeLessThanOrEqual(filterIssueList(state, { cadence: '7' }).length);
+  });
   it('matches related PICs through ownership, review or assigned actions', () => {
     const state = createDemoSeed(today);
     for (const pic of ['om-jolly', 'leader-apul', 'koord-azhrina']) {

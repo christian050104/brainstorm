@@ -174,16 +174,29 @@ export default function AssistantWidget({ issueIds, onOpenIssue, onToast, userNa
 
   if (!open) {
     return (
+      // Compact corner button: just the avatar + an urgent badge, so it hides as little content as possible.
+      // The label only slides out on hover/focus.
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buka asisten AI"
-        className="laju-pop no-print group fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-2xl ring-1 ring-rose-200 transition hover:-translate-y-0.5 hover:ring-rose-400"
+        title={`Tanya ${ASSISTANT_NAME}`}
+        className="laju-pop no-print group fixed bottom-3 right-3 z-40 flex items-center rounded-full bg-white p-1 shadow-xl ring-1 ring-rose-200 transition hover:ring-rose-400 focus-visible:ring-2 focus-visible:ring-rose-500"
       >
-        <LajuAvatar size={44} ring />
-        <span className="text-left leading-tight">
+        <span className="pointer-events-none max-w-0 overflow-hidden whitespace-nowrap text-left leading-tight opacity-0 transition-all duration-200 group-hover:max-w-[14rem] group-hover:pl-3 group-hover:pr-2 group-hover:opacity-100 group-focus-visible:max-w-[14rem] group-focus-visible:pl-3 group-focus-visible:pr-2 group-focus-visible:opacity-100">
           <span className="block text-sm font-extrabold text-slate-900">Tanya {ASSISTANT_NAME}</span>
           <span className="block text-[11px] font-medium text-slate-500">{urgentCount > 0 ? `${urgentCount} item mendesak hari ini` : 'Asisten Momentum Ops'}</span>
+        </span>
+        <span className="relative">
+          <LajuAvatar size={40} ring />
+          {urgentCount > 0 && (
+            <span
+              aria-label={`${urgentCount} item mendesak`}
+              className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-5 text-white ring-2 ring-white"
+            >
+              {urgentCount > 99 ? '99+' : urgentCount}
+            </span>
+          )}
         </span>
       </button>
     );

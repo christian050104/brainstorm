@@ -157,15 +157,25 @@ export function DualProgressBar({ progress, issue }) {
           />
         </div>
       </div>
-      {issue && (
+      {issue && !progress.measurable && (
+        <div className="text-[11px] text-slate-500">
+          Hasil: <strong className="text-slate-700">tanpa target terukur</strong>
+          {progress.latestEval ? ' · sudah dievaluasi' : ' · belum dievaluasi'}
+        </div>
+      )}
+      {issue && progress.measurable && (
         <div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
             <span>
               Hasil:{' '}
               <strong className="text-slate-700">
-                {progress.latestEval ? `${progress.latestEval.actual}` : `${issue.baseline} (awal)`}
+                {progress.latestEval && progress.latestEval.actual != null && progress.latestEval.actual !== ''
+                  ? `${progress.latestEval.actual}`
+                  : issue.baseline != null && issue.baseline !== ''
+                    ? `${issue.baseline} (awal)`
+                    : '—'}
               </strong>{' '}
-              / {issue.target} {issue.unit}
+              / {issue.target}{issue.unit ? ` ${issue.unit}` : ''}
             </span>
             <span className={`font-semibold ${progress.targetMet ? 'text-emerald-700' : 'text-indigo-700'}`}>
               {progress.latestEval ? `${progress.outcomePct}%` : '—'}

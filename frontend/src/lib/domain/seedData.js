@@ -11,7 +11,7 @@ export const DEFAULT_USERS = [
     role: 'Analyst',
     channel: 'Data & Performance Segment 3',
     site: 'Area 1 · All Channel',
-    reportsTo: 'Firdaus Juliansyah / Jolly Fitrah Biltomi',
+    reportsTo: 'Jolly Fitrah Biltomi',
   },
   {
     id: 'om-jolly',
@@ -20,25 +20,7 @@ export const DEFAULT_USERS = [
     role: 'OM',
     channel: 'All Channel Area 1',
     site: 'Area 1 (CTB · OBC Dunning · Mobile Visitor)',
-    reportsTo: 'Firdaus Juliansyah',
-  },
-  {
-    id: 'mgmt-firdaus',
-    name: 'Firdaus Juliansyah',
-    title: 'Manager Operation Telkomsel Segment 3',
-    role: 'Management',
-    channel: 'Telkomsel Segment 3',
-    site: 'Regional Area 1',
-    reportsTo: 'Astri Dewi Lestari',
-  },
-  {
-    id: 'mgmt-astri',
-    name: 'Astri Dewi Lestari',
-    title: 'VP Telkomsel Operation',
-    role: 'Management',
-    channel: 'Telkomsel Operation',
-    site: 'National / Area 1',
-    reportsTo: 'Executive',
+    reportsTo: '',
   },
   {
     id: 'expert-tri',
@@ -47,7 +29,7 @@ export const DEFAULT_USERS = [
     role: 'Expert',
     channel: 'OBC Dunning & Quality',
     site: 'Area 1 · Medan',
-    reportsTo: 'Firdaus Juliansyah / Jolly Fitrah Biltomi',
+    reportsTo: 'Jolly Fitrah Biltomi',
   },
   {
     id: 'it-wawan',
@@ -56,7 +38,7 @@ export const DEFAULT_USERS = [
     role: 'IT',
     channel: 'Tools, Data & Automation',
     site: 'Area 1 · All Channel',
-    reportsTo: 'Firdaus Juliansyah / Jolly Fitrah Biltomi',
+    reportsTo: 'Jolly Fitrah Biltomi',
   },
   {
     id: 'koord-harry',
@@ -624,7 +606,7 @@ export function createDemoSeed(today = localDay()) {
       ],
       doneCount: 1,
       blocker: 'Menunggu pembukaan izin terjadwal (whitelist koneksi siang) dari tim sumber data upstream sejak 3 hari lalu.',
-      nextStep: 'Butuh bantuan eskalasi Jolly Fitrah Biltomi (OM) & Firdaus Juliansyah.',
+      nextStep: 'Butuh bantuan eskalasi Jolly Fitrah Biltomi (OM).',
       updatedOffset: -3,
     }),
     makeAction({

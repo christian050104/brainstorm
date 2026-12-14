@@ -21,7 +21,7 @@ def find(items, item_id):
 def test_health_and_unauthenticated_protection():
     with TestClient(app) as client:
         body = client.get("/api/health").json()
-        assert body["ok"] is True and body["usersCount"] >= 17 and body["issuesCount"] >= 60
+        assert body["ok"] is True and body["usersCount"] >= 15 and body["issuesCount"] >= 60
         assert client.get("/api/workspace").status_code == 401
         assert client.get("/api/workspace/revision").status_code == 401
         assert cmd(client, "checklist.toggle", actionId="ACT-001", checkId="x", done=True).status_code == 401
@@ -154,7 +154,8 @@ def test_issue_to_action_to_evaluation_to_close(login):
     from backend.app.core.config import local_today
     today = local_today()
 
-    # 1. Map the issue (the case study: staffing shortage at location A)
+    # 1. Map the issue (the case study: staffing shortage at location A). Only the OM/Koordinator may create it;
+    #    the Analyst is refused, and the OM who creates it becomes the close reviewer.
     issue_fields = {
         "title": "Pemenuhan SDM lokasi A kurang 3 agent",
         "category": "SDM & Kapasitas",
@@ -179,7 +180,9 @@ def test_issue_to_action_to_evaluation_to_close(login):
         "effort": 2,
         "closeCriteria": "12 agent aktif selama 1 minggu penuh",
     }
-    created = cmd(jhon, "issue.save", fields=issue_fields)
+    refused = cmd(jhon, "issue.save", fields=issue_fields)
+    assert refused.status_code == 403 and "Operation Manager atau Koordinator" in refused.json()["error"]
+    created = cmd(jolly, "issue.save", fields={**issue_fields, "reviewer": "leader-apul"})  # reviewer is ignored
     assert created.status_code == 200, created.text
     issue_id = created.json()["result"]["issueId"]
     assert issue_id.startswith("ISS-")

@@ -11,6 +11,7 @@ import {
   CalendarClock,
   CheckSquare,
   Home,
+  ArrowLeft,
   LayoutDashboard,
   Map as MapIcon,
   Network,
@@ -18,7 +19,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { computeNavBadges, findUser, generateReminders, localDay, normalizeLegacyOrV2State, remindersForUser } from '@/lib/domain/opsEngine';
+import { canCreateIssue, computeNavBadges, findUser, generateReminders, localDay, normalizeLegacyOrV2State, remindersForUser } from '@/lib/domain/opsEngine';
 import { createBoardSeed } from '@/lib/domain/seedData';
 import { logout, uploadAttachment } from '@/lib/api/workspaceClient';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -67,6 +68,11 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
 
   const [activePage, setActivePage] = useState(() => defaultPageFor(actor.role));
   const [pageFilters, setPageFilters] = useState({});
+  // The page we came from (for the "Kembali ke …" button). Pages are recorded in browser history
+  // (history.state = { page, from, filters }), so both that button and the browser Back button work.
+  const [backFrom, setBackFrom] = useState(null);
+  const activePageRef = useRef(activePage);
+  activePageRef.current = activePage;
   const [selectedIssueId, setSelectedIssueId] = useState(null);
   const issueDetailTrigger = useRef(null);
   const listScroll = useRef(0);
@@ -120,10 +126,17 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
     [run, showToast]
   );
 
+  // Only the OM and Koordinator create issues; everyone else gets no "new issue" buttons.
+  const newIssue = canCreateIssue(actor) ? () => setModalState({ type: 'issue' }) : undefined;
+
   const navigate = (page, filters = {}) => {
     setSelectedIssueId(null);
-    if (new URLSearchParams(window.location.search).has('issue')) window.history.replaceState(null, '', window.location.pathname);
+    const from = activePage;
+    const entry = { page, from, filters };
+    if (new URLSearchParams(window.location.search).has('issue')) window.history.replaceState(entry, '', window.location.pathname);
+    else if (page !== activePage || JSON.stringify(filters) !== JSON.stringify(pageFilters)) window.history.pushState(entry, '', window.location.pathname);
     pushedIssue.current = false;
+    if (page !== activePage) setBackFrom(from);
     setActivePage(page);
     setPageFilters(filters);
     setMobileNavOpen(false);
@@ -138,7 +151,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
     issueDetailTrigger.current = document.activeElement;
     if (!selectedIssueId) {
       listScroll.current = window.scrollY;
-      window.history.pushState(null, '', issueUrl(issueId));
+      window.history.pushState({ page: activePage, from: backFrom, filters: pageFilters }, '', issueUrl(issueId));
       pushedIssue.current = true;
     } else {
       window.history.replaceState(null, '', issueUrl(issueId));
@@ -174,7 +187,19 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
     const fromUrl = () => new URLSearchParams(window.location.search).get('issue');
     const initial = fromUrl();
     if (initial) setSelectedIssueId(initial);
-    const onPop = () => { pushedIssue.current = false; setSelectedIssueId(fromUrl()); };
+    if (!window.history.state?.page) window.history.replaceState({ page: activePageRef.current, from: null, filters: {} }, '', window.location.href);
+    const onPop = (event) => {
+      pushedIssue.current = false;
+      setSelectedIssueId(fromUrl());
+      const entry = event.state;
+      if (entry?.page && entry.page !== activePageRef.current) {
+        setActivePage(entry.page);
+        setPageFilters(entry.filters || {});
+        setMobileNavOpen(false);
+        window.scrollTo({ top: 0 });
+      }
+      if (entry?.page) setBackFrom(entry.from || null);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -472,7 +497,9 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
       ],
     },
   ];
-  const pageLabel = navGroups.flatMap((g) => g.items).find((n) => n.id === activePage)?.label || 'Momentum Ops';
+  const navItems = navGroups.flatMap((g) => g.items);
+  const pageLabel = navItems.find((n) => n.id === activePage)?.label || 'Momentum Ops';
+  const backLabel = backFrom && backFrom !== activePage ? navItems.find((n) => n.id === backFrom)?.label.replace(/^\d+ · /, '') : null;
 
   const activeIssueForModal = modalState?.issueId ? state.issues.find((i) => i.id === modalState.issueId) : null;
   const activeActionForModal = modalState?.actionId ? state.actions.find((a) => a.id === modalState.actionId) : null;
@@ -506,7 +533,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           onRefresh={handleRefresh}
           myReminderCount={myActionCount}
           onOpenMyWork={() => navigate('my-work')}
-          onNewIssue={() => setModalState({ type: 'issue' })}
+          onNewIssue={newIssue}
           user={actor}
           onOpenProfile={(tab) => setModalState({ type: 'profile-settings', tab })}
           onOpenAccountMgmt={() => navigate('account-mgmt')}
@@ -549,6 +576,15 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           )}
 
           <div hidden={detailOpen}>
+          {backLabel && (
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              className="no-print mb-3 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke {backLabel}
+            </button>
+          )}
           {activePage === 'my-work' && (
             <MyWorkView
               state={state}
@@ -563,7 +599,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               onQuickStatus={handleQuickStatus}
               onExtendDecide={handleExtendDecide}
               onRemindPic={remindPic}
-              onNewIssue={() => setModalState({ type: 'issue' })}
+              onNewIssue={newIssue}
             />
           )}
 
@@ -573,7 +609,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               today={today}
               onNavigate={navigate}
               onOpenIssue={openIssueDetail}
-              onNewIssue={() => setModalState({ type: 'issue' })}
+              onNewIssue={newIssue}
               onSelectPicTasks={(picId) => {
                 setSelectedPicId(picId);
                 navigate('pic-checklists');
@@ -589,7 +625,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               today={today}
               initialFilters={pageFilters}
               onOpenIssue={openIssueDetail}
-              onNewIssue={() => setModalState({ type: 'issue' })}
+              onNewIssue={newIssue}
             />
           )}
 

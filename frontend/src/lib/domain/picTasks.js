@@ -1,5 +1,5 @@
 import { normalizeIssueQuery } from '@/lib/domain/issueFilters';
-import { computeIssuePriority, computeIssueScore, dayDiff, findUser } from '@/lib/domain/opsEngine';
+import { computeIssuePriority, computeIssueScore, dayDiff, directReports, findUser, teamTree, validDay } from '@/lib/domain/opsEngine';
 
 export const STALE_DAYS = 5;
 export const SOON_DAYS = 2;
@@ -59,4 +59,69 @@ export function summarizePicWorkload(tasks) {
     progress: checks ? Math.round(done / checks * 100) : 0,
     idleDays: idle.length ? Math.max(...idle) : null,
   };
+}
+
+/** Roles that monitor the whole area without having reports of their own. */
+export const AREA_MONITOR_ROLES = ['Analyst', 'Admin'];
+/** An issue assigned this many days ago and still without an action is flagged red. */
+export const NO_ACTION_LATE_DAYS = 2;
+
+/**
+ * Who may see what on "Checklist per PIC", following the reporting line:
+ * - everyone sees their own tasks ("Tugas Saya");
+ * - a manager (OM, Koordinator) also sees the team summary and the tasks of everyone below them;
+ * - Analyst/Admin monitor the whole area, summarised from the OM down.
+ */
+export function picAccess(users, actor) {
+  if (!actor) return { canSeeTeam: false, root: null, visibleIds: new Set() };
+  const below = teamTree(users, actor).filter((u) => u.id !== actor.id);
+  if (below.length) return { canSeeTeam: true, root: actor, visibleIds: new Set([actor.id, ...below.map((u) => u.id)]) };
+  if (AREA_MONITOR_ROLES.includes(actor.role)) {
+    const om = users.find((u) => u.role === 'OM' && u.isActive !== false) || null;
+    return { canSeeTeam: true, root: om, visibleIds: new Set(users.map((u) => u.id)) };
+  }
+  return { canSeeTeam: false, root: null, visibleIds: new Set([actor.id]) };
+}
+
+/** Open issues that were assigned but have no action yet (the executor still has to plan the work). */
+export function issuesWithoutAction(state, today) {
+  const planned = new Set(state.actions.map((a) => a.issue));
+  return state.issues
+    .filter((i) => !['closed', 'review'].includes(i.status) && !planned.has(i.id))
+    .map((issue) => {
+      const created = String(issue.createdAt || '').slice(0, 10);
+      const age = validDay(created) ? Math.max(0, dayDiff(today, created)) : null;
+      return { issue, age, late: age !== null && age > NO_ACTION_LATE_DAYS };
+    });
+}
+
+/**
+ * Team summary rolled up per direct report of the viewer (OM → per Koordinator team, Koordinator → per TL).
+ * Each row counts the whole sub-team; `members` gives the per-person breakdown. The total counts each person once,
+ * even when they report to two Koordinators.
+ */
+export function buildTeamRollup(state, tasks, actor, today) {
+  const access = picAccess(state.users, actor);
+  const waiting = issuesWithoutAction(state, today);
+  const summarize = (ids) => {
+    const open = waiting.filter((w) => ids.has(w.issue.owner));
+    return {
+      ...summarizePicWorkload(tasks.filter((t) => ids.has(t.action.pic))),
+      noAction: open.length,
+      noActionLate: open.filter((w) => w.late).length,
+    };
+  };
+  const leads = access.root
+    ? directReports(state.users, access.root)
+    : state.users.filter((u) => tasks.some((t) => t.action.pic === u.id));
+  const rows = leads.map((lead) => {
+    const members = teamTree(state.users, lead);
+    return {
+      user: lead,
+      members: members.map((u) => ({ user: u, counts: summarize(new Set([u.id])) })),
+      counts: summarize(new Set(members.map((u) => u.id))),
+    };
+  });
+  const everyone = new Set(rows.flatMap((r) => r.members.map((m) => m.user.id)));
+  return { access, rows, total: summarize(everyone) };
 }

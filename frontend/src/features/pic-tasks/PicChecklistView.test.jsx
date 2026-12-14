@@ -74,11 +74,21 @@ describe('focused PIC workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Detail issue / evaluasi' }));
     expect(onOpenIssue).toHaveBeenCalledWith(action.issue);
   });
-  it('keeps unrelated actors read-only even when another PIC is selected', () => {
-    setup({ actor: { id: 'unrelated-reader', name: 'Reader', role: 'Agent' } });
-    screen.getAllByRole('checkbox').forEach((check) => expect(check.disabled).toBe(true));
-    expect(screen.queryByRole('button', { name: /^Update status/ })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: /^Tambah checklist/ })).toBeNull();
+  it('keeps people without a team on their own tasks, even when another PIC is requested', () => {
+    const state = fixture();
+    state.users = [...state.users, { id: 'unrelated-reader', name: 'Reader', role: 'Agent', reportsTo: 'Apul' }];
+    setup({ state, actor: state.users.at(-1) });
+    expect(screen.getByRole('heading', { name: 'Tugas Reader' })).toBeTruthy();
+    expect(articles()).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /Ringkasan Tim/ })).toBeNull();
+    expect(screen.queryByLabelText('Pilih PIC tugas')).toBeNull();
+  });
+  it('lets a TL see only their own tasks, not a colleague\'s', () => {
+    const state = createBoardSeed(today);
+    const apul = state.users.find((u) => u.id === 'leader-apul');
+    setup({ state, actor: apul, selected: 'leader-antra' });
+    expect(screen.getByRole('heading', { name: `Tugas ${apul.name}` })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Ringkasan Tim/ })).toBeNull();
   });
   it('paginates tasks and opens only one checklist at a time', async () => {
     const state = fixture();
@@ -108,5 +118,49 @@ describe('focused PIC workspace', () => {
     await user.click(button);
     expect(onSelectPic).toHaveBeenCalledWith(state.users.find((member) => member.name === name).id);
     expect(screen.getByRole('heading', { name: `Tugas ${name}` })).toBeTruthy();
+  });
+  it('OM sees one row per direct report with the whole sub-team rolled up, and can open the breakdown', async () => {
+    const state = createBoardSeed(today);
+    const om = state.users.find((u) => u.id === 'om-jolly');
+    const { user } = setup({ state, actor: om, selected: '' });
+    const region = screen.getByRole('region', { name: 'Ringkasan tugas tim' });
+    const tl = state.users.find((u) => u.id === 'leader-antra');
+    expect(within(region).queryByRole('button', { name: `Lihat tugas ${tl.name}` })).toBeNull();
+    expect(within(region).getByText('Tim Harry Kurniawan R')).toBeTruthy();
+    const harryTasks = state.actions.filter((a) => state.users.find((u) => u.id === a.pic && (u.id === 'koord-harry' || /Harry/.test(u.reportsTo || ''))));
+    expect(harryTasks.length).toBeGreaterThan(0);
+    await user.click(within(region).getByRole('button', { name: 'Rincian tim Harry Kurniawan R' }));
+    expect(within(region).getByRole('button', { name: `Lihat tugas ${tl.name}` })).toBeTruthy();
+    expect(within(region).queryByRole('button', { name: /Lihat tugas Hamzah/ })).toBeNull(); // Azhrina's team stays closed
+  });
+  it('a Koordinator sees only their own team, can open its members but not another team', () => {
+    const state = createBoardSeed(today);
+    const harry = state.users.find((u) => u.id === 'koord-harry');
+    setup({ state, actor: harry, selected: 'leader-hamzah' });
+    expect(screen.getByRole('heading', { name: `Tugas ${harry.name}` })).toBeTruthy(); // Hamzah is Azhrina's team
+    const picker = screen.getByLabelText('Pilih PIC tugas');
+    const ids = [...picker.options].map((o) => o.value);
+    expect(ids).toContain('leader-antra');
+    expect(ids).not.toContain('leader-hamzah');
+  });
+  it('flags issues assigned without any action and issues waiting for the viewer\'s verification', () => {
+    const state = createBoardSeed(today);
+    const harry = state.users.find((u) => u.id === 'koord-harry');
+    state.issues = [...state.issues, { ...state.issues[0], id: 'ISS-NEW', title: 'Issue baru dari OM', owner: 'koord-harry', reviewer: 'om-jolly', status: 'open', createdAt: '2026-12-01T08:00:00Z' }];
+    setup({ state, actor: harry, selected: 'koord-harry' });
+    const notice = screen.getByRole('region', { name: 'Issue belum ada action' });
+    expect(within(notice).getByRole('button', { name: /ISS-NEW/ })).toBeTruthy();
+    cleanup();
+    const om = state.users.find((u) => u.id === 'om-jolly');
+    state.issues = [...state.issues, { ...state.issues[0], id: 'ISS-REV', title: 'Siap diverifikasi', owner: 'koord-harry', reviewer: 'om-jolly', status: 'review' }];
+    setup({ state, actor: om, selected: '' });
+    const banner = screen.getByRole('status', { name: 'Menunggu verifikasi Anda' });
+    const expected = state.issues.filter((i) => i.status === 'review' && i.reviewer === 'om-jolly').length;
+    expect(within(banner).getByText(`${expected} issue menunggu verifikasi close Anda`)).toBeTruthy();
+  });
+  it('shows who executes and who verifies the issue on each task', () => {
+    setup();
+    const card = articles()[0];
+    expect(within(card).getByText(/Pelaksana issue: .+ · Pemeriksa close: .+/)).toBeTruthy();
   });
 });

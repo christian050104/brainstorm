@@ -66,9 +66,11 @@ export default function AppTopbar({
           <Printer className="h-3.5 w-3.5" />
         </button>
 
-        <button onClick={onNewIssue} className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">
-          <Plus className="h-3.5 w-3.5" /> Issue
-        </button>
+        {onNewIssue && (
+          <button onClick={onNewIssue} className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700">
+            <Plus className="h-3.5 w-3.5" /> Issue
+          </button>
+        )}
 
         <ProfileMenu user={user} onOpenProfileModal={onOpenProfile} onOpenAccountMgmt={onOpenAccountMgmt} onLogout={onLogout} />
       </div>

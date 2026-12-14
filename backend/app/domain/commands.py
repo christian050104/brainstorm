@@ -23,8 +23,11 @@ from ..core.errors import ApiError
 from .rules import (
     VALID_ACTION_STATUS,
     can_approve_close,
+    can_create_issue,
     can_edit_action,
     can_manage_issue,
+    direct_reports,
+    has_measurable_target,
     get_closing_errors,
     is_super_admin,
     valid_day,
@@ -145,30 +148,57 @@ ISSUE_TEXT_FIELDS = {
 }
 
 
-def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+# Indikator hasil terukur (metric, unit, baseline, target, direction) is optional.
+OPTIONAL_ISSUE_TEXT_FIELDS = ("sourceDetail", "metric", "unit")
+
+
+def _optional_number(payload: dict[str, Any], key: str, label: str) -> float | int | None:
+    raw = payload.get(key)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    return _number(payload, key, label)
+
+
+def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any], reviewer: str) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     for key, label in ISSUE_TEXT_FIELDS.items():
-        fields[key] = _text(payload, key, required=key not in ("sourceDetail",), label=label)
+        fields[key] = _text(payload, key, required=key not in OPTIONAL_ISSUE_TEXT_FIELDS, label=label)
     fields["sourceDetail"] = fields["sourceDetail"] or "Data & Observasi Operasional"
 
     active = _active_user_ids(ws)
-    owner, reviewer = str(payload.get("owner") or ""), str(payload.get("reviewer") or "")
+    owner = str(payload.get("owner") or "")
     if owner not in active:
-        raise ApiError("PIC pemilik issue tidak ditemukan atau tidak aktif.", 400, field="owner")
-    if reviewer not in active:
-        raise ApiError("Pemeriksa close tidak ditemukan atau tidak aktif.", 400, field="reviewer")
+        raise ApiError("Pelaksana issue tidak ditemukan atau tidak aktif.", 400, field="owner")
     if owner == reviewer:
-        raise ApiError("Pemilik issue dan pemeriksa close harus orang yang berbeda.", 400, field="reviewer")
+        raise ApiError("Pelaksana issue dan pemeriksa close harus orang yang berbeda.", 400, field="owner")
     fields["owner"], fields["reviewer"] = owner, reviewer
 
-    fields["baseline"] = _number(payload, "baseline", "Baseline")
-    fields["target"] = _number(payload, "target", "Target")
-    direction = payload.get("direction")
-    if direction not in ("up", "down"):
-        raise ApiError("Arah target tidak valid.", 400, field="direction")
-    fields["direction"] = direction
-    if fields["baseline"] == fields["target"]:
-        raise ApiError("Target harus berbeda dari baseline.", 400, field="target")
+    baseline = _optional_number(payload, "baseline", "Baseline")
+    target = _optional_number(payload, "target", "Target")
+    direction = payload.get("direction") or ""
+    if direction not in ("", "up", "down"):
+        raise ApiError("Arah pencapaian target harus Naik atau Turun.", 400, field="direction")
+    if baseline is not None and target is not None:
+        if baseline == target:
+            raise ApiError("Target harus berbeda dari baseline.", 400, field="target")
+        inferred = "up" if target > baseline else "down"
+        if direction and direction != inferred:
+            raise ApiError(
+                "Arah target tidak sesuai: target "
+                + ("lebih besar" if inferred == "up" else "lebih kecil")
+                + " dari baseline berarti arah "
+                + ("Naik." if inferred == "up" else "Turun."),
+                400,
+                field="direction",
+            )
+        direction = inferred
+    elif target is not None and not direction:
+        raise ApiError(
+            "Target tanpa baseline: pilih arah pencapaian target (Naik atau Turun) agar target bisa dinilai.",
+            400,
+            field="direction",
+        )
+    fields["baseline"], fields["target"], fields["direction"] = baseline, target, direction
 
     fields["due"] = _day(payload, "due", "target selesai")
     fields["nextReview"] = _day(payload, "nextReview", "evaluasi berikutnya")
@@ -184,22 +214,42 @@ def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any]) -> dict[str
     return fields
 
 
+def _require_assignable_owner(ws: dict[str, Any], assigner_id: str, owner: str) -> None:
+    """The executor must report directly to whoever assigns the issue (the OM or a Koordinator)."""
+    assigner = next((u for u in ws["users"] if u["id"] == assigner_id), None)
+    if not assigner:
+        return
+    if owner not in {u["id"] for u in direct_reports(ws["users"], assigner)}:
+        raise ApiError(
+            f"Pelaksana harus bawahan langsung {assigner['name']}. Koordinator dapat membuat issue turunan untuk timnya.",
+            400,
+            field="owner",
+        )
+
+
 def cmd_issue_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
     issue_id = payload.get("issueId")
-    fields = _clean_issue_fields(ws, payload.get("fields") or {})
+    raw = payload.get("fields") or {}
 
     if issue_id:
         issue = _find(ws["issues"], issue_id, "Issue")
         if not can_manage_issue(issue, actor):
             raise ApiError("Anda tidak memiliki akses mengubah pemetaan issue ini.", 403)
         _ensure_unlocked(issue)
+        # The reviewer is whoever created/assigned the issue; it never changes on edit.
+        fields = _clean_issue_fields(ws, raw, issue["reviewer"])
+        if fields["owner"] != issue["owner"]:
+            _require_assignable_owner(ws, issue["reviewer"], fields["owner"])
         reason = _text(payload, "reason", required=True, label="Alasan perubahan", max_len=500)
         issue.update(fields)
         issue["updatedAt"] = now
         _log(ws, issue_id, actor, f"Pemetaan issue diperbarui. Alasan: {reason}", now)
         return {"issueId": issue_id}
 
-    # Anyone on the team may map a new issue (findings come from data, SPV, TL and agent interviews).
+    if not can_create_issue(actor):
+        raise ApiError("Issue baru hanya dapat dibuat oleh Operation Manager atau Koordinator.", 403)
+    fields = _clean_issue_fields(ws, raw, actor["id"])
+    _require_assignable_owner(ws, actor["id"], fields["owner"])
     new_id = _next_seq_id(ws["issues"], "ISS")
     ws["issues"].insert(
         0,
@@ -522,7 +572,9 @@ def cmd_evaluation_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[
     if not can_manage_issue(issue, actor):
         raise ApiError("Evaluasi hanya dapat dicatat oleh pemilik issue, Analyst, OM, atau Admin.", 403)
     _ensure_unlocked(issue)
-    actual = _number(payload, "actual", "Nilai aktual")
+    actual = _optional_number(payload, "actual", "Nilai aktual")
+    if actual is None and has_measurable_target(issue):
+        raise ApiError("Nilai aktual wajib diisi karena issue ini punya target terukur.", 400, field="actual")
     today = local_today()
     next_review = _day(payload, "nextReview", "evaluasi berikutnya")
     if next_review <= today:
@@ -559,7 +611,7 @@ def cmd_evaluation_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[
     issue["nextReview"] = next_review
     issue["updatedAt"] = now
     decision_text = {"request": "ajukan verifikasi close", "change": "revisi/tambah action", "continue": "lanjutkan action"}[decision]
-    _log(ws, issue["id"], actor, f"Evaluasi dicatat: aktual {actual} {issue['unit']}; keputusan {decision_text}.", now)
+    _log(ws, issue["id"], actor, ("Evaluasi dicatat: " + (f"aktual {actual} {issue.get('unit') or ''}".rstrip() + "; " if actual is not None else "") + f"keputusan {decision_text}."), now)
     return {"evaluationId": eval_id}
 
 

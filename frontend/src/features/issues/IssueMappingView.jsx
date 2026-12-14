@@ -1,6 +1,7 @@
 import Pagination, { usePagination } from '@/components/ui/Pagination';
 import IssueKanbanBoard from '@/features/issues/IssueKanbanBoard';
 import IssueGroupDetail from '@/features/issues/IssueGroupDetail';
+import LocationDistribution from '@/features/issues/LocationDistribution';
 import { buildIssueSearchIndex, filterIssueList } from '@/lib/domain/issueFilters';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Download, Filter, Kanban, LayoutList, MapPin, PieChart, Plus, Search, X } from 'lucide-react';
@@ -9,6 +10,7 @@ import {
   ISSUE_STATUS,
   ROOT_CAUSES,
   SOURCE_TYPES,
+  CADENCE_OPTIONS,
   computeIssuePriority,
   computeIssueProgress,
   computeIssueScore,
@@ -30,6 +32,7 @@ import {
 } from '@/components/ui/Badge';
 
 const PRESET_KEY = 'momentum:issue-filter-presets';
+const HEATMAP_PREVIEW = 8;
 
 export default function IssueMappingView({
   state,
@@ -46,7 +49,9 @@ export default function IssueMappingView({
   const [sourceFilter, setSourceFilter] = useState(initialFilters.source || '');
   const [picFilter, setPicFilter] = useState(initialFilters.pic || '');
   const [prioFilter, setPrioFilter] = useState(initialFilters.priority || '');
+  const [cadenceFilter, setCadenceFilter] = useState(initialFilters.cadence ? String(initialFilters.cadence) : '');
   const [selectedGroup, setSelectedGroup] = useState(null);
+  const [heatmapExpanded, setHeatmapExpanded] = useState(false);
 
   const [boardReset, setBoardReset] = useState(0);
   const searchIndex = useMemo(() => buildIssueSearchIndex(state), [state.issues, state.actions, state.users]);
@@ -56,18 +61,18 @@ export default function IssueMappingView({
   const withAction = useMemo(() => new Set(state.actions.map((action) => action.issue)), [state.actions]);
   const attentionSummary = useMemo(() => summarizeIssueAttention(state, today), [state.issues, state.actions, today]);
   const baseFiltered = useMemo(() => filterIssueList(state, {
-    search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter,
-  }, { ignoreStatus: viewMode === 'kanban', index: searchIndex }), [state, searchIndex, search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, viewMode]);
+    search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter, cadence: cadenceFilter,
+  }, { ignoreStatus: viewMode === 'kanban', index: searchIndex }), [state, searchIndex, search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, cadenceFilter, viewMode]);
   const filteredIssues = useMemo(
     () => sortIssues(attention ? baseFiltered.filter((issue) => matchesIssueAttention(issue, attention, today, withAction)) : baseFiltered, sortMode),
     [baseFiltered, attention, today, withAction, sortMode]
   );
 
   const openFromList = (id) => onOpenIssue(id, filteredIssues.map((issue) => issue.id));
-  const filterKey = JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, attention, sortMode]);
+  const filterKey = JSON.stringify([search, statusFilter, categoryFilter, sourceFilter, picFilter, prioFilter, cadenceFilter, attention, sortMode]);
   const pagination = usePagination(filteredIssues, filterKey);
 
-  const hasFilters = Boolean(search || statusFilter || categoryFilter || sourceFilter || picFilter || prioFilter || attention);
+  const hasFilters = Boolean(search || statusFilter || categoryFilter || sourceFilter || picFilter || prioFilter || cadenceFilter || attention);
 
   const clearFilters = () => {
     setSearch('');
@@ -76,6 +81,7 @@ export default function IssueMappingView({
     setSourceFilter('');
     setPicFilter('');
     setPrioFilter('');
+    setCadenceFilter('');
     setAttention('');
     setSelectedGroup(null);
     setBoardReset((value) => value + 1);
@@ -94,7 +100,7 @@ export default function IssueMappingView({
     setPresets(next);
     try { window.localStorage.setItem(PRESET_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
   };
-  const currentFilters = { search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter, attention, sort: sortMode };
+  const currentFilters = { search, status: statusFilter, category: categoryFilter, source: sourceFilter, pic: picFilter, priority: prioFilter, cadence: cadenceFilter, attention, sort: sortMode };
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) return;
@@ -104,7 +110,7 @@ export default function IssueMappingView({
   };
   const applyPreset = ({ filters: f }) => {
     setSearch(f.search || ''); setStatusFilter(f.status || ''); setCategoryFilter(f.category || '');
-    setSourceFilter(f.source || ''); setPicFilter(f.pic || ''); setPrioFilter(f.priority || '');
+    setSourceFilter(f.source || ''); setPicFilter(f.pic || ''); setPrioFilter(f.priority || ''); setCadenceFilter(f.cadence ? String(f.cadence) : '');
     setAttention(f.attention || ''); setSortMode(ISSUE_SORTS[f.sort] ? f.sort : 'priority');
   };
 
@@ -128,7 +134,6 @@ export default function IssueMappingView({
     }
   };
 
-  const locations = Array.from(new Set(filteredIssues.map((issue) => issue.location)));
   const categories = Array.from(new Set([...ISSUE_CATEGORIES, ...filteredIssues.map((issue) => issue.category)]));
   const rootCauses = Array.from(new Set([...ROOT_CAUSES, ...filteredIssues.map((issue) => issue.rootCause).filter(Boolean)]));
   const groupIssues = selectedGroup ? filteredIssues.filter((issue) => issue[selectedGroup.field] === selectedGroup.value) : [];
@@ -188,12 +193,14 @@ export default function IssueMappingView({
               <PieChart className="h-3.5 w-3.5" /> Peta Sebaran
             </button>
           </div>
-          <button
-            onClick={onNewIssue}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-teal-700 transition"
-          >
-            <Plus className="h-4 w-4" /> Catat Issue
-          </button>
+          {onNewIssue && (
+            <button
+              onClick={onNewIssue}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-teal-700 transition"
+            >
+              <Plus className="h-4 w-4" /> Catat Issue
+            </button>
+          )}
         </div>
       </div>
 
@@ -321,14 +328,27 @@ export default function IssueMappingView({
             </select>
             <select
               aria-label="Filter prioritas"
-            value={prioFilter}
+              title="Prioritas = seberapa penting issue (dari skor Dampak & Urgensi)"
+              value={prioFilter}
               onChange={(e) => setPrioFilter(e.target.value)}
               className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
             >
-              <option value="">P1–P3</option>
-              <option value="P1">P1</option>
-              <option value="P2">P2</option>
-              <option value="P3">P3</option>
+              <option value="">Prioritas: P1–P3</option>
+              <option value="P1">P1 · Kritis</option>
+              <option value="P2">P2 · Penting</option>
+              <option value="P3">P3 · Bisa menunggu</option>
+            </select>
+            <select
+              aria-label="Filter ritme evaluasi"
+              title="Ritme evaluasi = seberapa sering issue ditinjau (Daily · Weekly · Biweekly)"
+              value={cadenceFilter}
+              onChange={(e) => setCadenceFilter(e.target.value)}
+              className="issue-filter-control rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700"
+            >
+              <option value="">Ritme: Semua</option>
+              {Object.entries(CADENCE_OPTIONS).map(([days, c]) => (
+                <option key={days} value={days}>{c.full}</option>
+              ))}
             </select>
         </div>
 
@@ -453,17 +473,7 @@ export default function IssueMappingView({
                 })}
               </div>
             </section>
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <h2 className="text-sm font-bold text-slate-900">Sebaran per Lokasi / Site Operasional</h2>
-              <p className="mb-4 mt-1 text-xs text-slate-500">Lihat daftar issue pada lokasi yang dipilih.</p>
-              <div className="space-y-2">
-                {locations.length === 0 && <p className="py-4 text-xs text-slate-500">Tidak ada lokasi sesuai filter.</p>}
-                {locations.map((location) => {
-                  const items = filteredIssues.filter((issue) => issue.location === location);
-                  return <button key={location} {...groupProps('location', location, location, 'Lokasi / Site', items.length)} className="w-full space-y-2 rounded-lg border border-slate-200 p-3 text-left hover:border-teal-500 hover:bg-teal-50 aria-expanded:border-teal-500 aria-expanded:bg-teal-50"><span className="flex items-start justify-between gap-3"><span className="text-xs font-semibold text-slate-700">{location}</span><span className="shrink-0 text-xs font-bold text-teal-700">{items.length} issue &rarr;</span></span><span className="block text-[11px] text-slate-500">P1: {items.filter((issue) => computeIssuePriority(issue) === 'P1').length} | Belum Closed: {items.filter((issue) => issue.status !== 'closed').length} | Closed: {items.filter((issue) => issue.status === 'closed').length}</span></button>;
-                })}
-              </div>
-            </section>
+            <LocationDistribution issues={filteredIssues} groupProps={groupProps} />
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <h2 className="text-sm font-bold text-slate-900">Peta Akar Masalah (Root Cause)</h2>
               <p className="mb-4 mt-1 text-xs text-slate-500">Klik akar masalah untuk menelusuri issue penyebabnya.</p>
@@ -490,9 +500,10 @@ export default function IssueMappingView({
             <h2 className="text-sm font-bold text-slate-900">Peta Panas: Lokasi × Sumber Temuan</h2>
             <p className="mb-4 mt-1 text-xs text-slate-500">Issue aktif (belum Closed). Lokasi yang hanya terpetakan dari satu sumber perlu dikonfirmasi lewat sumber lain agar tidak bias.</p>
             {coverage.length === 0 ? <p className="py-4 text-xs text-slate-500">Tidak ada issue aktif sesuai filter.</p> : (
-              <div className="overflow-x-auto">
+              <>
+              <div className={`overflow-x-auto ${heatmapExpanded ? 'max-h-[28rem] overflow-y-auto overscroll-contain' : ''}`}>
                 <table className="w-full border-collapse text-xs">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-white">
                     <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500">
                       <th className="py-2 pr-3">Lokasi</th>
                       {Object.entries(SOURCE_TYPES).map(([key, config]) => <th key={key} className="px-2 py-2 text-center">{config.label}</th>)}
@@ -500,7 +511,7 @@ export default function IssueMappingView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {coverage.map((row) => (
+                    {(heatmapExpanded ? coverage : coverage.slice(0, HEATMAP_PREVIEW)).map((row) => (
                       <tr key={row.location}>
                         <td className="py-2 pr-3 font-semibold text-slate-700">
                           {row.location}
@@ -517,6 +528,17 @@ export default function IssueMappingView({
                   </tbody>
                 </table>
               </div>
+              {coverage.length > HEATMAP_PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() => setHeatmapExpanded((v) => !v)}
+                  aria-expanded={heatmapExpanded}
+                  className="mt-2 w-full rounded-lg border border-dashed border-slate-300 py-1.5 text-xs font-semibold text-teal-700 hover:border-teal-500 hover:bg-teal-50"
+                >
+                  {heatmapExpanded ? `Ringkas ke ${HEATMAP_PREVIEW} lokasi teratas` : `Tampilkan semua lokasi (${coverage.length}) · ${coverage.length - HEATMAP_PREVIEW} lainnya`}
+                </button>
+              )}
+              </>
             )}
           </section>
           {selectedGroup && !suspended && <IssueGroupDetail group={selectedGroup} issues={groupIssues} filterKey={filterKey} state={state} today={today} onOpenIssue={(id) => onOpenIssue(id, groupIssues.map((issue) => issue.id))} onClose={closeGroup} />}

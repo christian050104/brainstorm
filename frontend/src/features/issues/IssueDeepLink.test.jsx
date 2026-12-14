@@ -34,3 +34,38 @@ describe('issue address', () => {
     expect(screen.getByRole('heading', { name: /Dashboard Monitoring/ })).toBeTruthy();
   });
 });
+
+describe('page history', () => {
+  it('shows "Kembali ke" after moving between pages and returns with it or the browser Back button', async () => {
+    render(<App initialWorkspace={createDemoSeed(today)} serverToday={today} />);
+    const user = userEvent.setup();
+    expect(screen.queryByRole('button', { name: /^Kembali ke/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));
+    await user.click(screen.getByRole('button', { name: /2 · Prioritas Action/ }));
+    expect(screen.getByRole('heading', { level: 1, name: /Matriks Prioritas/ })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Kembali ke Dashboard Tim' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Dashboard Monitoring/ })).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Kembali ke Tugas Saya' })).toBeTruthy();
+
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: /Dashboard Monitoring/ })).toBeNull());
+    expect(screen.queryByRole('button', { name: /^Kembali ke/ })).toBeNull();
+  });
+});
+
+describe('issue creation buttons', () => {
+  it('are shown to the OM and Koordinator only', () => {
+    const state = createDemoSeed(today);
+    const asUser = (id) => {
+      cleanup();
+      render(<App initialWorkspace={state} serverToday={today} currentUser={{ id, username: id }} />);
+      return screen.queryByRole('button', { name: /^Issue$/ });
+    };
+    expect(asUser('om-jolly')).toBeTruthy();
+    expect(asUser('koord-harry')).toBeTruthy();
+    expect(asUser('analyst-jhon')).toBeNull();
+    expect(asUser('sys-admin')).toBeNull();
+    expect(asUser('leader-apul')).toBeNull();
+  });
+});

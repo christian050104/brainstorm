@@ -143,13 +143,15 @@ export default function DashboardView({
             <ClipboardCheck className="h-4 w-4" />
             Evaluasi Berkala
           </button>
-          <button
-            onClick={onNewIssue}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-teal-700 transition"
-          >
-            <Plus className="h-4 w-4" />
-            Catat Issue Baru
-          </button>
+          {onNewIssue && (
+            <button
+              onClick={onNewIssue}
+              className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-teal-700 transition"
+            >
+              <Plus className="h-4 w-4" />
+              Catat Issue Baru
+            </button>
+          )}
         </div>
       </div>
 

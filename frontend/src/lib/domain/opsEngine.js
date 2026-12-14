@@ -407,7 +407,7 @@ export function issuesToCsv(state, issues, today = localDay()) {
     i.id, i.title, i.category, i.location, SOURCE_TYPES[i.sourceType]?.label || i.sourceType, i.rootCause || '',
     computeIssuePriority(i), computeIssueScore(i), ISSUE_STATUS[i.status]?.short || i.status,
     findUser(state.users, i.owner)?.name || '', findUser(state.users, i.reviewer)?.name || '',
-    i.due, issueAgeDays(i, today) ?? '', i.baseline, i.target, i.unit || '',
+    i.due, issueAgeDays(i, today) ?? '', i.baseline ?? '', i.target ?? '', i.unit || '',
     state.actions.filter((a) => a.issue === i.id).length,
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
@@ -428,18 +428,42 @@ export function getLatestEvaluation(state, issueId) {
   return getIssueEvaluations(state, issueId)[0] || null;
 }
 
+/** True when a value is a real number (null, undefined and '' are "not filled", not zero). */
+export function hasNumber(value) {
+  return value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
+}
+
+/**
+ * Indikator hasil terukur is optional. An issue is measured only when it has a numeric target and a direction;
+ * otherwise it closes on completed actions + evaluation evidence alone. Mirrors rules.has_measurable_target.
+ */
+export function hasMeasurableTarget(issue) {
+  return Boolean(issue) && hasNumber(issue.target) && ['up', 'down'].includes(issue.direction);
+}
+
+/** Direction implied by baseline → target, or '' when it cannot be inferred. */
+export function inferDirection(baseline, target) {
+  if (!hasNumber(baseline) || !hasNumber(target) || Number(baseline) === Number(target)) return '';
+  return Number(target) > Number(baseline) ? 'up' : 'down';
+}
+
 export function isTargetMet(issue, evaluation) {
-  if (!evaluation || evaluation.actual === '' || evaluation.actual == null || !Number.isFinite(Number(evaluation.actual))) return false;
+  if (!evaluation || !hasNumber(evaluation.actual) || !hasMeasurableTarget(issue)) return false;
   return issue.direction === 'up' ? Number(evaluation.actual) >= Number(issue.target) : Number(evaluation.actual) <= Number(issue.target);
 }
 
+/** 0–100, or null when the issue has no measurable target (show "—"). */
 export function computeOutcomeProgressPct(issue, latestEvaluation) {
-  if (!latestEvaluation || !Number.isFinite(Number(latestEvaluation.actual))) return 0;
+  if (!hasMeasurableTarget(issue)) return null;
+  if (!latestEvaluation || !hasNumber(latestEvaluation.actual)) return 0;
   if (isTargetMet(issue, latestEvaluation)) return 100;
-  const span = issue.direction === 'up' ? issue.target - issue.baseline : issue.baseline - issue.target;
-  if (span <= 0) return isTargetMet(issue, latestEvaluation) ? 100 : 0;
-  const gained =
-    issue.direction === 'up' ? latestEvaluation.actual - issue.baseline : issue.baseline - latestEvaluation.actual;
+  if (!hasNumber(issue.baseline)) return 0;
+  const baseline = Number(issue.baseline);
+  const target = Number(issue.target);
+  const actual = Number(latestEvaluation.actual);
+  const span = issue.direction === 'up' ? target - baseline : baseline - target;
+  if (span <= 0) return 0;
+  const gained = issue.direction === 'up' ? actual - baseline : baseline - actual;
   return Math.max(0, Math.min(99, Math.round((gained / span) * 100)));
 }
 
@@ -464,6 +488,7 @@ export function computeIssueProgress(state, issueId) {
     checklistPct,
     latestEval,
     outcomePct,
+    measurable: hasMeasurableTarget(issue),
     targetMet: issue ? isTargetMet(issue, latestEval) : false,
   };
 }
@@ -484,12 +509,51 @@ export function getClosingErrors(state, issueId) {
   if (!latestEval || !String(latestEval.evidence || '').trim()) {
     errors.push('Catat evaluasi hasil terbaru lengkap dengan bukti pengukuran.');
   }
-  if (latestEval && !isTargetMet(issue, latestEval)) {
+  if (latestEval && hasMeasurableTarget(issue) && !isTargetMet(issue, latestEval)) {
     errors.push(
-      `Aktual evaluasi (${latestEval.actual} ${issue.unit}) belum mencapai target (${issue.direction === 'up' ? '≥' : '≤'} ${issue.target} ${issue.unit}).`
+      `Aktual evaluasi (${hasNumber(latestEval.actual) ? latestEval.actual : '—'} ${issue.unit || ''}) belum mencapai target (${issue.direction === 'up' ? '≥' : '≤'} ${issue.target} ${issue.unit || ''}).`.replace(/ +\)/g, ')')
     );
   }
   return errors;
+}
+
+/**
+ * Who may create issues: the OM (assigns to anyone reporting directly to them) and Koordinator (SPV, assigns to their
+ * own team). The creator automatically becomes the close reviewer. Mirrors backend/app/domain/rules.py.
+ */
+export const ISSUE_CREATOR_ROLES = ['OM', 'SPV'];
+
+export function canCreateIssue(actor) {
+  return Boolean(actor) && ISSUE_CREATOR_ROLES.includes(actor.role);
+}
+
+/** Names listed in a free-text "melapor ke" field, e.g. "Harry Kurniawan R & Azhrina N" or "A / B". */
+export function reportsToNames(text) {
+  return String(text || '')
+    .split(/\s*(?:\/|&|,|\bdan\b)\s*/i)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Active, non-admin users whose "melapor ke" names this manager. */
+export function directReports(users, manager) {
+  if (!manager) return [];
+  const name = String(manager.name || '').trim().toLowerCase();
+  if (!name) return [];
+  return users.filter((u) => u.id !== manager.id && u.isActive !== false && u.role !== 'Admin' && reportsToNames(u.reportsTo).includes(name));
+}
+
+/** The manager plus everyone below them in the reporting line (Koordinator → TL/Support → …). */
+export function teamTree(users, manager) {
+  if (!manager) return [];
+  const seen = new Set([manager.id]);
+  const out = [manager];
+  for (let i = 0; i < out.length; i += 1) {
+    for (const u of directReports(users, out[i])) {
+      if (!seen.has(u.id)) { seen.add(u.id); out.push(u); }
+    }
+  }
+  return out;
 }
 
 export function canManageIssue(issue, actor) {
@@ -763,7 +827,9 @@ export function generateReminders(state, today = localDay()) {
         priority: prio,
         quadrant: CADENCE_OPTIONS[issue.cadence]?.label || 'Weekly',
         headline: `Evaluasi ${CADENCE_OPTIONS[issue.cadence]?.label}: ${issue.title}`,
-        detail: `Ukur aktual "${issue.metric}" terhadap target ${issue.direction === 'up' ? '≥' : '≤'} ${issue.target} ${issue.unit} dan putuskan langkah lanjut.`,
+        detail: hasMeasurableTarget(issue)
+          ? `Ukur aktual "${issue.metric || 'indikator hasil'}" terhadap target ${issue.direction === 'up' ? '≥' : '≤'} ${issue.target}${issue.unit ? ` ${issue.unit}` : ''} dan putuskan langkah lanjut.`
+          : 'Catat perkembangan & bukti hasil action, lalu putuskan langkah lanjut.',
       });
     }
 
@@ -896,7 +962,7 @@ export function validateWorkspaceState(candidate) {
   for (const i of candidate.issues) {
     if (!i.id || issueIds.has(i.id)) throw new Error('ID issue kosong atau duplikat.');
     issueIds.add(i.id);
-    for (const f of ['title', 'category', 'location', 'metric', 'unit', 'evidence', 'closeCriteria']) {
+    for (const f of ['title', 'category', 'location', 'evidence', 'closeCriteria']) {
       if (typeof i[f] !== 'string' || !i[f].trim()) throw new Error(`Field issue "${f}" wajib diisi.`);
     }
     if (!Object.hasOwn(ISSUE_STATUS, i.status)) throw new Error(`Status issue tidak valid: ${i.status}`);
@@ -904,13 +970,13 @@ export function validateWorkspaceState(candidate) {
       throw new Error(`PIC pemilik/pemeriksa pada ${i.id} tidak terdaftar.`);
     }
     if (i.owner === i.reviewer) throw new Error(`Pemilik dan pemeriksa ${i.id} harus berbeda.`);
-    if (!['up', 'down'].includes(i.direction) || ![1, 7, 14].includes(Number(i.cadence))) {
+    if (!['up', 'down', '', null, undefined].includes(i.direction) || ![1, 7, 14].includes(Number(i.cadence))) {
       throw new Error(`Arah target atau ritme evaluasi pada ${i.id} tidak valid.`);
     }
     if (!validDay(i.due) || !validDay(i.nextReview)) {
       throw new Error(`Format tanggal pada ${i.id} tidak valid.`);
     }
-    if (!Number.isFinite(Number(i.baseline)) || !Number.isFinite(Number(i.target))) {
+    if ([i.baseline, i.target].some((v) => v !== null && v !== undefined && v !== '' && !Number.isFinite(Number(v)))) {
       throw new Error(`Baseline/target pada ${i.id} harus berupa angka.`);
     }
   }
@@ -944,7 +1010,7 @@ export function validateWorkspaceState(candidate) {
   for (const e of candidate.evaluations) {
     if (evaluationIds.has(e.id)) throw new Error('ID evaluasi duplikat.');
     evaluationIds.add(e.id);
-    if (!e.id || !issueIds.has(e.issue) || !Number.isFinite(Number(e.actual)) || !validDay(e.nextReview)) {
+    if (!e.id || !issueIds.has(e.issue) || (e.actual !== null && e.actual !== undefined && e.actual !== '' && !Number.isFinite(Number(e.actual))) || !validDay(e.nextReview)) {
       throw new Error('Data evaluasi tidak valid.');
     }
   }

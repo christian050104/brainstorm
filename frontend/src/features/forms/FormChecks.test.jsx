@@ -6,24 +6,67 @@ import IssueModal from '@/features/issues/IssueFormModal';
 import ActionModal from '@/features/actions/ActionFormModal';
 import EvaluationModal from '@/features/evaluation/EvaluationFormModal';
 import { createDemoSeed } from '@/lib/domain/seedData';
-import { localDay } from '@/lib/domain/opsEngine';
+import { ISSUE_SCORE_SCALES, localDay } from '@/lib/domain/opsEngine';
 
 const today = localDay();
 
 describe('form modal checks', () => {
   afterEach(cleanup);
 
-  it('issue form rejects a target that contradicts the direction', async () => {
+  it('issue form derives the direction from baseline → target', async () => {
     const state = createDemoSeed(today);
     const issue = state.issues.find((i) => i.status !== 'closed');
     const actor = state.users.find((u) => u.id === issue.owner);
     const onSave = vi.fn();
     render(<IssueModal state={state} actor={actor} today={today} existingIssue={issue} onClose={vi.fn()} onSave={onSave} />);
-    fireEvent.change(screen.getByLabelText(/^Arah Pencapaian/), { target: { value: issue.direction === 'up' ? 'down' : 'up' } });
+    const flipped = issue.direction === 'up' ? Number(issue.baseline) - 1 : Number(issue.baseline) + 1;
+    fireEvent.change(screen.getByLabelText(/^Target/), { target: { value: String(flipped) } });
+    const direction = screen.getByLabelText(/^Arah Pencapaian/);
+    expect(direction.disabled).toBe(true);
+    expect(direction.value).toBe(issue.direction === 'up' ? 'down' : 'up');
     fireEvent.change(screen.getByLabelText(/^Alasan Perubahan/), { target: { value: 'uji' } });
-    fireEvent.submit(screen.getByLabelText(/^Alasan Perubahan/).closest('form'));
-    expect(await screen.findByText(/mengharuskan target lebih/)).toBeTruthy();
+    fireEvent.submit(direction.closest('form'));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ target: flipped, direction: issue.direction === 'up' ? 'down' : 'up' });
+  });
+
+  it('new issue: OM assigns only direct reports, is the reviewer, and the measurable indicator is optional', async () => {
+    const state = createDemoSeed(today);
+    const om = state.users.find((u) => u.id === 'om-jolly');
+    const onSave = vi.fn();
+    render(<IssueModal state={state} actor={om} today={today} onClose={vi.fn()} onSave={onSave} />);
+    const owner = screen.getByLabelText(/^Pelaksana Issue/);
+    const choices = [...owner.querySelectorAll('option')].filter((o) => o.value).map((o) => o.value).sort();
+    expect(choices).toEqual(['analyst-jhon', 'expert-tri', 'it-wawan', 'koord-azhrina', 'koord-harry']);
+    expect(screen.getByText('Jolly Fitrah Biltomi')).toBeTruthy(); // read-only reviewer = creator
+    for (const label of [/^Indikator Hasil/, /^Baseline/, /^Target/, /^Satuan/, /^Arah Pencapaian/]) {
+      expect(screen.getByLabelText(label).value).toBe('');
+      expect(screen.getByLabelText(label).required).toBe(false);
+    }
+
+    const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill(/^Judul Issue/, 'Uji pelaksana');
+    fill(/^Nama Tools/, 'Dashboard');
+    fill(/^Bukti Awal/, 'Kondisi awal');
+    fill(/^Syarat/, 'Roster terisi');
+    for (const k of ['impact', 'urgency', 'readiness', 'effort']) {
+      const select = screen.getAllByRole('combobox').find((el) => el.closest('label')?.textContent.startsWith(ISSUE_SCORE_SCALES[k].label));
+      fireEvent.change(select, { target: { value: '3' } });
+    }
+    fill(/^Pelaksana Issue/, 'koord-harry');
+    const form = owner.closest('form');
+
+    // A target without baseline cannot be judged without a direction.
+    fill(/^Target/, '60');
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Target tanpa baseline/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
+
+    // Everything about the indicator left empty is fine.
+    fill(/^Target/, '');
+    fireEvent.submit(form);
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ owner: 'koord-harry', metric: '', unit: '', baseline: null, target: null, direction: '' });
   });
 
   it('action form: new action cannot start as Selesai, blocker becomes required, past due is refused', async () => {
@@ -53,5 +96,17 @@ describe('form modal checks', () => {
     expect(screen.getByText(/Belum mencapai target \(progres 0%/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^Keputusan Tindak Lanjut/), { target: { value: 'request' } });
     expect(screen.getByText('Belum bisa diajukan close:')).toBeTruthy();
+  });
+  it('evaluation form: an issue without a measurable target needs no actual value', () => {
+    const state = createDemoSeed(today);
+    const base = state.issues.find((i) => i.status !== 'closed' && state.actions.some((a) => a.issue === i.id));
+    const issue = { ...base, metric: '', unit: '', baseline: null, target: null, direction: '' };
+    const next = { ...state, issues: state.issues.map((i) => (i.id === issue.id ? issue : i)) };
+    render(<EvaluationModal state={next} issue={issue} today={today} onClose={vi.fn()} onSave={vi.fn()} />);
+    expect(screen.getByText('Tanpa target terukur')).toBeTruthy();
+    expect(screen.getByLabelText(/^Hasil Aktual/).required).toBe(false);
+    fireEvent.change(screen.getByLabelText(/^Keputusan Tindak Lanjut/), { target: { value: 'request' } });
+    expect(screen.getByText('Belum bisa diajukan close:')).toBeTruthy();
+    expect(screen.queryByText(/belum mencapai target/i)).toBeNull();
   });
 });

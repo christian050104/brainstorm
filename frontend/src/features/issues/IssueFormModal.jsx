@@ -9,24 +9,32 @@ import {
   SOURCE_TYPES,
   computeIssuePriority,
   computeIssueScore,
+  directReports,
   findSimilarIssues,
+  findUser,
+  hasNumber,
+  inferDirection,
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
 
 export default function IssueModal({ state, actor, today, existingIssue = null, onClose, onSave, onDelete }) {
-  const assignableUsers = state.users.filter((u) => u.isActive !== false && u.role !== 'Admin');
-  const effectiveAssignable = assignableUsers.length ? assignableUsers : state.users;
-  const defaultOwner =
-    actor.role === 'Admin' ? effectiveAssignable[0]?.id || actor.id : actor.id;
-  const defaultReviewer =
-    effectiveAssignable.find((u) => ['OM', 'Management', 'SPV'].includes(u.role) && u.id !== defaultOwner)?.id ||
-    effectiveAssignable.find((u) => u.id !== defaultOwner)?.id ||
-    defaultOwner;
+  // The OM or Koordinator who creates the issue assigns it to someone on their own team and becomes the close
+  // reviewer automatically. On edit the original assigner (reviewer) stays and limits the executor choices.
+  const assigner = existingIssue ? state.users.find((u) => u.id === existingIssue.reviewer) || null : actor;
+  const team = directReports(state.users, assigner);
 
   const [form, setForm] = useState(() =>
     existingIssue
-      ? { ...existingIssue, reason: '' }
+      ? {
+          ...existingIssue,
+          metric: existingIssue.metric || '',
+          unit: existingIssue.unit || '',
+          baseline: hasNumber(existingIssue.baseline) ? existingIssue.baseline : '',
+          target: hasNumber(existingIssue.target) ? existingIssue.target : '',
+          direction: existingIssue.direction || '',
+          reason: '',
+        }
       : {
           title: '',
           category: ISSUE_CATEGORIES[0],
@@ -34,14 +42,14 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
           sourceType: 'data_tools',
           sourceDetail: '',
           rootCause: ROOT_CAUSES[0],
-          owner: defaultOwner,
-          reviewer: defaultReviewer,
+          owner: '',
+          reviewer: actor.id,
           evidence: '',
           metric: '',
-          unit: '%',
-          baseline: 0,
-          target: 100,
-          direction: 'up',
+          unit: '',
+          baseline: '',
+          target: '',
+          direction: '',
           due: shiftDay(today, 7),
           cadence: 7,
           nextReview: shiftDay(today, 7),
@@ -74,15 +82,11 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
     [state.issues, form.title, form.location, existingIssue?.id]
   );
 
-  const ownerOptions = state.users.filter(
-    (u) => (u.isActive !== false && u.role !== 'Admin') || u.id === form.owner
-  );
-  const reviewerCandidates = state.users.filter(
-    (u) =>
-      (['Management', 'OM', 'SPV'].includes(u.role) && u.isActive !== false) ||
-      u.id === form.reviewer
-  );
-  const effectiveReviewers = reviewerCandidates.length ? reviewerCandidates : ownerOptions;
+  // Keep a legacy executor (assigned before these rules) selectable so an unrelated edit does not force a change.
+  const currentOwner = form.owner && !team.some((u) => u.id === form.owner) ? state.users.find((u) => u.id === form.owner) : null;
+  const ownerOptions = currentOwner ? [currentOwner, ...team] : team;
+  const autoDirection = inferDirection(String(form.baseline ?? '').trim(), String(form.target ?? '').trim());
+  const reviewerName = existingIssue ? findUser(state.users, existingIssue.reviewer).name : actor.name;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -93,8 +97,6 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         ['location', 'Lokasi / Site'],
         ['sourceDetail', 'Detail sumber data/tools atau informan interview'],
         ['evidence', 'Bukti / kondisi masalah'],
-        ['metric', 'Indikator hasil'],
-        ['unit', 'Satuan indikator'],
         ['closeCriteria', 'Syarat close'],
       ];
       for (const [k, label] of requiredStrings) {
@@ -115,23 +117,26 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       if (!existingIssue && form.nextReview < today) {
         throw new Error('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
       }
-      if (form.owner === form.reviewer && state.users.length > 1) {
-        throw new Error('Pemilik issue dan pemeriksa close harus orang yang berbeda agar verifikasi objektif.');
+      if (!form.owner) {
+        throw new Error('Pilih pelaksana issue dari tim Anda.');
       }
-      const baseline = Number(form.baseline);
-      const target = Number(form.target);
-      if (!Number.isFinite(baseline) || !Number.isFinite(target)) {
-        throw new Error('Baseline dan Target harus berupa angka.');
+      // Indikator hasil terukur is optional. When baseline and target are both filled the direction follows from them.
+      const baselineText = String(form.baseline ?? '').trim();
+      const targetText = String(form.target ?? '').trim();
+      if ((baselineText && !hasNumber(baselineText)) || (targetText && !hasNumber(targetText))) {
+        throw new Error('Baseline dan Target harus berupa angka (atau dikosongkan).');
       }
-      if (baseline === target) {
-        throw new Error('Baseline dan target tidak boleh sama — tentukan angka target yang ingin dicapai.');
-      }
-      if (form.direction === 'up' ? target < baseline : target > baseline) {
-        throw new Error(
-          form.direction === 'up'
-            ? 'Arah "Naik" mengharuskan target lebih besar dari baseline.'
-            : 'Arah "Turun" mengharuskan target lebih kecil dari baseline.'
-        );
+      const baseline = baselineText ? Number(baselineText) : null;
+      const target = targetText ? Number(targetText) : null;
+      let direction = form.direction || '';
+      if (baseline !== null && target !== null) {
+        if (baseline === target) {
+          throw new Error('Baseline dan target tidak boleh sama — tentukan angka target yang ingin dicapai, atau kosongkan target.');
+        }
+        // The direction select is locked to what baseline → target implies, so a stale earlier choice is replaced.
+        direction = inferDirection(baseline, target);
+      } else if (target !== null && !direction) {
+        throw new Error('Target tanpa baseline: pilih Arah Pencapaian Target (Naik atau Turun) agar target bisa dinilai.');
       }
       if (existingIssue && !String(form.reason || '').trim()) {
         throw new Error('Isi alasan perubahan issue/target agar tercatat di riwayat audit.');
@@ -146,13 +151,12 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         sourceDetail: form.sourceDetail.trim(),
         rootCause: form.rootCause,
         owner: form.owner,
-        reviewer: form.reviewer,
         evidence: form.evidence.trim(),
-        metric: form.metric.trim(),
-        unit: form.unit.trim(),
+        metric: String(form.metric || '').trim(),
+        unit: String(form.unit || '').trim(),
         baseline,
         target,
-        direction: form.direction,
+        direction,
         due: form.due,
         cadence: Number(form.cadence),
         nextReview: form.nextReview,
@@ -172,7 +176,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
   return (
     <ConfirmationModal
       title={existingIssue ? `Ubah Pemetaan Issue (${existingIssue.id})` : 'Catat & Petakan Issue Operasional Baru'}
-      subtitle="Mulai dari sumber temuan data/interview, akar masalah, hingga target indikator terukur"
+      subtitle="Mulai dari sumber temuan data/interview, akar masalah, hingga target indikator terukur (opsional)"
       onClose={onClose}
       maxWidth="max-w-3xl"
     >
@@ -284,34 +288,36 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block font-semibold text-slate-700">
-              Pemilik Issue (Penanggung Jawab Utama) *
+              Pelaksana Issue (Penanggung Jawab Eksekusi) *
               <select
                 value={form.owner}
                 onChange={(e) => setField('owner', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                required
               >
+                <option value="" disabled>
+                  {team.length ? 'Pilih pelaksana dari tim…' : 'Belum ada bawahan langsung'}
+                </option>
                 {ownerOptions.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name} — {u.title || u.role}
                   </option>
                 ))}
               </select>
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                Hanya bawahan langsung {assigner?.name || 'pembuat issue'}. Koordinator dapat membuat issue turunan untuk timnya.
+              </span>
             </label>
 
-            <label className="block font-semibold text-slate-700">
-              Pemeriksa Close (SPV / OM Berbeda) *
-              <select
-                value={form.reviewer}
-                onChange={(e) => setField('reviewer', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {effectiveReviewers.map((u) => (
-                  <option key={u.id} value={u.id} disabled={u.id === form.owner}>
-                    {u.name} — {u.title || u.role}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="block font-semibold text-slate-700">
+              Pemeriksa Close
+              <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-700">
+                {reviewerName}
+              </div>
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                Otomatis: {existingIssue ? 'pembuat issue ini' : 'Anda sebagai pembuat issue'} yang memverifikasi close.
+              </span>
+            </div>
           </div>
 
           <label className="block font-semibold text-slate-700">
@@ -326,50 +332,52 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
             />
           </label>
 
-          {/* Quantitative Baseline -> Target */}
+          {/* Quantitative Baseline -> Target (optional) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+            <p className="col-span-2 sm:col-span-5 text-[11px] text-slate-500">
+              <span className="font-bold text-slate-700">Opsional.</span> Isi jika hasil issue bisa diukur dengan angka. Jika dikosongkan,
+              issue dinilai dari penyelesaian action &amp; bukti evaluasi saja.
+            </p>
             <label className="col-span-2 block font-semibold text-slate-700">
-              Indikator Hasil Terukur *
+              Indikator Hasil Terukur
               <input
                 type="text"
                 value={form.metric}
                 onChange={(e) => setField('metric', e.target.value)}
                 placeholder="Misal: Agent aktif / % PTP"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
               />
             </label>
             <label className="block font-semibold text-slate-700">
-              Baseline *
+              Baseline
               <input
                 type="number"
                 step="any"
                 value={form.baseline}
                 onChange={(e) => setField('baseline', e.target.value)}
+                placeholder="0"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
               />
             </label>
             <label className="block font-semibold text-slate-700">
-              Target *
+              Target
               <input
                 type="number"
                 step="any"
                 value={form.target}
                 onChange={(e) => setField('target', e.target.value)}
+                placeholder="100"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
               />
             </label>
             <label className="block font-semibold text-slate-700">
-              Satuan *
+              Satuan
               <input
                 type="text"
                 value={form.unit}
                 onChange={(e) => setField('unit', e.target.value)}
                 placeholder="orang / % / jam"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
               />
             </label>
           </div>
@@ -378,15 +386,23 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
             <label className="block font-semibold text-slate-700">
               Arah Pencapaian Target
               <select
-                value={form.direction}
+                value={autoDirection || form.direction}
                 onChange={(e) => setField('direction', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                disabled={Boolean(autoDirection)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-50 disabled:text-slate-600"
               >
+                <option value="">— Tidak ditentukan —</option>
                 <option value="up">Naik · Minimal (≥ Target)</option>
                 <option value="down">Turun · Maksimal (≤ Target)</option>
               </select>
               <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                {form.direction === 'up' ? 'Baik jika angka makin besar.' : 'Baik jika angka makin kecil.'}
+                {autoDirection
+                  ? `Otomatis dari baseline → target: ${autoDirection === 'up' ? 'baik jika angka makin besar' : 'baik jika angka makin kecil'}.`
+                  : form.direction === 'up'
+                    ? 'Baik jika angka makin besar.'
+                    : form.direction === 'down'
+                      ? 'Baik jika angka makin kecil.'
+                      : 'Opsional. Terisi otomatis jika baseline & target diisi.'}
               </span>
             </label>
 

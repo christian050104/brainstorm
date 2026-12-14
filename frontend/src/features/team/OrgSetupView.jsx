@@ -87,9 +87,8 @@ export default function OrgSetupView({
     return matched;
   };
 
-  // 1. Management & OM Spine (VP first, Manager Segment 3, then OM)
+  // 1. Top of the structure: the Operation Manager (the system's scope ends at the OM).
   const managementSpine = [
-    ...takeMatching((u) => u.id === 'mgmt-astri'),
     ...takeMatching((u) => u.role === 'Management'),
     ...takeMatching((u) => u.role === 'OM'),
   ];
@@ -212,10 +211,10 @@ export default function OrgSetupView({
       {/* Main Dynamic Org Chart */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-center">
-          {/* Center Spine: VP -> Manager Segment 3 -> Operation Manager */}
+          {/* Center Spine: Operation Manager */}
           <div className="lg:col-span-7 space-y-2.5 max-w-md mx-auto w-full">
             <div className="text-[11px] font-bold uppercase tracking-wider text-center text-slate-400">
-              Steering &amp; Operation Management
+              Operation Management
             </div>
             {managementSpine.map((person, idx) => (
               <React.Fragment key={person.id}>

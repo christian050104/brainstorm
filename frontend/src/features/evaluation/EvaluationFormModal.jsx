@@ -6,6 +6,8 @@ import {
   computeOutcomeProgressPct,
   getClosingErrors,
   getLatestEvaluation,
+  hasMeasurableTarget,
+  hasNumber,
   isTargetMet,
   shiftDay,
   validDay,
@@ -21,15 +23,19 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Issues without an indikator hasil terukur are evaluated on evidence only, so the actual value is optional there.
+  const measurable = hasMeasurableTarget(issue);
   const numericActual = Number(actual);
   const hasActual = actual !== '' && Number.isFinite(numericActual);
+  const actualValue = hasActual ? numericActual : null;
+  const unit = issue.unit ? ` ${issue.unit}` : '';
   const previewMet = hasActual ? isTargetMet(issue, { actual: numericActual }) : false;
   const previewPct = hasActual ? computeOutcomeProgressPct(issue, { actual: numericActual }) : 0;
   const lastEval = useMemo(() => getLatestEvaluation(state, issue.id), [state, issue.id]);
 
   // What would still block "Ajukan Verifikasi Close" if it were chosen right now (shown live, not only on submit).
   const closeBlockers = useMemo(() => {
-    if (!hasActual) return [];
+    if (measurable && !hasActual) return [];
     const candidate = {
       ...state,
       evaluations: [
@@ -37,7 +43,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
         {
           id: 'EVA-TEMP',
           issue: issue.id,
-          actual: numericActual,
+          actual: actualValue,
           evidence: evidence.trim() || '-',
           observation: observation.trim(),
           decision: 'request',
@@ -47,13 +53,14 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
       ],
     };
     return getClosingErrors(candidate, issue.id);
-  }, [state, issue.id, hasActual, numericActual, evidence, observation, nextReview]);
+  }, [state, issue.id, measurable, hasActual, actualValue, evidence, observation, nextReview]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      if (!hasActual) throw new Error('Nilai aktual indikator harus diisi dengan angka yang valid.');
+      if (measurable && !hasActual) throw new Error('Nilai aktual indikator harus diisi dengan angka yang valid.');
+      if (actual !== '' && !hasActual) throw new Error('Nilai aktual harus berupa angka (atau dikosongkan).');
       if (!validDay(nextReview) || nextReview <= today) {
         throw new Error('Jadwal evaluasi berikutnya harus setelah hari ini.');
       }
@@ -65,7 +72,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
         const simulatedEval = {
           id: 'EVA-TEMP',
           issue: issue.id,
-          actual: numericActual,
+          actual: actualValue,
           evidence: evidence.trim(),
           observation: observation.trim(),
           decision: 'request',
@@ -84,7 +91,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
 
       setSaving(true);
       await onSave({
-        actual: numericActual,
+        actual: actualValue,
         nextReview,
         observation: observation.trim(),
         evidence: evidence.trim(),
@@ -106,17 +113,30 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
       <form onSubmit={handleSubmit}>
         <div className="p-6 space-y-4 text-xs">
           <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-indigo-950">
-            <div className="font-bold">{issue.metric}</div>
-            <div className="mt-1">
-              Baseline Awal: <strong>{issue.baseline} {issue.unit}</strong> → Target:{' '}
-              <strong>
-                {issue.direction === 'up' ? 'Minimal ≥' : 'Maksimal ≤'} {issue.target} {issue.unit}
-              </strong>
-            </div>
+            {measurable ? (
+              <>
+                <div className="font-bold">{issue.metric || 'Indikator hasil'}</div>
+                <div className="mt-1">
+                  Baseline Awal: <strong>{hasNumber(issue.baseline) ? `${issue.baseline}${unit}` : '—'}</strong> → Target:{' '}
+                  <strong>
+                    {issue.direction === 'up' ? 'Minimal ≥' : 'Maksimal ≤'} {issue.target}{unit}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-bold">{issue.metric || 'Tanpa target terukur'}</div>
+                <div className="mt-1">
+                  Issue ini tidak memakai target angka. Close dinilai dari penyelesaian action &amp; checklist serta bukti evaluasi.
+                </div>
+              </>
+            )}
             {lastEval && (
               <div className="mt-2 border-t border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
-                Evaluasi terakhir ({String(lastEval.createdAt).slice(0, 10)}): aktual{' '}
-                <strong>{lastEval.actual} {issue.unit}</strong>
+                Evaluasi terakhir ({String(lastEval.createdAt).slice(0, 10)})
+                {hasNumber(lastEval.actual) ? (
+                  <>: aktual <strong>{lastEval.actual}{unit}</strong></>
+                ) : ''}
                 {lastEval.observation ? ` — ${lastEval.observation.length > 90 ? `${lastEval.observation.slice(0, 90)}…` : lastEval.observation}` : ''}
               </div>
             )}
@@ -130,17 +150,17 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block font-semibold text-slate-700">
-              Hasil Aktual Saat Ini ({issue.unit}) *
+              {measurable ? `Hasil Aktual Saat Ini${issue.unit ? ` (${issue.unit})` : ''} *` : `Hasil Aktual${issue.unit ? ` (${issue.unit})` : ''} — opsional`}
               <input
                 type="number"
                 step="any"
                 value={actual}
                 onChange={(e) => setActual(e.target.value)}
-                placeholder={`Angka dalam ${issue.unit}...`}
+                placeholder={issue.unit ? `Angka dalam ${issue.unit}...` : 'Angka hasil (jika ada)...'}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900"
-                required
+                required={measurable}
               />
-              {hasActual && (
+              {measurable && hasActual && (
                 <span
                   className={`mt-1 inline-block text-[11px] font-bold ${
                     previewMet ? 'text-emerald-700' : 'text-amber-700'
@@ -211,9 +231,11 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
             >
               <option value="continue">Lanjutkan Action (Masih berjalan sesuai jalur)</option>
               <option value="change">Revisi / Tambah Action Baru (Dampak belum optimal)</option>
-              <option value="request">Ajukan Verifikasi Close (Checklist 100% &amp; Target Tercapai)</option>
+              <option value="request">
+                {measurable ? 'Ajukan Verifikasi Close (Checklist 100% & Target Tercapai)' : 'Ajukan Verifikasi Close (Checklist 100% & Bukti Lengkap)'}
+              </option>
             </select>
-            {decision === 'request' && hasActual && (
+            {decision === 'request' && (hasActual || !measurable) && (
               closeBlockers.length ? (
                 <div role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 font-normal text-amber-900">
                   <p className="font-bold">Belum bisa diajukan close:</p>

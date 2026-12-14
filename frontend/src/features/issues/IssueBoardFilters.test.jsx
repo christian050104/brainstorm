@@ -47,7 +47,7 @@ describe('combined board filters', () => {
   });
   it('resets search, global filters and board options together', async () => {
     const { user } = await setup();
-    for (const [label, value] of [['Filter sumber temuan', 'data_tools'], ['Filter prioritas', 'P1'], ['Filter PIC', 'om-jolly'], ['Filter kategori', 'Data & Tools']]) await user.selectOptions(screen.getByLabelText(label), value);
+    for (const [label, value] of [['Filter sumber temuan', 'data_tools'], ['Filter prioritas', 'P1'], ['Filter ritme evaluasi', '7'], ['Filter PIC', 'om-jolly'], ['Filter kategori', 'Data & Tools']]) await user.selectOptions(screen.getByLabelText(label), value);
     await user.click(screen.getByRole('checkbox', { name: /Hanya terlambat/ }));
     await user.selectOptions(screen.getByLabelText('Urutkan papan'), 'updated');
     await user.selectOptions(screen.getByLabelText('Kartu per halaman kolom'), '4');
@@ -56,7 +56,7 @@ describe('combined board filters', () => {
     expect(summary().textContent).toContain('0 hasil');
     await user.click(screen.getByRole('button', { name: 'Reset semua filter' }));
     expect(summary().textContent).toContain('60 hasil dari 60 issue');
-    for (const label of ['Cari issue', 'Filter sumber temuan', 'Filter prioritas', 'Filter PIC', 'Filter kategori']) expect(screen.getByLabelText(label).value).toBe('');
+    for (const label of ['Cari issue', 'Filter sumber temuan', 'Filter prioritas', 'Filter ritme evaluasi', 'Filter PIC', 'Filter kategori']) expect(screen.getByLabelText(label).value).toBe('');
     expect(screen.getByRole('checkbox', { name: /Hanya terlambat/ }).checked).toBe(false);
     expect(screen.getByLabelText('Urutkan papan').value).toBe('priority');
     expect(screen.getByLabelText('Kartu per halaman kolom').value).toBe('8');

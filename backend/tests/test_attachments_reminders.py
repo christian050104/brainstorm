@@ -28,7 +28,8 @@ def upload(client, issue_id, eval_id, name, data):
     )
 
 
-def _issue_with_evaluation(owner_client):
+def _issue_with_evaluation(owner_client, creator_client):
+    """The OM (creator_client) assigns the issue to Koordinator Harry (owner_client), who records the evaluation."""
     fields = {
         "title": "Bukti lampiran: kepatuhan visit lokasi B",
         "category": "SDM & Kapasitas",
@@ -37,7 +38,6 @@ def _issue_with_evaluation(owner_client):
         "sourceDetail": "Dashboard visit",
         "rootCause": "Kapasitas / Pemenuhan SDM",
         "owner": "koord-harry",
-        "reviewer": "om-jolly",
         "evidence": "Visit 70%",
         "metric": "Kepatuhan visit",
         "unit": "%",
@@ -53,7 +53,7 @@ def _issue_with_evaluation(owner_client):
         "effort": 2,
         "closeCriteria": "Visit >= 90% dua minggu",
     }
-    res = cmd(owner_client, "issue.save", fields=fields)
+    res = cmd(creator_client, "issue.save", fields=fields)
     assert res.status_code == 200, res.text
     issue_id = res.json()["result"]["issueId"]
     res = cmd(
@@ -75,7 +75,7 @@ def _issue_with_evaluation(owner_client):
 
 def test_evidence_upload_download_and_permissions(login):
     harry, tri = login("harry"), login("tri")
-    issue_id, eval_id = _issue_with_evaluation(harry)
+    issue_id, eval_id = _issue_with_evaluation(harry, login("jolly"))
 
     ok = upload(harry, issue_id, eval_id, "rekap visit.png", PNG)
     assert ok.status_code == 200, ok.text
@@ -122,7 +122,7 @@ def test_evidence_upload_download_and_permissions(login):
 
 def test_deleting_issue_removes_its_evidence_files(login):
     harry, jhon = login("harry"), login("jhon")
-    issue_id, eval_id = _issue_with_evaluation(harry)
+    issue_id, eval_id = _issue_with_evaluation(harry, login("jolly"))
     att = upload(harry, issue_id, eval_id, "notulen.pdf", PDF).json()["attachment"]
     stored = next(upload_dir().rglob(f"{att['id']}.pdf"))
 
@@ -336,3 +336,12 @@ def test_ai_assistant_needs_login_key_and_sends_only_scoped_data(login, monkeypa
 
     empty = jolly.post("/api/ai/assistant", json={"messages": [{"role": "assistant", "text": "x"}]})
     assert empty.status_code == 400
+
+
+def test_revoke_all_sessions_forces_everyone_to_log_in_again(login):
+    from backend.app.services.auth_service import revoke_all_sessions
+
+    client = login("jhon")
+    assert client.get("/api/workspace").status_code == 200
+    assert revoke_all_sessions() >= 1
+    assert client.get("/api/workspace").status_code == 401

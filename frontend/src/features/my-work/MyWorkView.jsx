@@ -174,9 +174,11 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
           <button type="button" onClick={onOpenChecklist} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
             <ListChecks size={15} /> Checklist saya ({openChecks} tersisa)
           </button>
-          <button type="button" onClick={onNewIssue} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700">
-            + Laporkan issue baru
-          </button>
+          {onNewIssue && (
+            <button type="button" onClick={onNewIssue} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700">
+              + Buat issue baru
+            </button>
+          )}
         </div>
       </header>
 

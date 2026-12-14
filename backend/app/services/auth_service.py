@@ -145,6 +145,13 @@ def get_session_user(raw_token: str | None, settings: DbSettings | None = None) 
             }
 
 
+def revoke_all_sessions(settings: DbSettings | None = None) -> int:
+    """Log everyone out. Called by the launcher on every system start, so a restart forces a fresh login."""
+    with db_transaction(settings) as conn:
+        with conn.cursor() as cur:
+            return cur.execute("DELETE FROM auth_sessions")
+
+
 def revoke_session(raw_token: str | None, settings: DbSettings | None = None) -> None:
     if not raw_token:
         return

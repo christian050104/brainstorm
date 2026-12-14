@@ -186,8 +186,10 @@ def generate_reminders(ws: dict[str, Any], today: str) -> list[dict[str, Any]]:
                 "quadrant": cadence_label or "Weekly",
                 "headline": f"Evaluasi {cadence_label or ''}: {issue['title']}",
                 "detail": (
-                    f'Ukur aktual "{issue.get("metric")}" terhadap target {sign} {_fmt_num(issue.get("target"))} '
-                    f"{issue.get('unit')} dan putuskan langkah lanjut."
+                    f'Ukur aktual "{issue.get("metric") or "indikator hasil"}" terhadap target {sign} {_fmt_num(issue.get("target"))} '
+                    f"{issue.get('unit') or ''}".rstrip() + " dan putuskan langkah lanjut."
+                    if issue.get("target") not in (None, "") and issue.get("direction") in ("up", "down")
+                    else "Catat perkembangan & bukti hasil action, lalu putuskan langkah lanjut."
                 ),
             })
 
