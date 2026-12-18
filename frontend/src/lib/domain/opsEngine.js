@@ -134,6 +134,24 @@ export const ROOT_CAUSES = [
 export const ISSUE_REGIONS = ['AREA 1', 'SUMBAGUT', 'SUMBAGTENG', 'SUMBAGSEL'];
 export const ISSUE_CHANNELS = ['CTB Household', 'SVP', 'OBC Dunning (C3MR)', 'Mobile Visitor', 'Lainnya'];
 
+/**
+ * Kanal untuk form issue: daftar dasar + kanal unit lapangan (Leader / Agent) yang dipakai di akun tim.
+ * Kanal baru yang dibuat Admin di Manajemen Akun langsung bisa dipilih.
+ */
+export function issueChannelOptions(users = []) {
+  const base = ISSUE_CHANNELS.filter((c) => c !== 'Lainnya');
+  const known = (c) => base.some((b) => b.toLowerCase().startsWith(c.toLowerCase()));
+  const extra = [];
+  for (const u of users) {
+    if (u.isActive === false || !['TL', 'Agent'].includes(u.role)) continue;
+    for (const part of String(u.channel || '').split(/\s*&\s*/)) {
+      const c = part.trim();
+      if (c && !known(c) && !extra.some((e) => e.toLowerCase() === c.toLowerCase())) extra.push(c);
+    }
+  }
+  return [...base, ...extra.sort((a, b) => a.localeCompare(b)), 'Lainnya'];
+}
+
 export function composeIssueLocation({ region, branch, channel } = {}) {
   return [region, branch, channel].map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
 }

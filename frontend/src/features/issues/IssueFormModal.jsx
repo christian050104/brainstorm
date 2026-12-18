@@ -4,7 +4,7 @@ import DeleteWithReason from '@/components/ui/DeleteWithReason';
 import {
   CADENCE_OPTIONS,
   ISSUE_CATEGORIES,
-  ISSUE_CHANNELS,
+  issueChannelOptions,
   ISSUE_REGIONS,
   ISSUE_SCORE_SCALES,
   ROOT_CAUSES,
@@ -144,6 +144,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
   const structuredLocation = composeIssueLocation(form);
   const location = structuredLocation || (existingIssue && !existingIssue.region && !existingIssue.branch ? existingIssue.location : '');
   const branches = useMemo(() => knownBranches(kpi), [kpi]);
+  const channels = useMemo(() => issueChannelOptions(state.users), [state.users]);
 
   const linked = form.kpiKey ? findKpi(kpi, form.kpiKey) : null;
   const scopes = form.kpiKey ? scopeOptions(kpi, form.kpiKey) : [];
@@ -409,7 +410,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
                   Kanal / unit kerja *
                   <select value={form.channel} onChange={(e) => setField('channel', e.target.value)} className={inputCls}>
                     <option value="">— Pilih kanal —</option>
-                    {ISSUE_CHANNELS.map((c) => (
+                    {(form.channel && !channels.includes(form.channel) ? [form.channel, ...channels] : channels).map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>

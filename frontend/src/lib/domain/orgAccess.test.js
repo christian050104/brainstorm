@@ -37,3 +37,15 @@ describe('org access', () => {
     expect(structureChangeImpact(state, 'harry', { role: 'TL', managerIds: ['om'] })[0]).toContain('tidak bisa lagi membuat issue');
   });
 });
+
+describe('issue channels', () => {
+  it('adds field units from team accounts, keeping Lainnya last', async () => {
+    const { issueChannelOptions } = await import('@/lib/domain/opsEngine');
+    const opts = issueChannelOptions([
+      { role: 'TL', channel: 'OBC Dunning' },
+      { role: 'TL', channel: 'Telesales & CTB Household' },
+      { role: 'SPV', channel: 'Unit Rahasia' },
+    ]);
+    expect(opts).toEqual(['CTB Household', 'SVP', 'OBC Dunning (C3MR)', 'Mobile Visitor', 'Telesales', 'Lainnya']);
+  });
+});

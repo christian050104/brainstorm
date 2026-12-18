@@ -279,8 +279,10 @@ describe('Momentum Operational Improvement Engine', () => {
     );
     expect(orgHtml).toContain('Jolly Fitrah Biltomi');
     expect(orgHtml).toContain('Jhon');
-    expect(orgHtml).toContain('CTB Household');
-    expect(orgHtml).toContain('Mobile Visitor');
+    // The chart follows reporting lines: one column per Koordinator, Leaders under their manager.
+    expect(orgHtml).toMatch(/Tim (?:<!-- -->)?Harry Kurniawan R/);
+    expect(orgHtml).toMatch(/Tim (?:<!-- -->)?Azhrina N/);
+    expect(orgHtml).toContain('Juga melapor ke');
 
     const cadenceHtml = renderToString(
       React.createElement(CadenceEvaluationView, {
