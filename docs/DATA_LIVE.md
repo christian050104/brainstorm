@@ -141,3 +141,19 @@ Usulan paling aman, menunggu persetujuan pemilik DB:
 10. Perlu ambang peringatan otomatis (mis. RR branch turun > 5% seminggu)? Berapa angkanya dan dikirim ke siapa?
 11. Koordinator hanya melihat KPI wilayahnya sendiri?
 12. Target waktu dan prioritas fitur.
+
+## Buat issue langsung dari Data Live
+
+Di halaman **Data Operasional Live**, pilih KPI. Di tabel per region & branch, tombol **+ Issue** (atau **+ Buat issue (seluruh area)**) membuka form issue yang sudah terisi:
+
+- judul, KPI + cakupan, baseline (nilai sekarang) dan target resmi
+- lokasi (region/branch dari cakupan; kanal otomatis untuk Mobile & C3MR)
+- sumber "Momentum Ops Data Live · <sistem> · <KPI>"
+- bukti awal (nilai sekarang, bulan lalu s/d tanggal setara, selisih ke target) dan usulan syarat close
+
+Form issue (v2):
+
+- Lokasi dipilih terstruktur: **Region · Branch (opsional) · Kanal**. Kolom `location` tetap berisi teks gabungannya, dan `region`/`branch`/`channel` disimpan terpisah (migrasi 010).
+- Kategori & akar masalah tidak punya default dan wajib dipilih. Akar masalah sekarang mencakup penyebab funnel collection (kontak, closing, data pelanggan, kemampuan bayar).
+- Prioritas cukup dari **Dampak + Urgensi**. Kesiapan & usaha opsional ("Belum dinilai").
+- Tenggat cepat: akhir periode PraNPC (tgl 5) atau akhir bulan.

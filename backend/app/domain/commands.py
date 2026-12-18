@@ -213,8 +213,16 @@ def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any], reviewer: s
     if cadence not in (1, 7, 14):
         raise ApiError("Ritme evaluasi harus Daily, Weekly, atau Biweekly.", 400, field="cadence")
     fields["cadence"] = cadence
-    for key, label in (("impact", "dampak"), ("urgency", "urgensi"), ("readiness", "kesiapan"), ("effort", "usaha")):
+    for key, label in (("impact", "dampak"), ("urgency", "urgensi")):
         fields[key] = _score(payload, key, label)
+    # Kesiapan & usaha opsional: kosong = belum dinilai.
+    for key, label in (("readiness", "kesiapan"), ("effort", "usaha")):
+        raw_score = payload.get(key)
+        empty = raw_score is None or (isinstance(raw_score, str) and not raw_score.strip())
+        fields[key] = None if empty else _score(payload, key, label)
+    # Lokasi terstruktur (opsional); "location" tetap teks gabungan yang wajib.
+    for key, label in (("region", "Region"), ("branch", "Branch"), ("channel", "Kanal")):
+        fields[key] = _text(payload, key, required=False, label=label, max_len=80) or None
     return fields
 
 
@@ -263,7 +271,12 @@ def cmd_issue_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str,
         ws,
         new_id,
         actor,
-        f"Issue baru dipetakan ({fields['location']}); baseline {fields['baseline']} {fields['unit']} → target {fields['target']} {fields['unit']}.",
+        f"Issue baru dipetakan ({fields['location']})"
+        + (
+            f"; baseline {fields['baseline']} {fields['unit']} → target {fields['target']} {fields['unit']}."
+            if fields["target"] is not None
+            else "; tanpa target terukur."
+        ),
         now,
     )
     return {"issueId": new_id}

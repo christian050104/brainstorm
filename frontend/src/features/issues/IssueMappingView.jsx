@@ -13,7 +13,6 @@ import {
   CADENCE_OPTIONS,
   computeIssuePriority,
   computeIssueProgress,
-  computeIssueScore,
   findUser,
   ISSUE_SORTS,
   issueAgeDays,
@@ -420,9 +419,9 @@ export default function IssueMappingView({
                           <div className="mt-0.5 text-[11px] text-slate-500">Akar: {issue.rootCause || '—'}</div>
                         </td>
                         <td className="py-3.5 px-2 align-top whitespace-nowrap">
-                          <PriorityBadge issue={issue} showScore scoreValue={computeIssueScore(issue)} />
+                          <PriorityBadge issue={issue} />
                           <div className="mt-1 text-[10px] text-slate-500">
-                            I:{issue.impact} · U:{issue.urgency} · E:{issue.effort}
+                            Dampak {issue.impact} · Urgensi {issue.urgency}
                           </div>
                         </td>
                         <td className="py-3.5 px-2 align-top whitespace-nowrap">

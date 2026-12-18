@@ -31,7 +31,6 @@ import {
   canEditAction,
   canManageIssue,
   computeIssueProgress,
-  computeIssueScore,
   dayDiff,
   findUser,
   formatDateID,
@@ -238,7 +237,7 @@ export default function IssueDetailView({
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{issue.id}</span>
-          <PriorityBadge issue={issue} showScore scoreValue={computeIssueScore(issue)} />
+          <PriorityBadge issue={issue} />
           <IssueStatusBadge status={issue.status} />
           <SourceBadge sourceType={issue.sourceType} />
           <CadenceBadge cadence={issue.cadence} />
@@ -321,12 +320,12 @@ export default function IssueDetailView({
               </div>
             </div>
             <div className="pt-1">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500"><span>Skor prioritas</span><strong className="text-slate-900">{computeIssueScore(issue).toFixed(2)}</strong></div>
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500"><span>Penilaian prioritas</span><PriorityBadge issue={issue} /></div>
               <dl className="grid grid-cols-2 gap-2">
                 {['impact', 'urgency', 'readiness', 'effort'].map((key) => (
-                  <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 p-2" title={ISSUE_SCORE_SCALES[key].levels[issue[key] - 1] || ''}>
+                  <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 p-2" title={issue[key] ? ISSUE_SCORE_SCALES[key].levels[issue[key] - 1] || '' : 'Belum dinilai'}>
                     <dt className="text-[10px] font-semibold text-slate-500">{ISSUE_SCORE_SCALES[key].label}</dt>
-                    <dd className="mt-0.5 text-[11px] font-bold text-slate-800">{issue[key]} · {ISSUE_SCORE_SCALES[key].levels[issue[key] - 1] || '—'}</dd>
+                    <dd className="mt-0.5 text-[11px] font-bold text-slate-800">{issue[key] ? `${issue[key]} · ${ISSUE_SCORE_SCALES[key].levels[issue[key] - 1] || '—'}` : <span className="font-medium text-slate-400">Belum dinilai</span>}</dd>
                   </div>
                 ))}
               </dl>

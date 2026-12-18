@@ -313,7 +313,7 @@ describe('Momentum Operational Improvement Engine', () => {
     // Modals render check
     expect(
       renderToString(React.createElement(IssueModal, { state: seed, actor, today, onClose: noop, onSave: noop }))
-    ).toContain('Sumber Temuan');
+    ).toContain('Sumber temuan');
     expect(
       renderToString(
         React.createElement(ActionModal, {

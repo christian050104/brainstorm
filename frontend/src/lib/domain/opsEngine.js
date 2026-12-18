@@ -119,12 +119,24 @@ export const SOURCE_TYPES = {
 };
 
 export const ROOT_CAUSES = [
+  'Jangkauan / Kontak Rendah (nomor mati, alamat tak ditemukan)',
+  'Closing / Negosiasi Lemah (Contacted tapi Unpaid tinggi)',
+  'Kualitas Data Pelanggan',
+  'Kemampuan Bayar Pelanggan',
   'Kapasitas / Pemenuhan SDM',
   'Metode / Alur Kerja Belum Standar',
   'Keterlambatan Data / Akses Tools',
   'Disiplin Eksekusi & Follow-up',
   'Ketergantungan Pihak Lain (HR / IT / Klien)',
 ];
+
+// Lokasi terstruktur issue: Region → Branch (opsional) → Kanal / unit kerja.
+export const ISSUE_REGIONS = ['AREA 1', 'SUMBAGUT', 'SUMBAGTENG', 'SUMBAGSEL'];
+export const ISSUE_CHANNELS = ['CTB Household', 'SVP', 'OBC Dunning (C3MR)', 'Mobile Visitor', 'Lainnya'];
+
+export function composeIssueLocation({ region, branch, channel } = {}) {
+  return [region, branch, channel].map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
+}
 
 export const CADENCE_OPTIONS = {
   1: { key: 'daily', label: 'Daily', full: 'Daily (Harian · TL & PIC)', days: 1 },
@@ -240,9 +252,10 @@ export function findUser(users, id) {
   return users.find((u) => u.id === id) || { id: id || 'unknown', name: 'PIC Tidak Dikenal', role: 'Agent', site: '—' };
 }
 
+// Kesiapan & usaha opsional: yang belum dinilai dianggap netral (3).
 export function computeIssueScore(issue) {
-  const effort = Math.max(Number(issue.effort) || 1, 1);
-  return ((Number(issue.impact) || 1) + (Number(issue.urgency) || 1) + (Number(issue.readiness) || 1)) / effort;
+  const effort = Math.max(Number(issue.effort) || 3, 1);
+  return ((Number(issue.impact) || 1) + (Number(issue.urgency) || 1) + (Number(issue.readiness) || 3)) / effort;
 }
 
 export function computeIssuePriority(issue) {

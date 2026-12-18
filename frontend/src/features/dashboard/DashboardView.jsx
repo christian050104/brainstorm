@@ -344,7 +344,7 @@ export default function DashboardView({
                             </div>
                           </td>
                           <td className="py-3.5 px-2 align-top whitespace-nowrap">
-                            <PriorityBadge issue={issue} showScore scoreValue={computeIssueScore(issue)} />
+                            <PriorityBadge issue={issue} />
                             <div className="mt-1 text-[11px] text-slate-500">{issue.category}</div>
                           </td>
                           <td className="py-3.5 px-2 align-top whitespace-nowrap">

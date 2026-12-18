@@ -46,7 +46,7 @@ function Sparkline({ points, direction }) {
 
 const isFiniteNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
-export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
+export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onCreateIssue, onToast }) {
   const { kpi, error, pulling, pullNow } = kpiFeed;
   const [scope, setScope] = useState('area');
   const [selectedKey, setSelectedKey] = useState(null);
@@ -267,7 +267,18 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
             {selected.label} per region & branch{' '}
             <span className="font-normal text-slate-500">· {hasTarget ? 'paling jauh dari target di atas, garis hitam = target' : 'terburuk di atas'}</span>
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-500">{selected.description}</p>
+          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-slate-500">{selected.description}</p>
+            {onCreateIssue && (
+              <button
+                type="button"
+                onClick={() => onCreateIssue(selected.key, 'area')}
+                className="rounded-md border border-teal-300 bg-white px-2 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
+              >
+                + Buat issue (seluruh area)
+              </button>
+            )}
+          </div>
           <div className="mt-3 max-h-[420px] overflow-y-auto">
             <table className="w-full text-xs">
               <tbody>
@@ -302,6 +313,18 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
                         ) : (
                           '—'
                         )}
+                      </td>
+                    )}
+                    {onCreateIssue && (
+                      <td className="py-1.5 pl-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onCreateIssue(selected.key, r.scope)}
+                          title={`Buat issue untuk ${selected.label} ${scopeLabel(r.scope)} — form terisi dari data sistem`}
+                          className="whitespace-nowrap rounded-md border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800"
+                        >
+                          + Issue
+                        </button>
                       </td>
                     )}
                   </tr>

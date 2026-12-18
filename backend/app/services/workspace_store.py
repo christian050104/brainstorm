@@ -29,6 +29,13 @@ def _num_in(value):
     return float(value)
 
 
+def _int_or_none(value):
+    """Optional score (readiness/effort) -> int, or None when not assessed."""
+    if value is None or value == "":
+        return None
+    return int(value)
+
+
 def now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -142,8 +149,11 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
                 "due": r["due_date"],
                 "impact": int(r["impact"]),
                 "urgency": int(r["urgency"]),
-                "readiness": int(r["readiness"]),
-                "effort": int(r["effort"]),
+                "readiness": _int_or_none(r["readiness"]),
+                "effort": _int_or_none(r["effort"]),
+                "region": r.get("region") or None,
+                "branch": r.get("branch") or None,
+                "channel": r.get("channel") or None,
                 "evidence": r["evidence"],
                 "closeCriteria": r["close_criteria"],
                 "status": r["status"],
@@ -395,8 +405,8 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     i["due"],
                     int(i["impact"]),
                     int(i["urgency"]),
-                    int(i["readiness"]),
-                    int(i["effort"]),
+                    _int_or_none(i.get("readiness")),
+                    _int_or_none(i.get("effort")),
                     i["evidence"],
                     i["closeCriteria"],
                     i["status"],
@@ -412,6 +422,9 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     cl.get("note"),
                     i.get("kpiKey") or None,
                     i.get("kpiScope") or None,
+                    i.get("region") or None,
+                    i.get("branch") or None,
+                    i.get("channel") or None,
                     idx,
                 )
             )
@@ -423,14 +436,16 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
               impact, urgency, readiness, effort, evidence, close_criteria, status,
               cadence, next_review, created_at, updated_at,
               closure_requested_by, closure_requested_at, closure_evaluation_id,
-              closure_approved_by, closure_approved_at, closure_note, kpi_key, kpi_scope, sort_order
+              closure_approved_by, closure_approved_at, closure_note, kpi_key, kpi_scope,
+              region, branch, channel, sort_order
             ) VALUES (
               %s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,
               %s,%s,%s,
-              %s,%s,%s,%s,%s,%s
+              %s,%s,%s,%s,%s,
+              %s,%s,%s,%s
             )
             """,
             issue_rows,

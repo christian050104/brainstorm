@@ -279,6 +279,19 @@ def test_measurable_indicator_is_optional(login):
     step("jolly", "evaluasi tanpa nilai aktual pada issue bertarget ditolak", cmd(jolly, "evaluation.add", {**base_eval, "issueId": body["issueId"]}), 400, "aktual")
 
 
+def test_optional_scores_and_structured_location(login):
+    """Kesiapan & usaha boleh kosong; region/branch/kanal tersimpan di samping teks lokasi."""
+    jolly = login("jolly")
+    over = {"readiness": None, "effort": "", "region": "SUMBAGUT", "branch": "MEDAN", "channel": "OBC Dunning (C3MR)",
+            "location": "SUMBAGUT · MEDAN · OBC Dunning (C3MR)"}
+    body = step("jolly", "issue tanpa skor kesiapan & usaha", cmd(jolly, "issue.save", _issue_payload(**over)), 200)
+    issue = next(i for i in jolly.get("/api/workspace").json()["workspace"]["issues"] if i["id"] == body["issueId"])
+    assert (issue["readiness"], issue["effort"]) == (None, None)
+    assert (issue["region"], issue["branch"], issue["channel"]) == ("SUMBAGUT", "MEDAN", "OBC Dunning (C3MR)")
+    step("jolly", "dampak wajib", cmd(jolly, "issue.save", _issue_payload(impact=None)), 400, "dampak")
+    step("jolly", "skor usaha di luar 1-5 ditolak", cmd(jolly, "issue.save", _issue_payload(effort=9)), 400, "usaha")
+
+
 def test_closing_rules_without_target():
     from backend.app.domain.rules import get_closing_errors, has_measurable_target, is_target_met
 

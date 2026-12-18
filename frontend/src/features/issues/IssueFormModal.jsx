@@ -4,11 +4,13 @@ import DeleteWithReason from '@/components/ui/DeleteWithReason';
 import {
   CADENCE_OPTIONS,
   ISSUE_CATEGORIES,
+  ISSUE_CHANNELS,
+  ISSUE_REGIONS,
   ISSUE_SCORE_SCALES,
   ROOT_CAUSES,
   SOURCE_TYPES,
+  composeIssueLocation,
   computeIssuePriority,
-  computeIssueScore,
   directReports,
   findSimilarIssues,
   findUser,
@@ -18,73 +20,142 @@ import {
   validDay,
 } from '@/lib/domain/opsEngine';
 import { findKpi, formatKpiNumber, kpiValue, scopeLabel, scopeOptions } from '@/lib/domain/kpiLive';
+import {
+  SOURCE_DEFAULT_CHANNEL,
+  knownBranches,
+  kpiCloseCriteria,
+  kpiEvidenceText,
+  locationFromScope,
+  periodDueOptions,
+  scopeForLocation,
+} from '@/lib/domain/issueForm';
 
-export default function IssueModal({ state, actor, today, existingIssue = null, kpi = null, onClose, onSave, onDelete }) {
+const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2';
+const AUTO_SOURCE_PREFIX = 'Momentum Ops Data Live';
+
+/** Isi field indikator (dan sumber) dari KPI sistem. Target hanya ditimpa jika kosong atau masih hasil isian otomatis. */
+function applyKpi(f, kpi, kpiKey, kpiScope) {
+  const linked = findKpi(kpi, kpiKey);
+  if (!linked) return { ...f, kpiKey: '', kpiScope: 'area' };
+  const live = kpiValue(kpi, kpiKey, kpiScope);
+  const src = kpi?.sources?.find((s) => s.id === linked.source);
+  const targetUntouched = String(f.target ?? '').trim() === '' || String(f.target) === String(f.autoTarget ?? '');
+  const sysTarget = live && Number.isFinite(live.targetValue) ? live.targetValue : '';
+  const sourceUntouched = !String(f.sourceDetail || '').trim() || String(f.sourceDetail).startsWith(AUTO_SOURCE_PREFIX);
+  return {
+    ...f,
+    kpiKey,
+    kpiScope,
+    metric: `${linked.label} · ${scopeLabel(kpiScope)}`,
+    unit: linked.unit,
+    direction: linked.direction,
+    baseline: live && Number.isFinite(live.value) ? live.value : '',
+    target: targetUntouched ? sysTarget : f.target,
+    autoTarget: targetUntouched ? sysTarget : f.autoTarget,
+    sourceType: sourceUntouched ? 'data_tools' : f.sourceType,
+    sourceDetail: sourceUntouched ? `${AUTO_SOURCE_PREFIX} · ${src?.label || linked.source} · ${linked.label}` : f.sourceDetail,
+    channel: f.channel || SOURCE_DEFAULT_CHANNEL[linked.source] || '',
+  };
+}
+
+function initialForm({ existingIssue, prefill, kpi, today }) {
+  if (existingIssue) {
+    return {
+      ...existingIssue,
+      metric: existingIssue.metric || '',
+      unit: existingIssue.unit || '',
+      baseline: hasNumber(existingIssue.baseline) ? existingIssue.baseline : '',
+      target: hasNumber(existingIssue.target) ? existingIssue.target : '',
+      direction: existingIssue.direction || '',
+      kpiKey: existingIssue.kpiKey || '',
+      kpiScope: existingIssue.kpiScope || 'area',
+      region: existingIssue.region || '',
+      branch: existingIssue.branch || '',
+      channel: existingIssue.channel || '',
+      readiness: existingIssue.readiness || '',
+      effort: existingIssue.effort || '',
+      indMode: existingIssue.kpiKey ? 'system' : 'manual',
+      reason: '',
+    };
+  }
+  let form = {
+    title: '',
+    category: '',
+    region: '',
+    branch: '',
+    channel: '',
+    sourceType: 'data_tools',
+    sourceDetail: '',
+    rootCause: '',
+    owner: '',
+    evidence: '',
+    metric: '',
+    unit: '',
+    baseline: '',
+    target: '',
+    autoTarget: '',
+    direction: '',
+    kpiKey: '',
+    kpiScope: 'area',
+    indMode: kpi?.catalog?.length ? 'system' : 'manual',
+    due: shiftDay(today, 7),
+    cadence: 7,
+    nextReview: shiftDay(today, 7),
+    impact: '',
+    urgency: '',
+    readiness: '',
+    effort: '',
+    closeCriteria: '',
+  };
+  // Dibuka dari Data Operasional Live: KPI + cakupan sudah dipilih, isi indikator, lokasi, bukti & syarat close.
+  if (prefill?.kpiKey && findKpi(kpi, prefill.kpiKey)) {
+    const scope = prefill.kpiScope || 'area';
+    const linked = findKpi(kpi, prefill.kpiKey);
+    const live = kpiValue(kpi, prefill.kpiKey, scope);
+    const src = kpi.sources?.find((s) => s.id === linked.source);
+    form = applyKpi({ ...form, ...locationFromScope(scope), indMode: 'system' }, kpi, prefill.kpiKey, scope);
+    const behind =
+      live && Number.isFinite(live.targetValue) && Number.isFinite(live.value)
+        ? linked.direction === 'down'
+          ? live.value > live.targetValue
+          : live.value < live.targetValue
+        : false;
+    form.title = `${linked.label} ${scopeLabel(scope)} ${behind ? 'di bawah target' : 'perlu perbaikan'}`;
+    form.evidence = kpiEvidenceText(linked, scope, live, src);
+    form.closeCriteria = kpiCloseCriteria(linked, scope, form.target, linked.direction);
+  }
+  return form;
+}
+
+export default function IssueModal({ state, actor, today, existingIssue = null, kpi = null, prefill = null, onClose, onSave, onDelete }) {
   // The OM or Koordinator who creates the issue assigns it to someone on their own team and becomes the close
   // reviewer automatically. On edit the original assigner (reviewer) stays and limits the executor choices.
   const assigner = existingIssue ? state.users.find((u) => u.id === existingIssue.reviewer) || null : actor;
   const team = directReports(state.users, assigner);
+  const hasCatalog = kpi?.catalog?.length > 0;
 
-  const [form, setForm] = useState(() =>
-    existingIssue
-      ? {
-          ...existingIssue,
-          metric: existingIssue.metric || '',
-          unit: existingIssue.unit || '',
-          baseline: hasNumber(existingIssue.baseline) ? existingIssue.baseline : '',
-          target: hasNumber(existingIssue.target) ? existingIssue.target : '',
-          direction: existingIssue.direction || '',
-          kpiKey: existingIssue.kpiKey || '',
-          kpiScope: existingIssue.kpiScope || 'area',
-          reason: '',
-        }
-      : {
-          title: '',
-          category: ISSUE_CATEGORIES[0],
-          location: actor.site || 'Lokasi A · Medan (Desk OBC)',
-          sourceType: 'data_tools',
-          sourceDetail: '',
-          rootCause: ROOT_CAUSES[0],
-          owner: '',
-          reviewer: actor.id,
-          evidence: '',
-          metric: '',
-          unit: '',
-          baseline: '',
-          target: '',
-          direction: '',
-          kpiKey: '',
-          kpiScope: 'area',
-          due: shiftDay(today, 7),
-          cadence: 7,
-          nextReview: shiftDay(today, 7),
-          impact: '',
-          urgency: '',
-          readiness: '',
-          effort: '',
-          closeCriteria: '',
-        }
-  );
+  const [form, setForm] = useState(() => initialForm({ existingIssue, prefill, kpi, today }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
-  const scoresComplete = ['impact', 'urgency', 'readiness', 'effort'].every((k) => Number(form[k]) >= 1);
-  const previewPrio = computeIssuePriority({
-    impact: Number(form.impact),
-    urgency: Number(form.urgency),
-  });
-  const previewScore = computeIssueScore({
-    impact: Number(form.impact),
-    urgency: Number(form.urgency),
-    readiness: Number(form.readiness),
-    effort: Number(form.effort),
-  });
+  // Lokasi lama (sebelum lokasi terstruktur) tetap dipakai sampai region/branch/kanal diisi.
+  const structuredLocation = composeIssueLocation(form);
+  const location = structuredLocation || (existingIssue && !existingIssue.region && !existingIssue.branch ? existingIssue.location : '');
+  const branches = useMemo(() => knownBranches(kpi), [kpi]);
+
+  const linked = form.kpiKey ? findKpi(kpi, form.kpiKey) : null;
+  const scopes = form.kpiKey ? scopeOptions(kpi, form.kpiKey) : [];
+  const live = form.kpiKey ? kpiValue(kpi, form.kpiKey, form.kpiScope) : null;
+  const linkedSource = linked ? kpi?.sources?.find((s) => s.id === linked.source) : null;
+
+  const prioReady = Number(form.impact) >= 1 && Number(form.urgency) >= 1;
+  const previewPrio = computeIssuePriority({ impact: Number(form.impact), urgency: Number(form.urgency) });
 
   const similarIssues = useMemo(
-    () => findSimilarIssues(state.issues, { title: form.title, location: form.location }, { excludeId: existingIssue?.id }),
-    [state.issues, form.title, form.location, existingIssue?.id]
+    () => findSimilarIssues(state.issues, { title: form.title, location }, { excludeId: existingIssue?.id }),
+    [state.issues, form.title, location, existingIssue?.id]
   );
 
   // Keep a legacy executor (assigned before these rules) selectable so an unrelated edit does not force a change.
@@ -92,39 +163,61 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
   const ownerOptions = currentOwner ? [currentOwner, ...team] : team;
   const autoDirection = inferDirection(String(form.baseline ?? '').trim(), String(form.target ?? '').trim());
   const reviewerName = existingIssue ? findUser(state.users, existingIssue.reviewer).name : actor.name;
+  const dueOptions = periodDueOptions(today);
+  const hasTargetOnly = String(form.target ?? '').trim() !== '' && String(form.baseline ?? '').trim() === '';
+
+  // Region / branch ikut menentukan cakupan KPI sistem yang dipantau.
+  const setLocationPart = (k, v) =>
+    setForm((prev) => {
+      const next = { ...prev, [k]: v };
+      if (prev.indMode === 'system' && prev.kpiKey) {
+        return applyKpi(next, kpi, prev.kpiKey, scopeForLocation(kpi, prev.kpiKey, next));
+      }
+      return next;
+    });
+
+  const chooseKpi = (key) =>
+    setForm((prev) => (key ? applyKpi(prev, kpi, key, scopeForLocation(kpi, key, prev)) : { ...prev, kpiKey: '', kpiScope: 'area' }));
+
+  const setIndMode = (mode) =>
+    setForm((prev) => (mode === 'manual' ? { ...prev, indMode: 'manual', kpiKey: '', kpiScope: 'area', autoTarget: '' } : { ...prev, indMode: 'system' }));
+
+  const pasteEvidence = () => {
+    const text = kpiEvidenceText(linked, form.kpiScope, live, linkedSource);
+    if (text) setForm((prev) => ({ ...prev, evidence: prev.evidence.trim() ? `${prev.evidence.trim()}\n${text}` : text }));
+  };
+
+  const suggestClose = () => {
+    const text = kpiCloseCriteria(linked, form.kpiScope, form.target, form.direction);
+    if (text) setField('closeCriteria', text);
+  };
+
+  const setDue = (value) => setForm((prev) => ({ ...prev, due: value, nextReview: prev.nextReview > value ? value : prev.nextReview }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      const requiredStrings = [
-        ['title', 'Judul issue'],
-        ['location', 'Lokasi / Site'],
-        ['sourceDetail', 'Detail sumber data/tools atau informan interview'],
-        ['evidence', 'Bukti / kondisi masalah'],
-        ['closeCriteria', 'Syarat close'],
-      ];
-      for (const [k, label] of requiredStrings) {
-        if (!String(form[k] || '').trim()) throw new Error(`${label} wajib diisi.`);
+      if (!String(form.title || '').trim()) throw new Error('Judul issue wajib diisi.');
+      if (!String(form.sourceDetail || '').trim()) throw new Error('Isi nama tools / sumber data / informan.');
+      if (!existingIssue || structuredLocation || !location) {
+        if (!form.region && !form.branch) throw new Error('Pilih Region atau Branch tempat masalah terjadi.');
+        if (!form.channel) throw new Error('Pilih Kanal / unit kerja yang terdampak.');
       }
-      if (!scoresComplete) {
-        throw new Error('Isi keempat skor prioritas (dampak, urgensi, kesiapan, usaha) agar prioritas issue tidak berupa tebakan.');
+      if (!form.category) throw new Error('Pilih kategori issue.');
+      if (!form.rootCause) throw new Error('Pilih akar masalah utama — jangan dibiarkan default agar analisis akar masalah valid.');
+      if (!String(form.evidence || '').trim()) throw new Error('Bukti / kondisi masalah wajib diisi.');
+      if (!String(form.closeCriteria || '').trim()) throw new Error('Syarat close wajib diisi.');
+      if (!form.owner) throw new Error('Pilih pelaksana issue dari tim Anda.');
+      if (!validDay(form.due) || !validDay(form.nextReview)) throw new Error('Tanggal tenggat dan jadwal evaluasi harus valid.');
+      if (!existingIssue && form.due < today) throw new Error('Tenggat issue baru tidak boleh sebelum hari ini.');
+      if (form.nextReview > form.due) throw new Error('Jadwal evaluasi berikutnya tidak boleh melewati tenggat issue.');
+      if (!existingIssue && form.nextReview < today) throw new Error('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
+      if (!prioReady) throw new Error('Isi skor Dampak dan Urgensi agar prioritas issue tidak berupa tebakan.');
+      if (form.indMode === 'system' && !form.kpiKey && hasCatalog) {
+        throw new Error('Pilih KPI sistem, atau ganti ke "Isi manual" jika indikator tidak ada di sistem.');
       }
-      if (!validDay(form.due) || !validDay(form.nextReview)) {
-        throw new Error('Tanggal tenggat dan jadwal evaluasi harus valid.');
-      }
-      if (!existingIssue && form.due < today) {
-        throw new Error('Tenggat issue baru tidak boleh sebelum hari ini.');
-      }
-      if (form.nextReview > form.due) {
-        throw new Error('Jadwal evaluasi berikutnya tidak boleh melewati tenggat issue.');
-      }
-      if (!existingIssue && form.nextReview < today) {
-        throw new Error('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
-      }
-      if (!form.owner) {
-        throw new Error('Pilih pelaksana issue dari tim Anda.');
-      }
+
       // Indikator hasil terukur is optional. When baseline and target are both filled the direction follows from them.
       const baselineText = String(form.baseline ?? '').trim();
       const targetText = String(form.target ?? '').trim();
@@ -138,7 +231,6 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         if (baseline === target) {
           throw new Error('Baseline dan target tidak boleh sama — tentukan angka target yang ingin dicapai, atau kosongkan target.');
         }
-        // The direction select is locked to what baseline → target implies, so a stale earlier choice is replaced.
         direction = inferDirection(baseline, target);
       } else if (target !== null && !direction) {
         throw new Error('Target tanpa baseline: pilih Arah Pencapaian Target (Naik atau Turun) agar target bisa dinilai.');
@@ -151,7 +243,10 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       await onSave({
         title: form.title.trim(),
         category: form.category,
-        location: form.location.trim(),
+        location,
+        region: form.region || '',
+        branch: form.branch || '',
+        channel: form.channel || '',
         sourceType: form.sourceType,
         sourceDetail: form.sourceDetail.trim(),
         rootCause: form.rootCause,
@@ -169,8 +264,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         nextReview: form.nextReview,
         impact: Number(form.impact),
         urgency: Number(form.urgency),
-        readiness: Number(form.readiness),
-        effort: Number(form.effort),
+        readiness: form.readiness === '' ? null : Number(form.readiness),
+        effort: form.effort === '' ? null : Number(form.effort),
         closeCriteria: form.closeCriteria.trim(),
         reason: existingIssue ? form.reason.trim() : '',
       });
@@ -180,432 +275,456 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
     }
   };
 
+  const scoreSelect = (k, { optional = false } = {}) => {
+    const scale = ISSUE_SCORE_SCALES[k];
+    const chosen = Number(form[k]);
+    return (
+      <label key={k} className="block font-semibold text-slate-600">
+        {scale.label}
+        {optional ? '' : ' *'}
+        <select value={form[k]} onChange={(e) => setField(k, e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+          <option value="" disabled={!optional}>
+            {optional ? '— Belum dinilai —' : 'Pilih skor…'}
+          </option>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              {n} · {scale.levels[n - 1]}
+            </option>
+          ))}
+        </select>
+        {!optional && <span className="mt-1 block text-[11px] font-normal leading-snug text-slate-500">{chosen >= 1 ? scale.levels[chosen - 1] : 'Belum dipilih'}</span>}
+      </label>
+    );
+  };
+
+  const Section = ({ n, title, hint, children }) => (
+    <section className="space-y-3">
+      <div className="flex items-baseline gap-2 border-b border-slate-100 pb-1">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">{n}</span>
+        <h3 className="text-[13px] font-bold text-slate-900">{title}</h3>
+        {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+
   return (
     <ConfirmationModal
       title={existingIssue ? `Ubah Pemetaan Issue (${existingIssue.id})` : 'Catat & Petakan Issue Operasional Baru'}
-      subtitle="Mulai dari sumber temuan data/interview, akar masalah, hingga target indikator terukur (opsional)"
+      subtitle="Apa masalahnya, di mana, kenapa, bagaimana mengukurnya, siapa yang mengerjakan"
       onClose={onClose}
       maxWidth="max-w-3xl"
     >
       <form onSubmit={handleSubmit}>
-        <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
-          {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">
-              {error}
-            </div>
-          )}
+        <div className="p-6 space-y-6 max-h-[72vh] overflow-y-auto text-xs">
+          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
 
-          <label className="block font-semibold text-slate-700">
-            Judul Issue Operasional *
-            <input
-              type="text"
-              value={form.title}
-              maxLength={200}
-              onChange={(e) => setField('title', e.target.value)}
-              placeholder="Contoh: Pemenuhan SDM kurang 3 agent aktif di Lokasi A"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              required
-            />
-          </label>
-
-          {similarIssues.length > 0 && (
-            <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900">
-              <p className="font-bold">Mirip dengan issue yang masih aktif — pastikan bukan duplikat:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                {similarIssues.map(({ issue, sameLocation }) => (
-                  <li key={issue.id}><span className="font-mono font-semibold">{issue.id}</span> · {issue.title}{sameLocation ? ' (lokasi sama)' : ''}</li>
-                ))}
-              </ul>
-              <p className="mt-1 text-[11px]">Jika sama, tambahkan action pada issue tersebut daripada membuat issue baru.</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block font-semibold text-slate-700">
-              Kategori *
-              <select
-                value={form.category}
-                onChange={(e) => setField('category', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {ISSUE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Lokasi / Site / Tim *
-              <input
-                type="text"
-                value={form.location}
-                onChange={(e) => setField('location', e.target.value)}
-                placeholder="Misal: Lokasi A · Medan (OBC)"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-                required
-              />
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Akar Masalah Utama *
-              <select
-                value={form.rootCause}
-                onChange={(e) => setField('rootCause', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {ROOT_CAUSES.map((rc) => (
-                  <option key={rc} value={rc}>
-                    {rc}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-xl bg-teal-50/50 border border-teal-200 p-3.5">
-            <label className="block font-semibold text-slate-700">
-              Sumber Temuan (Data/Tools vs Interview) *
-              <select
-                value={form.sourceType}
-                onChange={(e) => setField('sourceType', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {Object.entries(SOURCE_TYPES).map(([k, cfg]) => (
-                  <option key={k} value={k}>
-                    {cfg.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Nama Tools / Sumber Data / Informan *
-              <input
-                type="text"
-                value={form.sourceDetail}
-                onChange={(e) => setField('sourceDetail', e.target.value)}
-                placeholder="Misal: Dashboard Roster & Interview TL Medan"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block font-semibold text-slate-700">
-              Pelaksana Issue (Penanggung Jawab Eksekusi) *
-              <select
-                value={form.owner}
-                onChange={(e) => setField('owner', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
-              >
-                <option value="" disabled>
-                  {team.length ? 'Pilih pelaksana dari tim…' : 'Belum ada bawahan langsung'}
-                </option>
-                {ownerOptions.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} — {u.title || u.role}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                Hanya bawahan langsung {assigner?.name || 'pembuat issue'}. Koordinator dapat membuat issue turunan untuk timnya.
-              </span>
-            </label>
-
-            <div className="block font-semibold text-slate-700">
-              Pemeriksa Close
-              <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-700">
-                {reviewerName}
-              </div>
-              <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                Otomatis: {existingIssue ? 'pembuat issue ini' : 'Anda sebagai pembuat issue'} yang memverifikasi close.
-              </span>
-            </div>
-          </div>
-
-          <label className="block font-semibold text-slate-700">
-            Bukti Awal &amp; Konteks Masalah (Tanpa Data Pribadi Nasabah) *
-            <textarea
-              rows={2}
-              value={form.evidence}
-              onChange={(e) => setField('evidence', e.target.value)}
-              placeholder="Jelaskan angka kondisi saat ini dan dampaknya ke operasional..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-              required
-            />
-          </label>
-
-          {/* Sumber data otomatis (opsional): hubungkan indikator ke KPI live dari PraNPC / Mobile / C3MR */}
-          {kpi?.catalog?.length > 0 && (() => {
-            const linked = findKpi(kpi, form.kpiKey);
-            const scopes = form.kpiKey ? scopeOptions(kpi, form.kpiKey) : [];
-            const live = form.kpiKey ? kpiValue(kpi, form.kpiKey, form.kpiScope) : null;
-            const fillFromSystem = () => {
-              if (!linked) return;
-              setForm((f) => ({
-                ...f,
-                metric: `${linked.label} · ${scopeLabel(f.kpiScope)}`,
-                unit: linked.unit,
-                direction: linked.direction,
-                baseline: live && Number.isFinite(live.value) ? live.value : f.baseline,
-                // Target resmi sistem (mis. Target RR branch PraNPC, 30% Mobile) hanya mengisi target yang masih kosong.
-                target:
-                  String(f.target ?? '').trim() === '' && live && Number.isFinite(live.targetValue) ? live.targetValue : f.target,
-              }));
-            };
-            return (
-              <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
-                <p className="text-[11px] text-slate-600">
-                  <span className="font-bold text-teal-800">Sumber data otomatis (opsional).</span> Hubungkan indikator ke KPI
-                  dari PraNPC, Collection Mobile, atau C3MR. Angka aktual saat evaluasi bisa diambil langsung dari sistem.
-                </p>
-                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="block font-semibold text-slate-700">
-                    KPI sistem
-                    <select
-                      value={form.kpiKey}
-                      onChange={(e) => setForm((f) => ({ ...f, kpiKey: e.target.value, kpiScope: 'area' }))}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                    >
-                      <option value="">— Isi manual (tanpa sumber otomatis) —</option>
-                      {kpi.sources.map((src) => (
-                        <optgroup key={src.id} label={src.label}>
-                          {kpi.catalog
-                            .filter((k) => k.source === src.id)
-                            .map((k) => (
-                              <option key={k.key} value={k.key}>
-                                {k.label}
-                              </option>
-                            ))}
-                        </optgroup>
+          {/* 1. Judul & sumber */}
+          {Section({
+            n: 1,
+            title: 'Masalah & sumber temuan',
+            children: (
+              <>
+                <label className="block font-semibold text-slate-700">
+                  Judul issue *
+                  <input
+                    type="text"
+                    value={form.title}
+                    maxLength={200}
+                    onChange={(e) => setField('title', e.target.value)}
+                    placeholder="Contoh: %RR PraNPC Branch MEDAN jauh di bawah target"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </label>
+                {similarIssues.length > 0 && (
+                  <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900">
+                    <p className="font-bold">Mirip dengan issue yang masih aktif — pastikan bukan duplikat:</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {similarIssues.map(({ issue, sameLocation }) => (
+                        <li key={issue.id}>
+                          <span className="font-mono font-semibold">{issue.id}</span> · {issue.title}
+                          {sameLocation ? ' (lokasi sama)' : ''}
+                        </li>
                       ))}
-                    </select>
-                  </label>
+                    </ul>
+                    <p className="mt-1 text-[11px]">Jika sama, tambahkan action pada issue tersebut daripada membuat issue baru.</p>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
                   <label className="block font-semibold text-slate-700">
-                    Cakupan
-                    <select
-                      value={form.kpiScope}
-                      onChange={(e) => setField('kpiScope', e.target.value)}
-                      disabled={!form.kpiKey}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-50"
-                    >
-                      {(scopes.length ? scopes : ['area']).map((sc) => (
-                        <option key={sc} value={sc}>
-                          {scopeLabel(sc)}
+                    Sumber temuan *
+                    <select value={form.sourceType} onChange={(e) => setField('sourceType', e.target.value)} className={inputCls}>
+                      {Object.entries(SOURCE_TYPES).map(([k, cfg]) => (
+                        <option key={k} value={k}>
+                          {cfg.label}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <div className="flex flex-col justify-end">
-                    {linked && (
-                      <>
-                        <span className="text-[11px] text-slate-600">
-                          Nilai sekarang: <strong>{live ? formatKpiNumber(live.value, linked.unit) : 'belum ada data'}</strong>
-                          {live && Number.isFinite(live.targetValue) && (
-                            <> · target resmi <strong>{formatKpiNumber(live.targetValue, linked.unit)}</strong></>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={fillFromSystem}
-                          className="mt-1 rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                  <label className="block font-semibold text-slate-700">
+                    Nama tools / sumber data / informan *
+                    <input
+                      type="text"
+                      value={form.sourceDetail}
+                      onChange={(e) => setField('sourceDetail', e.target.value)}
+                      placeholder="Misal: Dashboard PraNPC · interview TL Medan"
+                      className={inputCls}
+                    />
+                  </label>
+                </div>
+              </>
+            ),
+          })}
+
+          {/* 2. Di mana */}
+          {Section({
+            n: 2,
+            title: 'Di mana masalahnya',
+            hint: location ? `→ ${location}` : 'pilih Region atau Branch, lalu Kanal',
+            children: (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block font-semibold text-slate-700">
+                  Region
+                  <select value={form.region} onChange={(e) => setLocationPart('region', e.target.value)} className={inputCls}>
+                    <option value="">— Pilih region —</option>
+                    {ISSUE_REGIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r === 'AREA 1' ? 'AREA 1 (seluruh area)' : r}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block font-semibold text-slate-700">
+                  Branch <span className="font-normal text-slate-400">(opsional)</span>
+                  <select value={form.branch} onChange={(e) => setLocationPart('branch', e.target.value)} className={inputCls}>
+                    <option value="">— Semua branch —</option>
+                    {(form.branch && !branches.includes(form.branch) ? [form.branch, ...branches] : branches).map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block font-semibold text-slate-700">
+                  Kanal / unit kerja *
+                  <select value={form.channel} onChange={(e) => setField('channel', e.target.value)} className={inputCls}>
+                    <option value="">— Pilih kanal —</option>
+                    {ISSUE_CHANNELS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ),
+          })}
+
+          {/* 3. Kategori & akar masalah */}
+          {Section({
+            n: 3,
+            title: 'Kategori & akar masalah',
+            children: (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block font-semibold text-slate-700">
+                  Kategori *
+                  <select value={form.category} onChange={(e) => setField('category', e.target.value)} className={inputCls}>
+                    <option value="" disabled>
+                      Pilih kategori…
+                    </option>
+                    {ISSUE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block font-semibold text-slate-700">
+                  Akar masalah utama *
+                  <select value={form.rootCause} onChange={(e) => setField('rootCause', e.target.value)} className={inputCls}>
+                    <option value="" disabled>
+                      Pilih akar masalah…
+                    </option>
+                    {(form.rootCause && !ROOT_CAUSES.includes(form.rootCause) ? [form.rootCause, ...ROOT_CAUSES] : ROOT_CAUSES).map((rc) => (
+                      <option key={rc} value={rc}>
+                        {rc}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ),
+          })}
+
+          {/* 4. Indikator hasil */}
+          {Section({
+            n: 4,
+            title: 'Indikator hasil',
+            hint: 'opsional — tanpa angka, issue dinilai dari action selesai & bukti',
+            children: (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                {hasCatalog && (
+                  <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-[11px] font-bold">
+                    {[
+                      ['system', 'Dari data sistem'],
+                      ['manual', 'Isi manual'],
+                    ].map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setIndMode(mode)}
+                        className={`rounded-md px-3 py-1 ${form.indMode === mode ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {form.indMode === 'system' && hasCatalog ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block font-semibold text-slate-700">
+                        KPI sistem
+                        <select value={form.kpiKey} onChange={(e) => chooseKpi(e.target.value)} className={inputCls}>
+                          <option value="">— Pilih KPI —</option>
+                          {kpi.sources.map((src) => (
+                            <optgroup key={src.id} label={src.label}>
+                              {kpi.catalog
+                                .filter((k) => k.source === src.id)
+                                .map((k) => (
+                                  <option key={k.key} value={k.key}>
+                                    {k.label}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block font-semibold text-slate-700">
+                        Cakupan <span className="font-normal text-slate-400">(ikut lokasi)</span>
+                        <select
+                          value={form.kpiScope}
+                          onChange={(e) => setForm((prev) => applyKpi(prev, kpi, prev.kpiKey, e.target.value))}
+                          disabled={!form.kpiKey}
+                          className={`${inputCls} disabled:bg-slate-50`}
                         >
-                          {live && Number.isFinite(live.targetValue)
-                            ? 'Isi indikator, baseline & target dari sistem'
-                            : 'Isi indikator & baseline dari sistem'}
-                        </button>
-                      </>
+                          {(scopes.length ? scopes : ['area']).map((sc) => (
+                            <option key={sc} value={sc}>
+                              {scopeLabel(sc)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {linked && (
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <div className="font-semibold text-slate-700">Baseline</div>
+                          <div className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 font-bold text-slate-900">
+                            {hasNumber(String(form.baseline ?? '').trim()) ? formatKpiNumber(form.baseline, linked.unit) : 'belum ada data'}
+                          </div>
+                          {existingIssue && live && Number.isFinite(live.value) && (
+                            <span className="mt-1 block text-[11px] text-slate-500">Sekarang {formatKpiNumber(live.value, linked.unit)}</span>
+                          )}
+                        </div>
+                        <label className="block font-semibold text-slate-700">
+                          Target ({linked.unit})
+                          <input type="number" step="any" value={form.target} onChange={(e) => setField('target', e.target.value)} className={inputCls} />
+                          <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                            {live && Number.isFinite(live.targetValue) ? `Target resmi ${formatKpiNumber(live.targetValue, linked.unit)}` : 'Tidak ada target resmi — isi sendiri'}
+                          </span>
+                        </label>
+                        <div>
+                          <div className="font-semibold text-slate-700">Arah baik</div>
+                          <div className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700">
+                            {(autoDirection || form.direction) === 'down' ? 'Turun (makin kecil makin baik)' : 'Naik (makin besar makin baik)'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                      <label className="col-span-2 block font-semibold text-slate-700">
+                        Indikator
+                        <input type="text" value={form.metric} onChange={(e) => setField('metric', e.target.value)} placeholder="Misal: Agent aktif harian" className={inputCls} />
+                      </label>
+                      <label className="block font-semibold text-slate-700">
+                        Baseline
+                        <input type="number" step="any" value={form.baseline} onChange={(e) => setField('baseline', e.target.value)} className={inputCls} />
+                      </label>
+                      <label className="block font-semibold text-slate-700">
+                        Target
+                        <input type="number" step="any" value={form.target} onChange={(e) => setField('target', e.target.value)} className={inputCls} />
+                      </label>
+                      <label className="block font-semibold text-slate-700">
+                        Satuan
+                        <input type="text" value={form.unit} onChange={(e) => setField('unit', e.target.value)} placeholder="orang / %" className={inputCls} />
+                      </label>
+                    </div>
+                    {hasTargetOnly && (
+                      <label className="block max-w-xs font-semibold text-slate-700">
+                        Arah pencapaian target *
+                        <select value={form.direction} onChange={(e) => setField('direction', e.target.value)} className={inputCls}>
+                          <option value="">— Pilih —</option>
+                          <option value="up">Naik · minimal (≥ target)</option>
+                          <option value="down">Turun · maksimal (≤ target)</option>
+                        </select>
+                      </label>
+                    )}
+                    {autoDirection && (
+                      <p className="text-[11px] text-slate-500">
+                        Arah otomatis dari baseline → target: {autoDirection === 'up' ? 'baik jika angka makin besar' : 'baik jika angka makin kecil'}.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            ),
+          })}
+
+          {/* 5. Bukti & syarat close */}
+          {Section({
+            n: 5,
+            title: 'Bukti & syarat close',
+            children: (
+              <>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="issue-evidence" className="font-semibold text-slate-700">
+                      Bukti awal &amp; kondisi masalah (tanpa data pribadi nasabah) *
+                    </label>
+                    {linked && live && (
+                      <button type="button" onClick={pasteEvidence} className="rounded-md border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-bold text-teal-800 hover:bg-teal-50">
+                        Tempel kondisi dari sistem
+                      </button>
                     )}
                   </div>
+                  <textarea id="issue-evidence" rows={3} value={form.evidence} onChange={(e) => setField('evidence', e.target.value)} placeholder="Angka kondisi saat ini dan dampaknya ke operasional…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
                 </div>
-              </div>
-            );
-          })()}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="issue-close-criteria" className="font-semibold text-slate-700">
+                      Syarat close yang harus dibuktikan *
+                    </label>
+                    {linked && hasNumber(String(form.target ?? '').trim()) && (
+                      <button type="button" onClick={suggestClose} className="rounded-md border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-bold text-teal-800 hover:bg-teal-50">
+                        Usulkan dari target
+                      </button>
+                    )}
+                  </div>
+                  <textarea id="issue-close-criteria" rows={2} value={form.closeCriteria} onChange={(e) => setField('closeCriteria', e.target.value)} placeholder="Contoh: %RR Branch MEDAN ≥ 28,30% di data sistem dan dikonfirmasi SPV." className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+                </div>
+              </>
+            ),
+          })}
 
-          {/* Quantitative Baseline -> Target (optional) */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-            <p className="col-span-2 sm:col-span-5 text-[11px] text-slate-500">
-              <span className="font-bold text-slate-700">Opsional.</span> Isi jika hasil issue bisa diukur dengan angka. Jika dikosongkan,
-              issue dinilai dari penyelesaian action &amp; bukti evaluasi saja.
-            </p>
-            <label className="col-span-2 block font-semibold text-slate-700">
-              Indikator Hasil Terukur
-              <input
-                type="text"
-                value={form.metric}
-                onChange={(e) => setField('metric', e.target.value)}
-                placeholder="Misal: Agent aktif / % PTP"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              />
-            </label>
-            <label className="block font-semibold text-slate-700">
-              Baseline
-              <input
-                type="number"
-                step="any"
-                value={form.baseline}
-                onChange={(e) => setField('baseline', e.target.value)}
-                placeholder="0"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              />
-            </label>
-            <label className="block font-semibold text-slate-700">
-              Target
-              <input
-                type="number"
-                step="any"
-                value={form.target}
-                onChange={(e) => setField('target', e.target.value)}
-                placeholder="100"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              />
-            </label>
-            <label className="block font-semibold text-slate-700">
-              Satuan
-              <input
-                type="text"
-                value={form.unit}
-                onChange={(e) => setField('unit', e.target.value)}
-                placeholder="orang / % / jam"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <label className="block font-semibold text-slate-700">
-              Arah Pencapaian Target
-              <select
-                value={autoDirection || form.direction}
-                onChange={(e) => setField('direction', e.target.value)}
-                disabled={Boolean(autoDirection)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-50 disabled:text-slate-600"
-              >
-                <option value="">— Tidak ditentukan —</option>
-                <option value="up">Naik · Minimal (≥ Target)</option>
-                <option value="down">Turun · Maksimal (≤ Target)</option>
-              </select>
-              <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                {autoDirection
-                  ? `Otomatis dari baseline → target: ${autoDirection === 'up' ? 'baik jika angka makin besar' : 'baik jika angka makin kecil'}.`
-                  : form.direction === 'up'
-                    ? 'Baik jika angka makin besar.'
-                    : form.direction === 'down'
-                      ? 'Baik jika angka makin kecil.'
-                      : 'Opsional. Terisi otomatis jika baseline & target diisi.'}
-              </span>
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Tenggat Issue *
-              <input
-                type="date"
-                value={form.due}
-                min={existingIssue ? undefined : today}
-                onChange={(e) => setField('due', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
-              />
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Ritme Evaluasi *
-              <select
-                value={form.cadence}
-                onChange={(e) => {
-                  const cad = Number(e.target.value);
-                  setForm((prev) => ({
-                    ...prev,
-                    cadence: cad,
-                    nextReview: existingIssue ? prev.nextReview : shiftDay(today, cad),
-                  }));
-                }}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {Object.entries(CADENCE_OPTIONS).map(([k, cfg]) => (
-                  <option key={k} value={k}>
-                    {cfg.label} ({k} hari)
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Evaluasi Berikutnya *
-              <input
-                type="date"
-                value={form.nextReview}
-                onChange={(e) => setField('nextReview', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
-              />
-            </label>
-          </div>
-
-          {/* Priority Matrix Scoring */}
-          <div className="rounded-xl border border-slate-200 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800">Penilaian Skor Prioritas Issue (1 = Rendah, 5 = Sangat Tinggi)</span>
-              <span className="rounded-md bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
-                {scoresComplete ? `${previewPrio} · Skor ${previewScore.toFixed(2)}` : 'Belum dinilai'}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {['impact', 'urgency', 'readiness', 'effort'].map((k) => {
-                const scale = ISSUE_SCORE_SCALES[k];
-                const chosen = Number(form[k]);
-                return (
-                  <label key={k} className="block font-semibold text-slate-600">
-                    {scale.label}
-                    <select
-                      value={form[k]}
-                      onChange={(e) => setField(k, e.target.value === '' ? '' : Number(e.target.value))}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-                    >
-                      <option value="" disabled>
-                        Pilih skor…
+          {/* 6. Pelaksana, tenggat, ritme */}
+          {Section({
+            n: 6,
+            title: 'Pelaksana, tenggat & ritme evaluasi',
+            children: (
+              <>
+                <label className="block font-semibold text-slate-700">
+                  Pelaksana issue *
+                  <select value={form.owner} onChange={(e) => setField('owner', e.target.value)} className={inputCls}>
+                    <option value="" disabled>
+                      {team.length ? 'Pilih pelaksana dari tim…' : 'Belum ada bawahan langsung'}
+                    </option>
+                    {ownerOptions.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} — {u.title || u.role}
                       </option>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <option key={n} value={n}>
-                          {n} · {scale.levels[n - 1]}
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                    Hanya bawahan langsung {assigner?.name || 'pembuat issue'}. Pemeriksa close: <strong className="text-slate-700">{reviewerName}</strong> (otomatis, pembuat issue).
+                  </span>
+                </label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                  <label className="block font-semibold text-slate-700">
+                    Tenggat issue *
+                    <input type="date" value={form.due} min={existingIssue ? undefined : today} onChange={(e) => setDue(e.target.value)} className={inputCls} />
+                  </label>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {dueOptions.map((o) => (
+                        <button
+                          key={o.label}
+                          type="button"
+                          onClick={() => setDue(o.value)}
+                          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${form.due === o.value ? 'border-teal-500 bg-teal-50 text-teal-800' : 'border-slate-300 text-slate-600 hover:bg-slate-100'}`}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                  <label className="block font-semibold text-slate-700">
+                    Ritme evaluasi *
+                    <select
+                      value={form.cadence}
+                      onChange={(e) => {
+                        const cad = Number(e.target.value);
+                        setForm((prev) => {
+                          const next = existingIssue ? prev.nextReview : shiftDay(today, cad);
+                          return { ...prev, cadence: cad, nextReview: next > prev.due ? prev.due : next };
+                        });
+                      }}
+                      className={inputCls}
+                    >
+                      {Object.entries(CADENCE_OPTIONS).map(([k, cfg]) => (
+                        <option key={k} value={k}>
+                          {cfg.label} ({k} hari)
                         </option>
                       ))}
                     </select>
-                    <span className="mt-1 block min-h-[2rem] text-[11px] font-normal leading-snug text-slate-500">
-                      {chosen >= 1 ? scale.levels[chosen - 1] : 'Belum dipilih'}
-                    </span>
                   </label>
-                );
-              })}
-            </div>
-          </div>
+                  <label className="block font-semibold text-slate-700">
+                    Evaluasi berikutnya *
+                    <input type="date" value={form.nextReview} max={form.due} onChange={(e) => setField('nextReview', e.target.value)} className={inputCls} />
+                  </label>
+                </div>
+              </>
+            ),
+          })}
 
-          <label className="block font-semibold text-slate-700">
-            Syarat Close yang Harus Dibuktikan *
-            <textarea
-              rows={2}
-              value={form.closeCriteria}
-              onChange={(e) => setField('closeCriteria', e.target.value)}
-              placeholder="Contoh: 10 agent sudah aktif di roster harian dan dikonfirmasi oleh SPV."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-              required
-            />
-          </label>
+          {/* 7. Prioritas */}
+          {Section({
+            n: 7,
+            title: 'Prioritas',
+            hint: prioReady ? undefined : 'isi dampak & urgensi',
+            children: (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+                  {scoreSelect('impact')}
+                  {scoreSelect('urgency')}
+                  <div className="pt-5">
+                    <span className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">{prioReady ? previewPrio : '—'}</span>
+                  </div>
+                </div>
+                <details className="rounded-lg border border-slate-200 px-3 py-2" open={Boolean(form.readiness || form.effort)}>
+                  <summary className="cursor-pointer font-semibold text-slate-600">Penilaian tambahan (opsional): kesiapan & beban usaha</summary>
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {scoreSelect('readiness', { optional: true })}
+                    {scoreSelect('effort', { optional: true })}
+                  </div>
+                </details>
+              </div>
+            ),
+          })}
 
           {existingIssue && (
-            <label className="block font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
-              Alasan Perubahan Issue / Revisi Target (Dicatat di Riwayat Audit) *
+            <label className="block rounded-lg border border-amber-200 bg-amber-50 p-3 font-semibold text-amber-900">
+              Alasan perubahan issue / revisi target (dicatat di riwayat audit) *
               <input
                 type="text"
                 value={form.reason}
                 onChange={(e) => setField('reason', e.target.value)}
                 placeholder="Jelaskan alasan revisi target, tenggat, atau PIC..."
                 className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-slate-900"
-                required
               />
             </label>
           )}
@@ -617,18 +736,10 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
               <DeleteWithReason label="Hapus issue" onDelete={(reason) => onDelete(existingIssue.id, reason)} />
             </div>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          >
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
             Batal
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={saving} className="rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
             {saving ? 'Menyimpan…' : existingIssue ? 'Simpan Perubahan Issue' : 'Simpan & Petakan Issue'}
           </button>
         </div>

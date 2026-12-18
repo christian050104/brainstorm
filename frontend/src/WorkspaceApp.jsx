@@ -625,7 +625,13 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           )}
 
           {activePage === 'live-data' && (
-            <LiveKpiView kpiFeed={kpiFeed} state={state} onOpenIssue={openIssueDetail} onToast={showToast} />
+            <LiveKpiView
+              kpiFeed={kpiFeed}
+              state={state}
+              onOpenIssue={openIssueDetail}
+              onCreateIssue={canCreateIssue(actor) ? (kpiKey, kpiScope) => setModalState({ type: 'issue', prefill: { kpiKey, kpiScope } }) : undefined}
+              onToast={showToast}
+            />
           )}
 
           {activePage === 'issues' && (
@@ -717,6 +723,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           today={today}
           existingIssue={activeIssueForModal}
           kpi={kpiFeed.kpi}
+          prefill={modalState.prefill || null}
           onClose={() => setModalState(null)}
           onSave={handleSaveIssue}
           onDelete={handleDeleteIssue}

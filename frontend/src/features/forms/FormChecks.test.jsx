@@ -20,14 +20,16 @@ describe('form modal checks', () => {
     const onSave = vi.fn();
     render(<IssueModal state={state} actor={actor} today={today} existingIssue={issue} onClose={vi.fn()} onSave={onSave} />);
     const flipped = issue.direction === 'up' ? Number(issue.baseline) - 1 : Number(issue.baseline) + 1;
-    fireEvent.change(screen.getByLabelText(/^Target/), { target: { value: String(flipped) } });
-    const direction = screen.getByLabelText(/^Arah Pencapaian/);
-    expect(direction.disabled).toBe(true);
-    expect(direction.value).toBe(issue.direction === 'up' ? 'down' : 'up');
-    fireEvent.change(screen.getByLabelText(/^Alasan Perubahan/), { target: { value: 'uji' } });
-    fireEvent.submit(direction.closest('form'));
+    const target = screen.getByLabelText(/^Target/);
+    fireEvent.change(target, { target: { value: String(flipped) } });
+    // Baseline + target filled: no direction select, the direction is derived and explained.
+    expect(screen.queryByLabelText(/^Arah pencapaian/)).toBeNull();
+    expect(screen.getByText(/Arah otomatis dari baseline → target/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Alasan perubahan/), { target: { value: 'uji' } });
+    fireEvent.submit(target.closest('form'));
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0]).toMatchObject({ target: flipped, direction: issue.direction === 'up' ? 'down' : 'up' });
+    // Legacy issue without structured location keeps its location text.
+    expect(onSave.mock.calls[0][0]).toMatchObject({ target: flipped, direction: issue.direction === 'up' ? 'down' : 'up', location: issue.location });
   });
 
   it('new issue: OM assigns only direct reports, is the reviewer, and the measurable indicator is optional', async () => {
@@ -35,38 +37,61 @@ describe('form modal checks', () => {
     const om = state.users.find((u) => u.id === 'om-jolly');
     const onSave = vi.fn();
     render(<IssueModal state={state} actor={om} today={today} onClose={vi.fn()} onSave={onSave} />);
-    const owner = screen.getByLabelText(/^Pelaksana Issue/);
+    const owner = screen.getByLabelText(/^Pelaksana issue/);
     const choices = [...owner.querySelectorAll('option')].filter((o) => o.value).map((o) => o.value).sort();
     expect(choices).toEqual(['analyst-jhon', 'expert-tri', 'it-wawan', 'koord-azhrina', 'koord-harry']);
     expect(screen.getByText('Jolly Fitrah Biltomi')).toBeTruthy(); // read-only reviewer = creator
-    for (const label of [/^Indikator Hasil/, /^Baseline/, /^Target/, /^Satuan/, /^Arah Pencapaian/]) {
+    // No fake defaults: category, root cause and location must be chosen.
+    for (const label of [/^Kategori/, /^Akar masalah/, /^Region/, /^Kanal/]) expect(screen.getByLabelText(label).value).toBe('');
+    for (const label of [/^Indikator/, /^Baseline/, /^Target/, /^Satuan/]) {
       expect(screen.getByLabelText(label).value).toBe('');
       expect(screen.getByLabelText(label).required).toBe(false);
     }
+    expect(screen.queryByLabelText(/^Arah pencapaian/)).toBeNull();
 
     const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fill(/^Judul Issue/, 'Uji pelaksana');
-    fill(/^Nama Tools/, 'Dashboard');
-    fill(/^Bukti Awal/, 'Kondisi awal');
-    fill(/^Syarat/, 'Roster terisi');
-    for (const k of ['impact', 'urgency', 'readiness', 'effort']) {
-      const select = screen.getAllByRole('combobox').find((el) => el.closest('label')?.textContent.startsWith(ISSUE_SCORE_SCALES[k].label));
-      fireEvent.change(select, { target: { value: '3' } });
-    }
-    fill(/^Pelaksana Issue/, 'koord-harry');
+    fill(/^Judul issue/, 'Uji pelaksana');
+    fill(/^Nama tools/, 'Dashboard');
+    fill(/^Bukti awal/, 'Kondisi awal');
+    fill(/^Syarat close/, 'Roster terisi');
+    fill(/^Pelaksana issue/, 'koord-harry');
+    fill(/^Dampak Bisnis/, '3');
+    fill(/^Mendesak/, '3');
     const form = owner.closest('form');
+
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Pilih Region atau Branch/)).toBeTruthy();
+    fill(/^Region/, 'SUMBAGUT');
+    fill(/^Kanal/, 'SVP');
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Pilih kategori/, { selector: 'div' })).toBeTruthy();
+    fill(/^Kategori/, 'Proses & SOP');
+    fill(/^Akar masalah/, 'Kualitas Data Pelanggan');
 
     // A target without baseline cannot be judged without a direction.
     fill(/^Target/, '60');
+    expect(screen.getByLabelText(/^Arah pencapaian/)).toBeTruthy();
     fireEvent.submit(form);
     expect(await screen.findByText(/Target tanpa baseline/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
 
-    // Everything about the indicator left empty is fine.
+    // Everything about the indicator left empty is fine; readiness/effort stay unrated.
     fill(/^Target/, '');
     fireEvent.submit(form);
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0]).toMatchObject({ owner: 'koord-harry', metric: '', unit: '', baseline: null, target: null, direction: '' });
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      owner: 'koord-harry',
+      location: 'SUMBAGUT · SVP',
+      region: 'SUMBAGUT',
+      channel: 'SVP',
+      metric: '',
+      unit: '',
+      baseline: null,
+      target: null,
+      direction: '',
+      readiness: null,
+      effort: null,
+    });
   });
 
   it('action form: new action cannot start as Selesai, blocker becomes required, past due is refused', async () => {
