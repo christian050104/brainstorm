@@ -176,7 +176,8 @@ describe('form modal checks', () => {
     expect(screen.getByText(/Otomatis dari Data Live/)).toBeTruthy();
     // a suggested decision is preselected, so the user only writes a note
     expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText(/^Catatan Evaluasi/), { target: { value: 'Naik setelah caring ulang' } });
+    fireEvent.click(screen.getByRole('button', { name: /Isi draf dari data/ }));
+    expect(screen.getByLabelText(/^Catatan Evaluasi/).value).toMatch(/^Aktual 12.5/);
     fireEvent.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
     fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());

@@ -337,9 +337,15 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
   const handleSaveEvaluation = async (payload, files = []) => {
     const issueId = modalState.issueId;
     const result = await run('evaluation.add', { issueId, ...payload });
-    setModalState(null);
+    // "Revisi action" langsung membuka form action baru untuk issue yang sama.
+    setModalState(payload.decision === 'change' ? { type: 'action', issueId } : null);
     const failures = files.length && result.evaluationId ? await uploadEvidenceFiles(issueId, result.evaluationId, files) : [];
-    const base = payload.decision === 'request' ? 'Pengajuan close dikirim ke pemeriksa.' : 'Hasil evaluasi tercatat.';
+    const base =
+      payload.decision === 'request'
+        ? 'Pengajuan close dikirim ke pemeriksa.'
+        : payload.decision === 'change'
+          ? 'Hasil evaluasi tercatat. Silakan tambah atau ubah action.'
+          : 'Hasil evaluasi tercatat.';
     if (failures.length) {
       showToast(`${base} Namun ${failures.length} lampiran gagal: ${failures.join(' ')} Tambahkan lagi dari riwayat evaluasi.`);
     } else {

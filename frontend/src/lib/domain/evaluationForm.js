@@ -3,7 +3,7 @@ import { hasNumber } from '@/lib/domain/opsEngine';
 
 export const DECISIONS = [
   { value: 'continue', label: 'Lanjutkan', help: 'Action berjalan sesuai jalur.' },
-  { value: 'change', label: 'Revisi action', help: 'Dampak belum terasa, ubah atau tambah action.' },
+  { value: 'change', label: 'Revisi action', help: 'Dampak belum terasa. Setelah simpan, form action baru langsung terbuka.' },
   { value: 'request', label: 'Ajukan close', help: 'Checklist selesai & hasil tercapai.' },
 ];
 
@@ -44,4 +44,28 @@ export function autoEvidence({ fromKpi, kpiLabel, scope, period, fileCount }) {
 export function formatDiff(diff, unit) {
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '±';
   return `${sign}${formatKpiNumber(Math.abs(diff), unit)}`;
+}
+
+/**
+ * Draf catatan evaluasi dari data yang sudah ada (angka, tren, progres action), supaya pengguna
+ * tinggal menambah konteks, bukan menulis dari nol.
+ */
+export function draftObservation({ issue, actual, trend, met, progress, blockedTitles = [] }) {
+  const unit = issue.unit === '%' ? '%' : issue.unit ? ` ${issue.unit}` : '';
+  const lines = [];
+  if (hasNumber(actual)) {
+    let text = `Aktual ${actual}${unit}`;
+    if (trend && trend.dir !== 'same') text += ` (${formatDiff(trend.diff, issue.unit)} vs evaluasi lalu, ${trend.dir === 'better' ? 'membaik' : 'memburuk'})`;
+    else if (trend) text += ' (sama dengan evaluasi lalu)';
+    if (hasNumber(issue.target)) text += met ? `, target ${issue.target}${unit} sudah tercapai.` : `, target ${issue.target}${unit} belum tercapai.`;
+    else text += '.';
+    lines.push(text);
+  }
+  if (progress?.totalActions) {
+    lines.push(`Action selesai ${progress.doneActions}/${progress.totalActions}, checklist ${progress.checklistPct}%.`);
+  } else {
+    lines.push('Belum ada action untuk issue ini.');
+  }
+  if (blockedTitles.length) lines.push(`Terhambat: ${blockedTitles.join('; ')}.`);
+  return lines.join(' ');
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoEvidence, formatDiff, nextReviewOptions, suggestDecision, trendVsLast } from '@/lib/domain/evaluationForm';
+import { autoEvidence, draftObservation, formatDiff, nextReviewOptions, suggestDecision, trendVsLast } from '@/lib/domain/evaluationForm';
 
 describe('evaluationForm helpers', () => {
   it('reads the trend in the direction of the target', () => {
@@ -28,5 +28,19 @@ describe('evaluationForm helpers', () => {
     expect(nextReviewOptions(7).find((o) => o.isCadence).days).toBe(7);
     expect(nextReviewOptions(3).map((o) => o.days)).toEqual([1, 3, 7, 14]);
     expect(formatDiff(-2.5, '%')).toMatch(/^−2,50%$/);
+  });
+
+  it('drafts an observation from the numbers and action progress', () => {
+    const issue = { unit: '%', target: 30, direction: 'up' };
+    const text = draftObservation({
+      issue,
+      actual: 20,
+      trend: { dir: 'better', diff: 5 },
+      met: false,
+      progress: { totalActions: 3, doneActions: 1, checklistPct: 40 },
+      blockedTitles: ['Caring ulang (menunggu data)'],
+    });
+    expect(text).toBe('Aktual 20% (+5,00% vs evaluasi lalu, membaik), target 30% belum tercapai. Action selesai 1/3, checklist 40%. Terhambat: Caring ulang (menunggu data).');
+    expect(draftObservation({ issue: {}, actual: null, progress: { totalActions: 0 } })).toBe('Belum ada action untuk issue ini.');
   });
 });

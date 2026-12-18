@@ -4,6 +4,7 @@ import ConfirmationModal from '@/components/ui/Modal';
 import { EvidenceFilePicker } from '@/features/evaluation/EvidenceAttachments';
 import { EVIDENCE_ACCEPT_LABEL } from '@/lib/domain/attachments';
 import {
+  computeIssueProgress,
   computeOutcomeProgressPct,
   getClosingErrors,
   getLatestEvaluation,
@@ -13,7 +14,7 @@ import {
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
-import { DECISIONS, autoEvidence, formatDiff, nextReviewOptions, suggestDecision, trendVsLast } from '@/lib/domain/evaluationForm';
+import { DECISIONS, autoEvidence, draftObservation, formatDiff, nextReviewOptions, suggestDecision, trendVsLast } from '@/lib/domain/evaluationForm';
 
 export default function EvaluationModal({ state, issue, today, kpi = null, onClose, onSave }) {
   const linkedKpi = issue.kpiKey ? findKpi(kpi, issue.kpiKey) : null;
@@ -52,6 +53,12 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
   const previewPct = hasActual ? computeOutcomeProgressPct(issue, { actual: numericActual }) : 0;
   const lastEval = useMemo(() => getLatestEvaluation(state, issue.id), [state, issue.id]);
   const trend = trendVsLast(issue, actualValue, lastEval);
+  const progress = useMemo(() => computeIssueProgress(state, issue.id), [state, issue.id]);
+  const blockedActions = useMemo(() => state.actions.filter((a) => a.issue === issue.id && a.status === 'blocked'), [state.actions, issue.id]);
+  const fillDraft = () =>
+    setObservation(
+      draftObservation({ issue, actual: actualValue, trend, met: previewMet, progress, blockedTitles: blockedActions.map((a) => a.blocker ? `${a.title} (${a.blocker})` : a.title) }),
+    );
 
   const evidenceText =
     evidence.trim() ||
@@ -118,8 +125,18 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
                 <div className="mt-1">Close dinilai dari action &amp; checklist yang selesai serta bukti evaluasi.</div>
               </>
             )}
+            <div className="mt-2 border-t border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
+              {progress.totalActions ? (
+                <>
+                  Action selesai <strong>{progress.doneActions}/{progress.totalActions}</strong> · checklist <strong>{progress.checklistPct}%</strong>
+                  {blockedActions.length > 0 && <span className="font-bold text-rose-700"> · {blockedActions.length} terhambat</span>}
+                </>
+              ) : (
+                <span className="font-bold text-amber-800">Belum ada action untuk issue ini.</span>
+              )}
+            </div>
             {lastEval && (
-              <div className="mt-2 border-t border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
+              <div className="mt-1 text-[11px] text-indigo-900/80"> border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
                 Evaluasi terakhir {String(lastEval.createdAt).slice(0, 10)}
                 {hasNumber(lastEval.actual) ? (
                   <>
@@ -185,18 +202,26 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
           </div>
 
           {/* 2. Catatan */}
-          <label className="block font-semibold text-slate-700">
-            Catatan Evaluasi *
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="eval-observation" className="font-semibold text-slate-700">
+                Catatan Evaluasi *
+              </label>
+              <button type="button" onClick={fillDraft} className="text-[11px] font-bold text-indigo-700 hover:underline">
+                ✎ Isi draf dari data
+              </button>
+            </div>
             <textarea
+              id="eval-observation"
               rows={3}
               maxLength={4000}
               value={observation}
               onChange={(e) => setObservation(e.target.value)}
-              placeholder="Apa yang berubah sejak evaluasi lalu? Action mana yang efektif, apa kendalanya?"
+              placeholder="Apa yang berubah sejak evaluasi lalu? Action mana yang efektif, apa kendalanya? Klik 'Isi draf dari data' untuk mulai."
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
               required
             />
-          </label>
+          </div>
 
           {/* 3. Keputusan */}
           <fieldset>
