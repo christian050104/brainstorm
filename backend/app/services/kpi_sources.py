@@ -53,6 +53,9 @@ class Kpi:
     denominator: str | None
     description: str
     scale: float = 1.0  # pembagi tampilan (mis. Rupiah -> juta)
+    # Pembanding "bulan lalu, tanggal sama": kolom hasil Source.prev_query (opsional).
+    prev_numerator: str | None = None
+    prev_denominator: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,17 +68,21 @@ class Source:
     period_query: Callable[[dict[str, Any]], tuple[str, tuple]]
     freshness_sql: str
     format_period: Callable[[Any], str]
+    # Query periode sebelumnya s/d tanggal setara -> baris (region, branch, prev_*). Opsional.
+    prev_query: Callable[[dict[str, Any]], tuple[str, tuple] | None] | None = None
 
 
 KPIS: list[Kpi] = [
     Kpi("pranpc.rr", "pranpc", "% Paid PraNPC (RR)", "%", "up", "rate", "paid", "wo",
-        "SND berstatus bayar PAID dibagi seluruh SND serah periode aktif (siklus tgl 6 s/d 5)."),
+        "SND berstatus bayar PAID dibagi seluruh SND serah periode aktif (siklus tgl 6 s/d 5).",
+        prev_numerator="prev_paid", prev_denominator="prev_wo"),
     Kpi("pranpc.contacted", "pranpc", "% Contacted PraNPC", "%", "up", "rate", "contacted", "wo",
         "SND dengan Status_Caring = Contacted dibagi seluruh SND serah."),
     Kpi("pranpc.unpaid", "pranpc", "SND belum bayar (PraNPC)", "SND", "down", "sum", "unpaid", None,
         "Jumlah SND serah yang belum berstatus PAID."),
     Kpi("mobile.paid", "mobile", "% Paid Collection Mobile", "%", "up", "rate", "paid", "total",
-        "Pelanggan is_paid = 1 dibagi seluruh pelanggan serah mobile periode aktif."),
+        "Pelanggan is_paid = 1 dibagi seluruh pelanggan serah mobile periode aktif (Paid Rate, cacah MSISDN).",
+        prev_numerator="prev_paid", prev_denominator="prev_total"),
     Kpi("mobile.contacted", "mobile", "% Contacted Mobile", "%", "up", "rate", "contacted", "total",
         "Pelanggan is_contacted = 1 dibagi seluruh pelanggan serah mobile."),
     Kpi("mobile.visit", "mobile", "% Pelanggan dikunjungi (Visit)", "%", "up", "rate", "visited", "total",
@@ -167,6 +174,97 @@ def _c3mr_query(ctx: dict[str, Any]) -> tuple[str, tuple]:
     )
 
 
+def _to_date(value: Any) -> dt.date | None:
+    if value is None:
+        return None
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    try:
+        return dt.date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _shift_month(first: dt.date, delta: int) -> dt.date:
+    index = first.year * 12 + first.month - 1 + delta
+    return dt.date(index // 12, index % 12 + 1, 1)
+
+
+def _same_day_prev_month(day: dt.date) -> dt.date:
+    """Tanggal yang sama sebulan sebelumnya, dijepit ke akhir bulan (31 Mar -> 28/29 Feb)."""
+    first_prev = _shift_month(day.replace(day=1), -1)
+    last_prev = day.replace(day=1) - dt.timedelta(days=1)
+    return first_prev.replace(day=min(day.day, last_prev.day))
+
+
+def prev_cutoff(cur_start: dt.date, cur_end: dt.date, prev_start: dt.date, prev_end: dt.date,
+                as_of: dt.date | None, today: dt.date) -> dt.date | None:
+    """Batas tanggal bayar periode lalu untuk pembanding "tgl sama" (port _equivalent_prev_index PraNPC).
+
+    Periode berjalan sudah tutup -> bandingkan dengan periode lalu penuh. Selama berjalan, titik acuannya
+    tanggal bayar terakhir yang sudah masuk (data bayar biasanya H-1), dijepit ke hari ini.
+    """
+    if today > cur_end:
+        return prev_end
+    if as_of is None:
+        return None
+    ref = min(as_of, today)
+    if ref < cur_start:
+        return None
+    return min(_same_day_prev_month(ref), prev_end)
+
+
+def _pranpc_prev_query(ctx: dict[str, Any]) -> tuple[str, tuple] | None:
+    first = _to_date(ctx["period"]).replace(day=1)
+    cur_start, cur_end = first.replace(day=6), _shift_month(first, 1).replace(day=5)
+    prev_first = _shift_month(first, -1)
+    prev_start, prev_end = prev_first.replace(day=6), first.replace(day=5)
+    cutoff = prev_cutoff(cur_start, cur_end, prev_start, prev_end, _to_date(ctx.get("as_of")), ctx["today"])
+    if cutoff is None:
+        return None
+    ctx["prev_cutoff"] = cutoff
+    return (
+        f"""
+        SELECT /*+ MAX_EXECUTION_TIME({QUERY_TIMEOUT_MS}) */
+          COALESCE(NULLIF(TRIM(`REGION`), ''), '(tanpa region)') AS region,
+          COALESCE(NULLIF(TRIM(`BRANCH`), ''), '(tanpa branch)') AS branch,
+          COUNT(*) AS prev_wo,
+          SUM(UPPER(TRIM(COALESCE(`status bayar`, ''))) = 'PAID'
+              AND DATE(`Tgl Bayar`) BETWEEN %s AND %s) AS prev_paid
+        FROM db_collection
+        WHERE `Periode` = %s
+        GROUP BY 1, 2
+        """,
+        (prev_start.isoformat(), cutoff.isoformat(), prev_first.isoformat()),
+    )
+
+
+def _mobile_prev_query(ctx: dict[str, Any]) -> tuple[str, tuple] | None:
+    first = _to_date(ctx["period"]).replace(day=1)
+    cur_end = _shift_month(first, 1) - dt.timedelta(days=1)
+    prev_first = _shift_month(first, -1)
+    prev_end = first - dt.timedelta(days=1)
+    cutoff = prev_cutoff(first, cur_end, prev_first, prev_end, _to_date(ctx.get("as_of")), ctx["today"])
+    if cutoff is None:
+        return None
+    ctx["prev_cutoff"] = cutoff
+    return (
+        f"""
+        SELECT /*+ MAX_EXECUTION_TIME({QUERY_TIMEOUT_MS}) */
+          COALESCE(NULLIF(TRIM(regional), ''), '(tanpa region)') AS region,
+          COALESCE(NULLIF(TRIM(branch_final), ''), '(tanpa branch)') AS branch,
+          COUNT(*) AS prev_total,
+          SUM(COALESCE(is_paid, 0) = 1 AND tgl_bayar <= %s) AS prev_paid
+        FROM coll_mobile_fact
+        WHERE periode = %s
+        GROUP BY 1, 2
+        """,
+        (cutoff.isoformat(), prev_first.isoformat()),
+    )
+
+
 def _first_value(row: dict[str, Any] | None) -> Any:
     return next(iter(row.values())) if row else None
 
@@ -184,6 +282,7 @@ SOURCES: dict[str, Source] = {
         ),
         freshness_sql="SELECT MAX(`Tgl Bayar`) FROM db_collection WHERE `Periode` = %s",
         format_period=lambda p: str(p)[:7],
+        prev_query=_pranpc_prev_query,
     ),
     "mobile": Source(
         id="mobile",
@@ -198,6 +297,7 @@ SOURCES: dict[str, Source] = {
         ),
         freshness_sql="SELECT MAX(tgl_bayar) FROM coll_mobile_fact WHERE periode = %s",
         format_period=lambda p: str(p)[:7],
+        prev_query=_mobile_prev_query,
     ),
     "c3mr": Source(
         id="c3mr",
@@ -259,13 +359,26 @@ def _local_today() -> dt.date:
     return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=utc_offset_hours())).date()
 
 
+def _merge_rows(rows: list[dict[str, Any]], extra: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Gabungkan kolom pembanding ke baris (region, branch) yang sama; baris baru tetap dipakai."""
+    index = {(r["region"], r["branch"]): r for r in rows}
+    for r in extra:
+        key = (r["region"], r["branch"])
+        if key in index:
+            index[key].update({k: v for k, v in r.items() if k not in ("region", "branch")})
+        else:
+            index[key] = dict(r)
+            rows.append(index[key])
+    return rows
+
+
 def fetch_source(source: Source, today: dt.date | None = None) -> dict[str, Any]:
     """Jalankan query agregat satu sumber. Mengembalikan baris per (region, branch)."""
     cfg = source_settings(source)
     if cfg is None:
         return {"status": "off", "error": f"{source.env_url} belum diisi di .env.local."}
     day = today or _local_today()
-    ctx: dict[str, Any] = {"active_start": _active_period_start(day), "month_start": day.replace(day=1)}
+    ctx: dict[str, Any] = {"active_start": _active_period_start(day), "month_start": day.replace(day=1), "today": day}
     if source.id == "c3mr":
         ctx["area"] = get_setting("SOURCE_C3MR_AREA", "")
     started = dt.datetime.now(dt.timezone.utc)
@@ -283,6 +396,11 @@ def fetch_source(source: Source, today: dt.date | None = None) -> dict[str, Any]
             rows = [dict(r) for r in cur.fetchall()]
             cur.execute(source.freshness_sql, (period,))
             as_of = _first_value(cur.fetchone())
+            ctx["as_of"] = as_of
+            prev = source.prev_query(ctx) if source.prev_query else None
+            if prev:
+                cur.execute(*prev)
+                rows = _merge_rows(rows, [dict(r) for r in cur.fetchall()])
     finally:
         conn.close()
     return {
@@ -290,6 +408,7 @@ def fetch_source(source: Source, today: dt.date | None = None) -> dict[str, Any]
         "period": source.format_period(period),
         "rows": rows,
         "dataAsOf": as_of.isoformat() if hasattr(as_of, "isoformat") else (str(as_of) if as_of else None),
+        "prevCutoff": ctx["prev_cutoff"].isoformat() if ctx.get("prev_cutoff") else None,
         "elapsedMs": int((dt.datetime.now(dt.timezone.utc) - started).total_seconds() * 1000),
     }
 
@@ -330,7 +449,13 @@ def compute_snapshots(source: Source, rows: list[dict[str, Any]]) -> list[dict[s
             else:
                 den = None
                 value = round(num / kpi.scale, 2)
-            out.append({"kpi_key": kpi.key, "scope": scope, "value": value, "numerator": num, "denominator": den})
+            prev_value = None
+            if kpi.prev_numerator and kpi.prev_denominator:
+                prev_den = acc.get(kpi.prev_denominator, 0.0)
+                if prev_den:
+                    prev_value = round(acc.get(kpi.prev_numerator, 0.0) / prev_den * 100, 2)
+            out.append({"kpi_key": kpi.key, "scope": scope, "value": value, "numerator": num,
+                        "denominator": den, "prev_value": prev_value})
     return out
 
 
@@ -372,7 +497,8 @@ def pull_now(trigger: str = "manual", triggered_by: str | None = None, settings:
                 result["rowCount"] = len(rows or [])
                 result["kpiValues"] = len(computed)
                 snapshots += [
-                    (run_id, started, s["kpi_key"], s["scope"], result["period"], s["value"], s["numerator"], s["denominator"])
+                    (run_id, started, s["kpi_key"], s["scope"], result["period"], s["value"], s["numerator"],
+                     s["denominator"], s.get("prev_value"))
                     for s in computed
                 ]
             detail[source.id] = result
@@ -385,8 +511,8 @@ def pull_now(trigger: str = "manual", triggered_by: str | None = None, settings:
                 if snapshots:
                     cur.executemany(
                         """INSERT INTO kpi_snapshots
-                           (run_id, pulled_at, kpi_key, scope, period, value, numerator, denominator)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                           (run_id, pulled_at, kpi_key, scope, period, value, numerator, denominator, prev_value)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                         snapshots,
                     )
                 cur.execute(
@@ -451,7 +577,7 @@ def kpi_overview(actor: dict[str, Any], settings: DbSettings | None = None) -> d
             last_good = cur.fetchone()
             # Nilai terbaru per KPI: dari penarikan terakhir yang berhasil untuk sumber KPI itu.
             cur.execute(
-                """SELECT s.kpi_key, s.scope, s.period, s.value, s.numerator, s.denominator, s.pulled_at
+                """SELECT s.kpi_key, s.scope, s.period, s.value, s.numerator, s.denominator, s.prev_value, s.pulled_at
                    FROM kpi_snapshots s
                    JOIN (SELECT kpi_key, MAX(run_id) AS run_id FROM kpi_snapshots GROUP BY kpi_key) m
                      ON m.kpi_key = s.kpi_key AND m.run_id = s.run_id"""
@@ -473,6 +599,7 @@ def kpi_overview(actor: dict[str, Any], settings: DbSettings | None = None) -> d
             "value": r["value"],
             "numerator": r["numerator"],
             "denominator": r["denominator"],
+            "prevValue": r["prev_value"],
             "period": r["period"],
             "pulledAt": _iso(r["pulled_at"]),
         }
@@ -495,6 +622,7 @@ def kpi_overview(actor: dict[str, Any], settings: DbSettings | None = None) -> d
                 "error": d.get("error"),
                 "period": d.get("period"),
                 "dataAsOf": d.get("dataAsOf"),
+                "prevCutoff": d.get("prevCutoff"),
                 "rowCount": d.get("rowCount"),
                 "elapsedMs": d.get("elapsedMs"),
             }

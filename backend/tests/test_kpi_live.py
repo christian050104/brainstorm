@@ -133,3 +133,19 @@ def test_pull_overview_and_evaluation_from_system(login, fake_sources):
     )
     evs = [e for e in res.json()["workspace"]["evaluations"] if e["issue"] == iid]
     assert evs[-1]["actual"] == 45 and evs[-1]["actualSource"] is None
+
+
+def test_prev_cutoff_same_date_last_period():
+    import datetime as dt
+    from backend.app.services.kpi_sources import prev_cutoff
+
+    d = dt.date
+    # PraNPC Des 2026 (6 Des - 5 Jan), bayar terakhir 17 Des -> periode lalu s/d 17 Nov.
+    assert prev_cutoff(d(2026, 12, 6), d(2027, 1, 5), d(2026, 11, 6), d(2026, 12, 5), d(2026, 12, 17), d(2026, 12, 18)) == d(2026, 11, 17)
+    # Tgl 1-5 Jan masih periode Des: 3 Jan -> 3 Des.
+    assert prev_cutoff(d(2026, 12, 6), d(2027, 1, 5), d(2026, 11, 6), d(2026, 12, 5), d(2027, 1, 3), d(2027, 1, 4)) == d(2026, 12, 3)
+    # Akhir bulan dijepit: 31 Mar -> 28 Feb (Mobile, bulan kalender).
+    assert prev_cutoff(d(2027, 3, 1), d(2027, 3, 31), d(2027, 2, 1), d(2027, 2, 28), d(2027, 3, 31), d(2027, 3, 31)) == d(2027, 2, 28)
+    # Periode sudah tutup -> periode lalu penuh; belum ada bayar -> tidak ada pembanding.
+    assert prev_cutoff(d(2026, 11, 6), d(2026, 12, 5), d(2026, 10, 6), d(2026, 11, 5), d(2026, 12, 5), d(2026, 12, 18)) == d(2026, 11, 5)
+    assert prev_cutoff(d(2026, 12, 6), d(2027, 1, 5), d(2026, 11, 6), d(2026, 12, 5), None, d(2026, 12, 8)) is None

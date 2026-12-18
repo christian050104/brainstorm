@@ -49,6 +49,12 @@ C3MR    (c3mr_data_serah)   ┘          │
 Cakupan setiap KPI: seluruh area, per region, per branch. Periode: PraNPC memakai siklus
 tanggal 6 s/d 5 (tanggal 1–5 masih periode bulan lalu); Mobile bulan kalender; C3MR `periode` terakhir
 yang ada di `c3mr_data_serah` (data serah C3MR biasanya baru masuk setelah bulannya berjalan).
+**Pembanding "bulan lalu, tanggal sama"** (`pranpc.rr`, `mobile.paid`): periode sebelumnya dihitung
+sampai tanggal yang setara dengan tanggal bayar terakhir periode berjalan, aturan yang sama dengan
+dashboard PraNPC (`features/overview.py`, `_equivalent_prev_index`). Disimpan di
+`kpi_snapshots.prev_value` (migrasi 008). Contoh 18 Des 2026: PraNPC 8,36% vs 8,97% s/d 17 Nov (−0,61 pp),
+sama dengan dashboard resmi.
+
 Katalog ada di `backend/app/services/kpi_sources.py` (`KPIS`, `SOURCES`).
 
 ## Konfigurasi (`.env.local`)

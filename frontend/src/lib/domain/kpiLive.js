@@ -24,7 +24,8 @@ export function kpiValue(kpi, key, scope = 'area') {
 export function formatKpiNumber(value, unit) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
   const n = Number(value);
-  const digits = unit === '%' || unit === 'Rp juta' ? 1 : 0;
+  // 2 desimal untuk persen, sama dengan dashboard PraNPC/Mobile resmi (8,36%, bukan 8,4%).
+  const digits = unit === '%' ? 2 : unit === 'Rp juta' ? 1 : 0;
   const text = n.toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   if (unit === '%') return `${text}%`;
   if (unit === 'Rp juta') return `Rp ${text} jt`;
@@ -65,4 +66,24 @@ export function liveVsTarget(issue, value) {
   if (!isNum(value) || !isNum(issue?.target) || !issue?.direction) return null;
   const met = issue.direction === 'up' ? Number(value) >= Number(issue.target) : Number(value) <= Number(issue.target);
   return { met, gap: Math.round((Number(value) - Number(issue.target)) * 100) / 100 };
+}
+
+/** Selisih terhadap bulan lalu pada tanggal yang sama (pp): { prev, delta, good } atau null. */
+export function vsPrevMonth(value, prevValue, direction) {
+  if (!isNum(value) || !isNum(prevValue)) return null;
+  const delta = Math.round((Number(value) - Number(prevValue)) * 100) / 100;
+  return { prev: Number(prevValue), delta, good: delta === 0 ? null : direction === 'down' ? delta < 0 : delta > 0 };
+}
+
+/** "+0,61 pp" / "−0,61 pp" / "±0,00 pp". */
+export function formatPp(delta) {
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '±';
+  return `${sign}${Math.abs(delta).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pp`;
+}
+
+/** "17 Nov" dari "2026-11-17". */
+export function formatShortDate(isoDate) {
+  if (!isoDate) return '';
+  const d = new Date(`${String(isoDate).slice(0, 10)}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
