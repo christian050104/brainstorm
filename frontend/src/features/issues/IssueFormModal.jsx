@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import ConfirmationModal from '@/components/ui/Modal';
 import DeleteWithReason from '@/components/ui/DeleteWithReason';
+import SaveNotice from '@/components/ui/SaveNotice';
 import {
   CADENCE_OPTIONS,
   ISSUE_CATEGORIES,
@@ -16,6 +17,7 @@ import {
   findUser,
   hasNumber,
   inferDirection,
+  isTargetMet,
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
@@ -135,7 +137,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
   const hasCatalog = kpi?.catalog?.length > 0;
 
   const [form, setForm] = useState(() => initialForm({ existingIssue, prefill, kpi, today }));
-  const [error, setError] = useState('');
+  // 'error' = isian wajib dibetulkan, 'confirm' = peringatan yang boleh tetap disimpan.
+  const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
@@ -195,52 +198,76 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
 
   const setDue = (value) => setForm((prev) => ({ ...prev, due: value, nextReview: prev.nextReview > value ? value : prev.nextReview }));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
+  // Indikator hasil terukur opsional. Bila baseline & target terisi, arahnya mengikuti kedua angka itu.
+  const baselineText = String(form.baseline ?? '').trim();
+  const targetText = String(form.target ?? '').trim();
+  const baselineNum = baselineText && hasNumber(baselineText) ? Number(baselineText) : null;
+  const targetNum = targetText && hasNumber(targetText) ? Number(targetText) : null;
+  const finalDirection = baselineNum !== null && targetNum !== null ? inferDirection(baselineNum, targetNum) : form.direction || '';
+
+  // Semua isian yang wajib dibetulkan, ditampilkan sekaligus.
+  const blockingProblems = () => {
+    const problems = [];
+    if (!String(form.title || '').trim()) problems.push('Judul issue wajib diisi.');
+    if (!String(form.sourceDetail || '').trim()) problems.push('Isi nama tools / sumber data / informan.');
+    if (!existingIssue || structuredLocation || !location) {
+      if (!form.region && !form.branch) problems.push('Pilih Region atau Branch tempat masalah terjadi.');
+      if (!form.channel) problems.push('Pilih Kanal / unit kerja yang terdampak.');
+    }
+    if (!form.category) problems.push('Pilih kategori issue.');
+    if (!form.rootCause) problems.push('Pilih akar masalah utama agar analisis akar masalah valid.');
+    if (!String(form.evidence || '').trim()) problems.push('Bukti / kondisi masalah wajib diisi.');
+    if (!String(form.closeCriteria || '').trim()) problems.push('Syarat close wajib diisi.');
+    if (!form.owner) problems.push('Pilih pelaksana issue dari tim Anda.');
+    if (!validDay(form.due) || !validDay(form.nextReview)) problems.push('Tanggal tenggat dan jadwal evaluasi harus valid.');
+    else {
+      if (!existingIssue && form.due < today) problems.push('Tenggat issue baru tidak boleh sebelum hari ini.');
+      if (form.nextReview > form.due) problems.push('Jadwal evaluasi berikutnya tidak boleh melewati tenggat issue.');
+      if (!existingIssue && form.nextReview < today) problems.push('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
+    }
+    if (!prioReady) problems.push('Isi skor Dampak dan Urgensi agar prioritas issue tidak berupa tebakan.');
+    if (form.indMode === 'system' && !form.kpiKey && hasCatalog) problems.push('Pilih KPI sistem, atau ganti ke "Isi manual" jika indikator tidak ada di sistem.');
+    if ((baselineText && baselineNum === null) || (targetText && targetNum === null)) problems.push('Baseline dan Target harus berupa angka (atau dikosongkan).');
+    else if (baselineNum !== null && targetNum !== null && baselineNum === targetNum) {
+      problems.push('Baseline dan target tidak boleh sama. Tentukan angka target, atau kosongkan target.');
+    } else if (targetNum !== null && baselineNum === null && !form.direction) {
+      problems.push('Target tanpa baseline: pilih Arah Pencapaian Target (Naik atau Turun) agar target bisa dinilai.');
+    }
+    if (existingIssue && !String(form.reason || '').trim()) problems.push('Isi alasan perubahan issue/target agar tercatat di riwayat audit.');
+    return problems;
+  };
+
+  // Hal yang patut dicek ulang, tapi pengguna boleh tetap menyimpan.
+  const softWarnings = () => {
+    const warnings = [];
+    const name = (id) => findUser(state.users, id).name;
+    if (similarIssues.length) warnings.push(`Mirip dengan issue aktif: ${similarIssues.map(({ issue }) => issue.id).join(', ')}. Pastikan bukan duplikat.`);
+    if (existingIssue) {
+      const oldTarget = hasNumber(existingIssue.target) ? Number(existingIssue.target) : null;
+      const oldBaseline = hasNumber(existingIssue.baseline) ? Number(existingIssue.baseline) : null;
+      if (oldTarget !== targetNum) warnings.push(`Target berubah dari ${oldTarget ?? 'kosong'} menjadi ${targetNum ?? 'kosong'}. Penilaian evaluasi berikutnya memakai target baru.`);
+      if (oldBaseline !== baselineNum) warnings.push(`Baseline berubah dari ${oldBaseline ?? 'kosong'} menjadi ${baselineNum ?? 'kosong'}.`);
+      if (existingIssue.owner !== form.owner) {
+        const openActions = state.actions.filter((a) => a.issue === existingIssue.id && a.status !== 'done').length;
+        warnings.push(
+          `Pelaksana pindah dari ${name(existingIssue.owner)} ke ${name(form.owner)}.${openActions ? ` ${openActions} action yang berjalan tetap di PIC lamanya, cek apakah perlu dipindah.` : ''}`,
+        );
+      }
+      if (existingIssue.kpiKey && !form.kpiKey) warnings.push('Issue tidak lagi terhubung ke Data Live, jadi angka evaluasi harus diisi manual.');
+      if (validDay(existingIssue.due) && form.due > existingIssue.due) warnings.push(`Tenggat issue mundur dari ${existingIssue.due} ke ${form.due}.`);
+    } else {
+      if (targetNum === null) warnings.push('Issue tanpa target angka: close nanti dinilai dari bukti saja, bukan dari angka.');
+      if (targetNum !== null && live && Number.isFinite(live.value) && isTargetMet({ ...form, target: targetNum, direction: finalDirection }, { actual: live.value })) {
+        warnings.push(`Data Live saat ini (${formatKpiNumber(live.value, linked?.unit)}) sudah memenuhi target. Mungkin targetnya perlu dinaikkan.`);
+      }
+    }
+    return warnings;
+  };
+
+  const save = async () => {
+    setNotice(null);
+    setSaving(true);
     try {
-      if (!String(form.title || '').trim()) throw new Error('Judul issue wajib diisi.');
-      if (!String(form.sourceDetail || '').trim()) throw new Error('Isi nama tools / sumber data / informan.');
-      if (!existingIssue || structuredLocation || !location) {
-        if (!form.region && !form.branch) throw new Error('Pilih Region atau Branch tempat masalah terjadi.');
-        if (!form.channel) throw new Error('Pilih Kanal / unit kerja yang terdampak.');
-      }
-      if (!form.category) throw new Error('Pilih kategori issue.');
-      if (!form.rootCause) throw new Error('Pilih akar masalah utama — jangan dibiarkan default agar analisis akar masalah valid.');
-      if (!String(form.evidence || '').trim()) throw new Error('Bukti / kondisi masalah wajib diisi.');
-      if (!String(form.closeCriteria || '').trim()) throw new Error('Syarat close wajib diisi.');
-      if (!form.owner) throw new Error('Pilih pelaksana issue dari tim Anda.');
-      if (!validDay(form.due) || !validDay(form.nextReview)) throw new Error('Tanggal tenggat dan jadwal evaluasi harus valid.');
-      if (!existingIssue && form.due < today) throw new Error('Tenggat issue baru tidak boleh sebelum hari ini.');
-      if (form.nextReview > form.due) throw new Error('Jadwal evaluasi berikutnya tidak boleh melewati tenggat issue.');
-      if (!existingIssue && form.nextReview < today) throw new Error('Jadwal evaluasi berikutnya tidak boleh sebelum hari ini.');
-      if (!prioReady) throw new Error('Isi skor Dampak dan Urgensi agar prioritas issue tidak berupa tebakan.');
-      if (form.indMode === 'system' && !form.kpiKey && hasCatalog) {
-        throw new Error('Pilih KPI sistem, atau ganti ke "Isi manual" jika indikator tidak ada di sistem.');
-      }
-
-      // Indikator hasil terukur is optional. When baseline and target are both filled the direction follows from them.
-      const baselineText = String(form.baseline ?? '').trim();
-      const targetText = String(form.target ?? '').trim();
-      if ((baselineText && !hasNumber(baselineText)) || (targetText && !hasNumber(targetText))) {
-        throw new Error('Baseline dan Target harus berupa angka (atau dikosongkan).');
-      }
-      const baseline = baselineText ? Number(baselineText) : null;
-      const target = targetText ? Number(targetText) : null;
-      let direction = form.direction || '';
-      if (baseline !== null && target !== null) {
-        if (baseline === target) {
-          throw new Error('Baseline dan target tidak boleh sama — tentukan angka target yang ingin dicapai, atau kosongkan target.');
-        }
-        direction = inferDirection(baseline, target);
-      } else if (target !== null && !direction) {
-        throw new Error('Target tanpa baseline: pilih Arah Pencapaian Target (Naik atau Turun) agar target bisa dinilai.');
-      }
-      if (existingIssue && !String(form.reason || '').trim()) {
-        throw new Error('Isi alasan perubahan issue/target agar tercatat di riwayat audit.');
-      }
-
-      setSaving(true);
       await onSave({
         title: form.title.trim(),
         category: form.category,
@@ -255,9 +282,9 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         evidence: form.evidence.trim(),
         metric: String(form.metric || '').trim(),
         unit: String(form.unit || '').trim(),
-        baseline,
-        target,
-        direction,
+        baseline: baselineNum,
+        target: targetNum,
+        direction: finalDirection,
         kpiKey: form.kpiKey || '',
         kpiScope: form.kpiKey ? form.kpiScope || 'area' : '',
         due: form.due,
@@ -272,8 +299,23 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       });
     } catch (err) {
       setSaving(false);
-      setError(err.message);
+      setNotice({ kind: 'error', title: 'Issue gagal disimpan', items: [err.message] });
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const problems = blockingProblems();
+    if (problems.length) {
+      setNotice({ kind: 'error', title: existingIssue ? 'Perubahan belum bisa disimpan' : 'Issue belum bisa disimpan', items: problems });
+      return;
+    }
+    const warnings = softWarnings();
+    if (warnings.length) {
+      setNotice({ kind: 'confirm', title: 'Periksa sebelum menyimpan', items: warnings });
+      return;
+    }
+    save();
   };
 
   const scoreSelect = (k, { optional = false } = {}) => {
@@ -316,9 +358,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
       onClose={onClose}
       maxWidth="max-w-3xl"
     >
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <div className="p-6 space-y-6 max-h-[72vh] overflow-y-auto text-xs">
-          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
 
           {/* 1. Judul & sumber */}
           {Section({
@@ -745,6 +786,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
           </button>
         </div>
       </form>
+      <SaveNotice notice={notice} onClose={() => setNotice(null)} onConfirm={save} />
     </ConfirmationModal>
   );
 }

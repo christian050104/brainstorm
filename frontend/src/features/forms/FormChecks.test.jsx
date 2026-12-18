@@ -8,6 +8,12 @@ import EvaluationModal from '@/features/evaluation/EvaluationFormModal';
 import { createDemoSeed } from '@/lib/domain/seedData';
 import { ISSUE_SCORE_SCALES, localDay } from '@/lib/domain/opsEngine';
 
+// Peringatan lunak muncul di dialog konfirmasi; tes yang hanya menguji penyimpanan langsung menyetujuinya.
+const confirmIfAsked = () => {
+  const keep = screen.queryByRole('button', { name: 'Tetap Simpan' });
+  if (keep) fireEvent.click(keep);
+};
+
 const today = localDay();
 
 describe('form modal checks', () => {
@@ -27,9 +33,32 @@ describe('form modal checks', () => {
     expect(screen.getByText(/Arah otomatis dari baseline → target/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^Alasan perubahan/), { target: { value: 'uji' } });
     fireEvent.submit(target.closest('form'));
+    confirmIfAsked();
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     // Legacy issue without structured location keeps its location text.
     expect(onSave.mock.calls[0][0]).toMatchObject({ target: flipped, direction: issue.direction === 'up' ? 'down' : 'up', location: issue.location });
+  });
+
+  it('editing an issue: changed target and executor are confirmed in a dialog first', async () => {
+    const state = createDemoSeed(today);
+    const issue = state.issues.find((i) => i.status !== 'closed' && i.reviewer === 'om-jolly' && state.actions.some((a) => a.issue === i.id && a.status !== 'done'));
+    const om = state.users.find((u) => u.id === 'om-jolly');
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<IssueModal state={state} actor={om} today={today} existingIssue={issue} onClose={vi.fn()} onSave={onSave} />);
+    const newTarget = issue.direction === 'up' ? Number(issue.target) + 5 : Number(issue.target) - 5;
+    fireEvent.change(screen.getByLabelText(/^Target/), { target: { value: String(newTarget) } });
+    const other = [...screen.getByLabelText(/^Pelaksana issue/).querySelectorAll('option')].find((o) => o.value && o.value !== issue.owner).value;
+    fireEvent.change(screen.getByLabelText(/^Pelaksana issue/), { target: { value: other } });
+    fireEvent.change(screen.getByLabelText(/^Alasan perubahan/), { target: { value: 'Target dinaikkan' } });
+    fireEvent.submit(screen.getByLabelText(/^Target/).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Periksa sebelum menyimpan' });
+    expect(dialog.textContent).toMatch(/Target berubah/);
+    expect(dialog.textContent).toMatch(/Pelaksana pindah/);
+    expect(dialog.textContent).toMatch(/action yang berjalan tetap di PIC lamanya/);
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tetap Simpan' }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ target: newTarget, owner: other });
   });
 
   it('new issue: OM assigns only direct reports, is the reviewer, and the measurable indicator is optional', async () => {
@@ -64,7 +93,7 @@ describe('form modal checks', () => {
     fill(/^Region/, 'SUMBAGUT');
     fill(/^Kanal/, 'SVP');
     fireEvent.submit(form);
-    expect(await screen.findByText(/Pilih kategori/, { selector: 'div' })).toBeTruthy();
+    expect(await screen.findByText(/Pilih kategori/, { selector: 'li' })).toBeTruthy();
     fill(/^Kategori/, 'Proses & SOP');
     fill(/^Akar masalah/, 'Kualitas Data Pelanggan');
 
@@ -78,6 +107,7 @@ describe('form modal checks', () => {
     // Everything about the indicator left empty is fine; readiness/effort stay unrated.
     fill(/^Target/, '');
     fireEvent.submit(form);
+    confirmIfAsked();
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({
       owner: 'koord-harry',

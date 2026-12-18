@@ -5,6 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import IssueModal from '@/features/issues/IssueFormModal';
 import { createDemoSeed } from '@/lib/domain/seedData';
 
+// Peringatan lunak muncul di dialog konfirmasi; tes yang hanya menguji penyimpanan langsung menyetujuinya.
+const confirmIfAsked = () => {
+  const keep = screen.queryByRole('button', { name: 'Tetap Simpan' });
+  if (keep) fireEvent.click(keep);
+};
+
 const today = '2026-12-11';
 
 describe('new issue priority scores', () => {
@@ -35,6 +41,7 @@ describe('new issue priority scores', () => {
     // Readiness & effort are optional.
     fireEvent.change(screen.getByLabelText(/^Mendesak/), { target: { value: '4' } });
     fireEvent.submit(impact.closest('form'));
+    confirmIfAsked();
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({ impact: 5, urgency: 4, readiness: null, effort: null });
     expect(screen.getByText('P1')).toBeTruthy();
