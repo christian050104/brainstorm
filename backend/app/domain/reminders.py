@@ -33,15 +33,18 @@ def issue_priority(issue: dict[str, Any]) -> str:
 
 
 def action_quadrant_label(action: dict[str, Any]) -> str:
-    impact = action.get("impactLevel") or "medium"
-    effort = action.get("effortLevel") or "medium"
+    """Same labels as ACTION_QUADRANTS in the frontend (opsEngine.js)."""
+    impact = action.get("impactLevel")
+    effort = action.get("effortLevel")
+    if impact not in ("high", "medium", "low") or effort not in ("high", "medium", "low"):
+        return "Belum Dinilai"
     if impact == "high" and effort in ("low", "medium"):
-        return "Quick Win"
+        return "Kerjakan Dulu"
     if impact == "high" and effort == "high":
-        return "Major Impact"
+        return "Proyek Besar"
     if impact == "medium" and effort in ("low", "medium"):
-        return "Taktis / Rutin"
-    return "Pendukung / Tinjau Ulang"
+        return "Rutin"
+    return "Tinjau Ulang"
 
 
 def _fmt_num(value: Any) -> str:

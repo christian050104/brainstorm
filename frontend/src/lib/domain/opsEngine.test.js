@@ -250,7 +250,7 @@ describe('Momentum Operational Improvement Engine', () => {
     const matrixHtml = renderToString(
       React.createElement(ActionMatrixView, { state: seed, today, onOpenIssue: noop })
     );
-    expect(matrixHtml).toContain('Quick Win');
+    expect(matrixHtml).toContain('Kerjakan Dulu');
 
     const picHtml = renderToString(
       React.createElement(PicChecklistView, {
@@ -324,7 +324,7 @@ describe('Momentum Operational Improvement Engine', () => {
           onSave: noop,
         })
       )
-    ).toContain('Kuadran');
+    ).toContain('Prioritas action');
     expect(
       renderToString(
         React.createElement(EvaluationModal, {

@@ -386,9 +386,12 @@ def cmd_action_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str
         "status": status,
         "impactLevel": impact,
         "effortLevel": effort,
-        "expectedImpact": _text(raw, "expectedImpact", max_len=1000) or "Mendukung pencapaian target indikator issue.",
-        "blocker": blocker,
-        "nextStep": _text(raw, "nextStep", required=True, label="Langkah berikutnya", max_len=1000),
+        "expectedImpact": _text(raw, "expectedImpact", max_len=1000),
+        # Kendala hanya relevan selama action Terhambat.
+        "blocker": blocker if status == "blocked" else "",
+        # Langkah berikutnya opsional: kosong = item checklist pertama yang belum selesai.
+        "nextStep": _text(raw, "nextStep", label="Langkah berikutnya", max_len=1000)
+        or next((c["text"] for c in checklist if not c["done"]), "Semua checklist selesai, tandai action Selesai."),
         "checklist": checklist,
         "updatedAt": now,
     }

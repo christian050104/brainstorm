@@ -94,23 +94,51 @@ describe('form modal checks', () => {
     });
   });
 
-  it('action form: new action cannot start as Selesai, blocker becomes required, past due is refused', async () => {
+  it('action form: templates fill the action, status/blocker only when relevant, past due is refused', async () => {
     const state = createDemoSeed(today);
-    const issue = state.issues.find((i) => i.status !== 'closed');
+    const issue = { ...state.issues.find((i) => i.status !== 'closed'), rootCause: 'Closing / Negosiasi Lemah (Contacted tapi Unpaid tinggi)' };
     const actor = state.users.find((u) => u.id === issue.owner);
     const onSave = vi.fn();
     render(<ActionModal state={state} issue={issue} actor={actor} onClose={vi.fn()} onSave={onSave} />);
-    const status = screen.getByLabelText(/^Status Eksekusi/);
-    expect(Array.from(status.options).map((o) => o.value)).not.toContain('done');
-    expect(screen.getByLabelText(/^Kendala/).required).toBe(false);
-    fireEvent.change(status, { target: { value: 'blocked' } });
-    expect(screen.getByLabelText(/^Kendala/).required).toBe(true);
-    fireEvent.change(screen.getByLabelText(/^Tenggat Action/), { target: { value: '2020-01-01' } });
-    fireEvent.change(screen.getByLabelText(/^Rencana Action/), { target: { value: 'X' } });
-    fireEvent.change(screen.getByLabelText(/^Langkah Berikutnya/), { target: { value: 'Y' } });
-    fireEvent.submit(status.closest('form'));
+    // New action: no status or blocker field, it always starts as "Belum Mulai".
+    expect(screen.queryByLabelText(/^Status/)).toBeNull();
+    expect(screen.queryByLabelText(/^Kendala/)).toBeNull();
+    // The executor of the issue is the default PIC, listed first with their team.
+    expect(screen.getByLabelText(/^PIC/).value).toBe(issue.owner);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-up janji bayar (PTP) H-1 dan hari H' }));
+    expect(screen.getByLabelText(/^Apa yang akan dikerjakan/).value).toBe('Follow-up janji bayar (PTP) H-1 dan hari H');
+    expect(screen.getByLabelText('Langkah checklist 1').value).toBe('Daftar pelanggan yang sudah janji bayar');
+    expect(screen.getByRole('button', { name: /^Besar/ }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText(/^Tenggat/), { target: { value: '2020-01-01' } });
+    const form = screen.getByLabelText(/^PIC/).closest('form');
+    fireEvent.submit(form);
     expect(await screen.findByText(/sebelum hari ini/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '+7 hari' }));
+    fireEvent.submit(form);
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ status: 'todo', impactLevel: 'high', effortLevel: 'low', nextStep: '', expectedImpact: '', blocker: '' });
+    expect(onSave.mock.calls[0][0].checklist).toHaveLength(3);
+  });
+
+  it('action form: editing to Terhambat asks for the blocker', async () => {
+    const state = createDemoSeed(today);
+    const action = state.actions.find((a) => a.status !== 'done' && state.issues.find((i) => i.id === a.issue).status !== 'closed');
+    const issue = state.issues.find((i) => i.id === action.issue);
+    const actor = state.users.find((u) => u.id === issue.owner);
+    const onSave = vi.fn();
+    render(<ActionModal state={state} issue={issue} actor={actor} existingAction={{ ...action, blocker: '' }} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText(/^Status/), { target: { value: 'blocked' } });
+    fireEvent.change(screen.getByLabelText(/^Ringkasan update/), { target: { value: 'uji' } });
+    fireEvent.submit(screen.getByLabelText(/^Status/).closest('form'));
+    expect(await screen.findByText(/Tulis kendalanya/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Kendala/), { target: { value: 'Menunggu data' } });
+    fireEvent.submit(screen.getByLabelText(/^Status/).closest('form'));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ status: 'blocked', blocker: 'Menunggu data' });
   });
 
   it('evaluation form shows progress and what still blocks a close request', () => {

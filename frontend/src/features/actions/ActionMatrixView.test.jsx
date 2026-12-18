@@ -28,11 +28,11 @@ describe('readable action matrix', () => {
       const region = screen.getByRole('region', { name: `Kuadran ${config.label}` });
       expect(cards(region)).toHaveLength(Math.min(total, 4));
     }
-    const region = screen.getByRole('region', { name: 'Kuadran Quick Win' });
-    const other = screen.getByRole('region', { name: 'Kuadran Major Impact' });
+    const region = screen.getByRole('region', { name: 'Kuadran Kerjakan Dulu' });
+    const other = screen.getByRole('region', { name: 'Kuadran Proyek Besar' });
     const original = cards(region).map((card) => card.getAttribute('aria-label'));
     const otherIds = cards(other).map((card) => card.getAttribute('aria-label'));
-    await user.click(within(region).getByRole('button', { name: 'Halaman berikutnya Quick Win' }));
+    await user.click(within(region).getByRole('button', { name: 'Halaman berikutnya Kerjakan Dulu' }));
     expect(cards(region).some((card) => original.includes(card.getAttribute('aria-label')))).toBe(false);
     expect(cards(other).map((card) => card.getAttribute('aria-label'))).toEqual(otherIds);
   });
@@ -62,14 +62,16 @@ describe('readable action matrix', () => {
     expect(screen.getByRole('checkbox', { name: /Sertakan action selesai/ }).checked).toBe(false);
   });
 
-  it('focuses one quadrant and supports eight cards per page', async () => {
-    const { user } = setup();
-    await user.click(screen.getByRole('button', { name: /^Quick Win/ }));
+  it('focuses one quadrant and filters by issue', async () => {
+    const { state, user } = setup();
+    await user.click(screen.getByRole('button', { name: /^Kerjakan Dulu/ }));
     expect(screen.queryAllByRole('region', { name: /^Kuadran/ })).toHaveLength(1);
-    await user.selectOptions(screen.getByLabelText('Action per halaman kuadran'), '8');
-    expect(cards(screen.getByRole('region', { name: 'Kuadran Quick Win' }))).toHaveLength(8);
     await user.click(screen.getByRole('button', { name: /^Semua kuadran/ }));
     expect(screen.queryAllByRole('region', { name: /^Kuadran/ })).toHaveLength(4);
+    const issue = state.issues.find((i) => i.status !== 'closed' && state.actions.some((a) => a.issue === i.id && a.status !== 'done'));
+    await user.selectOptions(screen.getByLabelText('Filter issue action'), issue.id);
+    const expected = state.actions.filter((a) => a.issue === issue.id && a.status !== 'done').length;
+    expect(screen.getByRole('status', { name: 'Hasil filter matriks' }).textContent).toContain(`${expected} hasil`);
   });
 
   it('lists the five actions to start with and counts what needs attention', async () => {

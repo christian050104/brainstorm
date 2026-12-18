@@ -42,7 +42,7 @@ describe('page history', () => {
     expect(screen.queryByRole('button', { name: /^Kembali ke/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));
     await user.click(screen.getByRole('button', { name: /2 · Prioritas Action/ }));
-    expect(screen.getByRole('heading', { level: 1, name: /Matriks Prioritas/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: /Prioritas Action/ })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Kembali ke Dashboard Tim' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: /Dashboard Monitoring/ })).toBeTruthy());

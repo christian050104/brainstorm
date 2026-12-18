@@ -5,6 +5,7 @@ import {
   canEditAction, computeIssuePriority, computeIssueScore, findUser, getIssueEvaluations, hasMeasurableTarget, hasNumber, isTargetMet, shiftDay, summarizeActionAttention,
 } from '@/lib/domain/opsEngine';
 import { normalizeIssueQuery } from '@/lib/domain/issueFilters';
+import { formatKpiNumber, kpiValue } from '@/lib/domain/kpiLive';
 import { ActionStatusBadge, DueBadge, PriorityBadge } from '@/components/ui/Badge';
 import { usePagination } from '@/components/ui/Pagination';
 
@@ -62,7 +63,9 @@ function RateControl({ action, onRate }) {
   );
 }
 
-function ActionCard({ action, issue, users, today, latestEval, canRate, onRate, onOpenIssue }) {
+function ActionCard({ action, issue, users, today, latestEval, kpi, canRate, onRate, onOpenIssue }) {
+  const live = issue.kpiKey ? kpiValue(kpi, issue.kpiKey, issue.kpiScope) : null;
+  const liveMet = live && Number.isFinite(live.value) && hasNumber(issue.target) ? (issue.direction === 'down' ? live.value <= issue.target : live.value >= issue.target) : null;
   const done = action.checklist.filter((check) => check.done).length;
   const total = action.checklist.length;
   const percent = total ? Math.round(done / total * 100) : 0;
@@ -80,7 +83,9 @@ function ActionCard({ action, issue, users, today, latestEval, canRate, onRate, 
         <span className="text-[11px] text-slate-500">{IMPACT_LEVELS[action.impactLevel]?.label || 'Dampak belum dinilai'} · {EFFORT_LEVELS[action.effortLevel]?.label || 'Usaha belum dinilai'}</span>
         {action.expectedImpact && <span className="line-clamp-2 text-xs leading-relaxed text-slate-600" title={action.expectedImpact}>Estimasi: {action.expectedImpact}</span>}
         <span className="text-[11px] text-slate-600" data-testid={`result-${action.id}`}>
-          {hasMeasurableTarget(issue) ? (
+          {live && Number.isFinite(live.value) && hasMeasurableTarget(issue) ? (
+            <>Angka sistem: <strong className={liveMet ? 'text-emerald-700' : 'text-rose-700'}>{formatKpiNumber(live.value, issue.unit)}</strong> <span className="text-slate-400">(target {arrow} {formatKpiNumber(issue.target, issue.unit)})</span>{liveMet && <span className="ml-1 font-bold text-emerald-700">✓ tercapai</span>}</>
+          ) : hasMeasurableTarget(issue) ? (
             <>Hasil issue: <strong>{hasNumber(issue.baseline) ? issue.baseline : '—'}</strong> → <strong className={met ? 'text-emerald-700' : 'text-slate-800'}>{latestEval && hasNumber(latestEval.actual) ? latestEval.actual : 'belum dievaluasi'}</strong>{latestEval && hasNumber(latestEval.actual) && issue.unit ? ` ${issue.unit}` : ''} <span className="text-slate-400">(target {arrow} {issue.target}{issue.unit ? ` ${issue.unit}` : ''})</span>{met && <span className="ml-1 font-bold text-emerald-700">✓ tercapai</span>}</>
           ) : (
             <>Hasil issue: <strong>tanpa target terukur</strong> · {latestEval ? 'sudah dievaluasi' : 'belum dievaluasi'}</>
@@ -97,7 +102,7 @@ function ActionCard({ action, issue, users, today, latestEval, canRate, onRate, 
   );
 }
 
-function QuadrantPanel({ quadrant, actions, issueMap, state, today, pageSize, resetKey, focused, latestEvals, actor, onRate, onOpenIssue }) {
+function QuadrantPanel({ quadrant, actions, issueMap, state, today, pageSize, resetKey, focused, latestEvals, kpi, actor, onRate, onOpenIssue }) {
   const config = ACTION_QUADRANTS[quadrant];
   const pagination = usePagination(actions, resetKey, pageSize);
   const listRef = useRef(null);
@@ -111,7 +116,7 @@ function QuadrantPanel({ quadrant, actions, issueMap, state, today, pageSize, re
         <p className="line-clamp-2 text-xs leading-relaxed text-slate-500" title={config.recommendation}>{config.recommendation}</p>
       </header>
       <div ref={listRef} role="list" aria-label={`Daftar action ${config.label}`} tabIndex={0} className={`action-quadrant-list ${focused ? 'action-quadrant-list-focused' : ''}`}>
-        {pagination.rows.length ? pagination.rows.map((action) => <div role="listitem" key={action.id}><ActionCard action={action} issue={issueMap.get(action.issue)} users={state.users} today={today} latestEval={latestEvals.get(action.issue)} canRate={Boolean(onRate) && canEditAction(issueMap.get(action.issue), action, actor) && issueMap.get(action.issue).status !== 'closed'} onRate={onRate} onOpenIssue={onOpenIssue} /></div>) : <p className="py-8 text-center text-xs text-slate-500">Tidak ada action sesuai filter.</p>}
+        {pagination.rows.length ? pagination.rows.map((action) => <div role="listitem" key={action.id}><ActionCard action={action} issue={issueMap.get(action.issue)} users={state.users} today={today} latestEval={latestEvals.get(action.issue)} kpi={kpi} canRate={Boolean(onRate) && canEditAction(issueMap.get(action.issue), action, actor) && issueMap.get(action.issue).status !== 'closed'} onRate={onRate} onOpenIssue={onOpenIssue} /></div>) : <p className="py-8 text-center text-xs text-slate-500">Tidak ada action sesuai filter.</p>}
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-3">
         <span className="text-xs text-slate-500" aria-live="polite">{pagination.from}–{pagination.to} dari {pagination.total} action</span>
@@ -128,8 +133,8 @@ const CELL_TONE = { quick_win: 'bg-emerald-100 text-emerald-900 border-emerald-3
 function ImpactEffortGrid({ actions, cell, onPick }) {
   const count = (impact, effort) => actions.filter((a) => a.impactLevel === impact && a.effortLevel === effort).length;
   return (
-    <section aria-label="Peta dampak dan usaha" className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-slate-900">Peta dampak × usaha</h2><p className="text-[11px] text-slate-500">Klik sel untuk memfilter action di dalamnya.</p></div>
+    <details aria-label="Peta dampak dan usaha" open={Boolean(cell)} className="rounded-xl border border-slate-200 bg-white p-4">
+      <summary className="cursor-pointer text-sm font-bold text-slate-900">Peta dampak × usaha <span className="text-[11px] font-normal text-slate-500">· klik sel untuk memfilter</span></summary>
       <div className="mt-3 grid grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-1.5 text-center text-[11px]">
         <span />
         {GRID_EFFORT.map((effort) => <span key={effort} className="pb-1 font-semibold text-slate-500">{EFFORT_LEVELS[effort].label.split(' (')[0]}</span>)}
@@ -147,11 +152,13 @@ function ImpactEffortGrid({ actions, cell, onPick }) {
           </React.Fragment>
         ))}
       </div>
-    </section>
+    </details>
   );
 }
 
-export default function ActionMatrixView({ state, today, actor = null, onRateAction = null, onOpenIssue }) {
+export default function ActionMatrixView({ state, today, actor = null, kpi = null, onRateAction = null, onOpenIssue }) {
+  const [issueFilter, setIssueFilter] = useState('');
+  const [regionFilter, setRegionFilter] = useState('');
   const [search, setSearch] = useState('');
   const [picFilter, setPicFilter] = useState('');
   const [includeClosed, setIncludeClosed] = useState(false);
@@ -172,7 +179,7 @@ export default function ActionMatrixView({ state, today, actor = null, onRateAct
   const terms = query.split(/\s+/).filter(Boolean);
   const baseActions = state.actions.filter((action) => {
     const issue = issueMap.get(action.issue);
-    return issue && (includeClosed || (issue.status !== 'closed' && action.status !== 'done')) && (!picFilter || action.pic === picFilter) && matchesAttention(action, attention, today) && terms.every((term) => index.get(action.id)?.includes(term));
+    return issue && (includeClosed || (issue.status !== 'closed' && action.status !== 'done')) && (!picFilter || action.pic === picFilter) && (!issueFilter || issue.id === issueFilter) && (!regionFilter || issue.region === regionFilter) && matchesAttention(action, attention, today) && terms.every((term) => index.get(action.id)?.includes(term));
   }).sort((a,b) => (sort === 'priority' ? computeIssuePriority(issueMap.get(a.issue)).localeCompare(computeIssuePriority(issueMap.get(b.issue))) || computeIssueScore(issueMap.get(b.issue)) - computeIssueScore(issueMap.get(a.issue)) : 0) || a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
   const actions = cell ? baseActions.filter((a) => a.impactLevel === cell.impact && a.effortLevel === cell.effort) : baseActions;
   const visible = actions.filter((action) => focus === 'all' || classifyActionQuadrant(action).key === focus);
@@ -187,12 +194,15 @@ export default function ActionMatrixView({ state, today, actor = null, onRateAct
     .map((action) => ({ action, issue: issueMap.get(action.issue), ...computeActionFocus(action, issueMap.get(action.issue), today) }))
     .sort((a, b) => b.score - a.score || a.action.due.localeCompare(b.action.due) || a.action.id.localeCompare(b.action.id))
     .slice(0, FOCUS_LIMIT);
-  const resetKey = JSON.stringify([search, picFilter, includeClosed, focus, sort, pageSize, attention, cell]);
-  const reset = () => { setSearch(''); setPicFilter(''); setIncludeClosed(false); setFocus('all'); setSort('due'); setPageSize(4); setAttention(''); setCell(null); };
-  const hasFilters = Boolean(search || picFilter || includeClosed || focus !== 'all' || sort !== 'due' || pageSize !== 4 || attention || cell);
+  const resetKey = JSON.stringify([search, picFilter, issueFilter, regionFilter, includeClosed, focus, sort, pageSize, attention, cell]);
+  const openIssues = state.issues.filter((issue) => issue.status !== 'closed');
+  const regions = [...new Set(openIssues.map((issue) => issue.region).filter(Boolean))].sort();
+  const withoutAction = openIssues.filter((issue) => !state.actions.some((a) => a.issue === issue.id)).sort((a, b) => computeIssuePriority(a).localeCompare(computeIssuePriority(b)) || a.id.localeCompare(b.id));
+  const reset = () => { setSearch(''); setPicFilter(''); setIssueFilter(''); setRegionFilter(''); setIncludeClosed(false); setFocus('all'); setSort('due'); setPageSize(4); setAttention(''); setCell(null); };
+  const hasFilters = Boolean(search || picFilter || issueFilter || regionFilter || includeClosed || focus !== 'all' || sort !== 'due' || pageSize !== 4 || attention || cell);
   return (
     <div className="space-y-4">
-      <div><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Action Improvement</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Matriks Prioritas &amp; Estimasi Dampak Action Improvement</h1><p className="mt-2 text-sm text-slate-500">Bandingkan dampak dan effort, lalu pilih action yang perlu didahulukan. Klik kartu untuk membuka detail issue.</p></div>
+      <div><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Action Improvement</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Prioritas Action</h1><p className="mt-2 text-sm text-slate-500">Mulai dari daftar "Kerjakan ini dulu". Klik kartu untuk membuka issue-nya.</p></div>
       <section aria-label="Ringkasan perhatian action" className="flex flex-wrap items-center gap-2">
         {ATTENTION_CHIPS.map(([key, label, tone]) => (
           <button key={key} type="button" aria-pressed={attention === key} onClick={() => setAttention(attention === key ? '' : key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${tone} ${attention === key ? 'ring-2 ring-offset-1 ring-teal-600' : 'hover:brightness-95'}`}>
@@ -206,9 +216,23 @@ export default function ActionMatrixView({ state, today, actor = null, onRateAct
           </button>
         )}
       </section>
-      <ImpactEffortGrid actions={baseActions} cell={cell} onPick={setCell} />
+      {withoutAction.length > 0 && (
+        <section aria-label="Issue belum punya action" className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          <h2 className="text-sm font-bold text-slate-900">{withoutAction.length} issue belum punya action</h2>
+          <p className="mt-0.5 text-[11px] text-slate-600">Buka issue-nya, lalu klik "Tambah action". Form menyediakan ide action sesuai akar masalahnya.</p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {withoutAction.map((issue) => (
+              <li key={issue.id}>
+                <button type="button" onClick={() => onOpenIssue(issue.id)} className="inline-flex max-w-xs items-center gap-1.5 rounded-full border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-teal-500">
+                  <PriorityBadge issue={issue} /><span className="font-mono">{issue.id}</span><span className="truncate">{issue.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-label="Fokus sekarang" className="rounded-xl border border-orange-200 bg-gradient-to-br from-orange-50 to-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900"><Flame size={16} className="text-orange-600" />Fokus sekarang: kerjakan ini dulu</h2><p className="text-[11px] text-slate-500">Gabungan kuadran, prioritas issue, keterlambatan, dan hambatan.</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900"><Flame size={16} className="text-orange-600" />Kerjakan ini dulu</h2><p className="text-[11px] text-slate-500">Diurutkan dari dampak & usaha, prioritas issue, keterlambatan, dan hambatan.</p></div>
         {focusList.length ? (
           <ol className="mt-3 grid gap-2 lg:grid-cols-2">
             {focusList.map(({ action, issue, reasons }, index) => (
@@ -229,16 +253,18 @@ export default function ActionMatrixView({ state, today, actor = null, onRateAct
       <section aria-label="Filter matriks action" className="action-matrix-toolbar rounded-xl border border-slate-200 bg-white p-4">
         <div className="action-matrix-filter-grid">
           <div className="relative min-w-0"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" aria-label="Cari action" autoComplete="off" spellCheck={false} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari action, issue, PIC, atau lokasi..." className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-xs" />{search && <button type="button" aria-label="Hapus pencarian action" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400"><X size={14} /></button>}</div>
-          <select aria-label="Filter PIC action" value={picFilter} onChange={(event) => setPicFilter(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="">Semua PIC Action</option>{state.users.filter((user) => assigned.has(user.id)).map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select>
+          <select aria-label="Filter PIC action" value={picFilter} onChange={(event) => setPicFilter(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="">Semua PIC</option>{state.users.filter((user) => assigned.has(user.id)).map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select>
+          <select aria-label="Filter issue action" value={issueFilter} onChange={(event) => setIssueFilter(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="">Semua issue</option>{openIssues.map((issue) => <option key={issue.id} value={issue.id}>{issue.id} · {issue.title.slice(0, 50)}</option>)}</select>
+          {regions.length > 0 && <select aria-label="Filter region action" value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="">Semua region</option>{regions.map((r) => <option key={r} value={r}>{r}</option>)}</select>}
           <select aria-label="Urutkan action" value={sort} onChange={(event) => setSort(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="due">Tenggat terdekat</option><option value="priority">Prioritas issue</option></select>
-          <select aria-label="Action per halaman kuadran" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value={4}>4 action / kuadran</option><option value={8}>8 action / kuadran</option></select>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><label className="inline-flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={includeClosed} onChange={(event) => setIncludeClosed(event.target.checked)} />Sertakan action selesai / issue Closed</label><div className="flex items-center gap-3"><p role="status" aria-label="Hasil filter matriks" className="text-xs font-semibold text-slate-700">{visible.length} hasil dari {state.actions.length} action</p>{hasFilters && <button type="button" onClick={reset} className="text-xs font-semibold text-teal-700 hover:underline">Reset filter matriks</button>}</div></div>
         <nav aria-label="Fokus kuadran" className="mt-3 flex gap-2 overflow-x-auto pb-1">{[['all','Semua kuadran'], ...allQuadrants.map((key) => [key,ACTION_QUADRANTS[key].label])].map(([key,label]) => <button key={key} type="button" aria-pressed={focus === key} onClick={() => setFocus(key)} className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${focus === key ? 'border-teal-600 bg-teal-600 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{label} <span className="ml-1 opacity-70">{key === 'all' ? actions.length : actions.filter((action) => classifyActionQuadrant(action).key === key).length}</span></button>)}</nav>
       </section>
-      <p className="text-xs text-slate-500">Urutan kuadran menunjukkan dampak/effort action; label P1–P3 menunjukkan prioritas issue induk. Setiap kuadran memiliki pagination sendiri.</p>
+      <ImpactEffortGrid actions={baseActions} cell={cell} onPick={setCell} />
+      <p className="text-xs text-slate-500">Kelompok di bawah dibentuk dari dampak & usaha action; label P1–P3 adalah prioritas issue-nya.</p>
       <div className={`action-matrix-grid ${focus !== 'all' ? 'action-matrix-grid-focused' : ''}`}>
-        {quadrants.map((quadrant) => <QuadrantPanel key={quadrant} quadrant={quadrant} actions={actions.filter((action) => classifyActionQuadrant(action).key === quadrant)} issueMap={issueMap} state={state} today={today} pageSize={pageSize} resetKey={resetKey} focused={focus !== 'all'} latestEvals={latestEvals} actor={actor} onRate={onRateAction} onOpenIssue={onOpenIssue} />)}
+        {quadrants.map((quadrant) => <QuadrantPanel key={quadrant} quadrant={quadrant} actions={actions.filter((action) => classifyActionQuadrant(action).key === quadrant)} issueMap={issueMap} state={state} today={today} pageSize={pageSize} resetKey={resetKey} focused={focus !== 'all'} latestEvals={latestEvals} kpi={kpi} actor={actor} onRate={onRateAction} onOpenIssue={onOpenIssue} />)}
       </div>
     </div>
   );

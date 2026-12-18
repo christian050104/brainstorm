@@ -44,7 +44,7 @@ describe('action focus ranking', () => {
     const urgent = computeActionFocus(act({ due: '2026-12-08', status: 'blocked' }), issueP1, today);
     const calm = computeActionFocus(act({ impactLevel: 'low', effortLevel: 'high' }), issueP3, today);
     expect(urgent.score).toBeGreaterThan(calm.score);
-    expect(urgent.reasons).toEqual(['Quick Win', 'P1', 'Terlambat H+3', 'Terhambat']);
-    expect(calm.reasons).toEqual(['Pendukung / Tinjau Ulang', 'P3']);
+    expect(urgent.reasons).toEqual(['Kerjakan Dulu', 'P1', 'Terlambat H+3', 'Terhambat']);
+    expect(calm.reasons).toEqual(['Tinjau Ulang', 'P3']);
   });
 });

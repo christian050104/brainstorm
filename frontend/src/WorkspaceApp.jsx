@@ -275,7 +275,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           effortLevel,
           expectedImpact: action.expectedImpact,
           blocker: action.blocker || '',
-          nextStep: action.nextStep || 'Tinjau ulang penilaian dampak dan usaha.',
+          nextStep: action.nextStep || '',
           checklist: action.checklist,
         },
         reason: 'Penilaian ulang dampak dan usaha dari Matriks Prioritas.',
@@ -645,7 +645,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
             />
           )}
 
-          {activePage === 'matrix' && <ActionMatrixView state={state} today={today} actor={actor} onRateAction={handleRateAction} onOpenIssue={openIssueDetail} />}
+          {activePage === 'matrix' && <ActionMatrixView state={state} today={today} actor={actor} kpi={kpiFeed.kpi} onRateAction={handleRateAction} onOpenIssue={openIssueDetail} />}
 
           {activePage === 'pic-checklists' && (
             <PicChecklistView
@@ -736,6 +736,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           issue={activeIssueForModal}
           actor={actor}
           existingAction={activeActionForModal}
+          kpi={kpiFeed.kpi}
           onClose={() => setModalState(null)}
           onSave={handleSaveAction}
           onDelete={handleDeleteAction}

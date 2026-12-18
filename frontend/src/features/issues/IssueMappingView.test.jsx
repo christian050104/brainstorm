@@ -71,7 +71,7 @@ describe('mapping group navigation', () => {
     await user.click(screen.getByRole('button', { name: issue.title, exact: true }));
     await user.click(screen.getAllByRole('button', { name: 'Tambah Action & PIC' })[0]);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(screen.getByRole('dialog').getAttribute('aria-label')).toContain('Tambah Action Improvement');
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toContain('Tambah Action untuk');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tutup dialog' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: issue.title })).toBeTruthy();

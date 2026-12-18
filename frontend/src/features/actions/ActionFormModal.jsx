@@ -1,21 +1,56 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Lightbulb, Plus, Trash2 } from 'lucide-react';
 import ConfirmationModal from '@/components/ui/Modal';
 import DeleteWithReason from '@/components/ui/DeleteWithReason';
-import {
-  ACTION_STATUS,
-  EFFORT_LEVELS,
-  IMPACT_LEVELS,
-  classifyActionQuadrant,
-  localDay,
-  uid,
-  validDay,
-  canManageIssue,
-} from '@/lib/domain/opsEngine';
+import { ACTION_STATUS, EFFORT_LEVELS, IMPACT_LEVELS, classifyActionQuadrant, localDay, uid, validDay, canManageIssue } from '@/lib/domain/opsEngine';
+import { actionDueOptions, actionTemplates, issueGap, picGroups } from '@/lib/domain/actionForm';
 
-export default function ActionModal({ state, issue, actor, existingAction = null, onClose, onSave, onDelete }) {
-  const activeOpsUsers = state.users.filter((u) => u.isActive !== false && u.role !== 'Admin');
-  const defaultPic = actor.role === 'Admin' ? issue.owner || activeOpsUsers[0]?.id || actor.id : actor.id;
+const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2';
+
+// Pegangan penilaian supaya dua orang menilai action yang sama dengan hasil yang sama.
+const IMPACT_HELP = {
+  high: 'Langsung menggerakkan angka KPI issue',
+  medium: 'Membantu, tapi efeknya tidak langsung',
+  low: 'Pendukung / persiapan',
+};
+const EFFORT_HELP = {
+  low: 'Tim sendiri, selesai ≤ 3 hari',
+  medium: '1–2 minggu atau butuh bantuan tim lain',
+  high: 'Lintas fungsi, butuh approval / anggaran',
+};
+
+const blankChecklist = () => [
+  { id: uid('CHK'), text: '', done: false },
+  { id: uid('CHK'), text: '', done: false },
+];
+
+function Choice({ label, options, help, value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="font-semibold text-slate-700">{label} *</legend>
+      <div className="mt-1 grid grid-cols-3 gap-1.5">
+        {Object.entries(options).map(([k, v]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={value === k}
+            onClick={() => onChange(k)}
+            className={`rounded-lg border px-2 py-1.5 text-left transition ${
+              value === k ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-600' : 'border-slate-300 bg-white hover:bg-slate-50'
+            }`}
+          >
+            <span className="block text-[11px] font-bold text-slate-800">{v.label.replace(/^(Dampak|Usaha) /, '').replace(/ \(.*\)$/, '')}</span>
+            <span className="block text-[10px] leading-snug text-slate-500">{help[k]}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export default function ActionModal({ state, issue, actor, existingAction = null, kpi = null, onClose, onSave, onDelete }) {
+  const { team, others } = picGroups(state.users, issue);
+  const defaultPic = team[0]?.id || (actor.role === 'Admin' ? others[0]?.id : actor.id) || actor.id;
   const [form, setForm] = useState(() =>
     existingAction
       ? {
@@ -34,17 +69,14 @@ export default function ActionModal({ state, issue, actor, existingAction = null
       : {
           title: '',
           pic: defaultPic,
-          due: issue.due,
+          due: issue.nextReview && issue.nextReview >= localDay() ? issue.nextReview : issue.due,
           status: 'todo',
           impactLevel: '',
           effortLevel: '',
           expectedImpact: '',
           blocker: '',
           nextStep: '',
-          checklist: [
-            { id: uid('CHK'), text: '', done: false },
-            { id: uid('CHK'), text: '', done: false },
-          ],
+          checklist: blankChecklist(),
           reason: '',
         }
   );
@@ -58,61 +90,49 @@ export default function ActionModal({ state, issue, actor, existingAction = null
   const isBlocked = form.status === 'blocked';
   const dueChanged = Boolean(existingAction) && form.due !== existingAction.due;
   const pastIssueDue = validDay(form.due) && validDay(issue.due) && form.due > issue.due;
-  const statusOptions = Object.entries(ACTION_STATUS).filter(([k]) => existingAction || k !== 'done');
+  const gap = issueGap(issue, kpi);
+  const templates = existingAction ? [] : actionTemplates(issue.rootCause);
+  const dueOptions = actionDueOptions(today, issue);
+  const autoNextStep = form.checklist.find((c) => !c.done && c.text.trim())?.text.trim() || '';
+  // A PIC already outside the groups (legacy or inactive) stays selectable.
+  const picKnown = [...team, ...others].some((u) => u.id === form.pic);
+  const legacyPic = !picKnown ? state.users.find((u) => u.id === form.pic) : null;
 
-  const updateCheckItem = (idx, patch) => {
+  const applyTemplate = (tpl) =>
     setForm((prev) => ({
       ...prev,
-      checklist: prev.checklist.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+      title: tpl.title,
+      impactLevel: tpl.impactLevel,
+      effortLevel: tpl.effortLevel,
+      checklist: tpl.checklist.map((text) => ({ id: uid('CHK'), text, done: false })),
     }));
-  };
 
-  const addCheckRow = () => {
-    setForm((prev) => ({
-      ...prev,
-      checklist: [...prev.checklist, { id: uid('CHK'), text: '', done: false }],
-    }));
-  };
-
-  const removeCheckRow = (idx) => {
-    setForm((prev) => ({
-      ...prev,
-      checklist: prev.checklist.filter((_, i) => i !== idx),
-    }));
-  };
+  const updateCheckItem = (idx, patch) =>
+    setForm((prev) => ({ ...prev, checklist: prev.checklist.map((item, i) => (i === idx ? { ...item, ...patch } : item)) }));
+  const addCheckRow = () => setForm((prev) => ({ ...prev, checklist: [...prev.checklist, { id: uid('CHK'), text: '', done: false }] }));
+  const removeCheckRow = (idx) => setForm((prev) => ({ ...prev, checklist: prev.checklist.filter((_, i) => i !== idx) }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
       if (!form.title.trim()) throw new Error('Judul action wajib diisi.');
+      if (!form.pic) throw new Error('Pilih PIC action.');
       if (!validDay(form.due)) throw new Error('Tanggal tenggat action tidak valid.');
       if (!existingAction && form.due < today) throw new Error('Tenggat action baru tidak boleh sebelum hari ini.');
-      if (!form.nextStep.trim()) throw new Error('Langkah berikutnya wajib diisi agar PIC memiliki arah jelas.');
-
-      const cleanedChecks = form.checklist
-        .map((c) => ({ ...c, text: c.text.trim() }))
-        .filter((c) => c.text.length > 0);
-
       if (!form.impactLevel || !form.effortLevel) {
-        throw new Error('Pilih estimasi dampak dan tingkat usaha agar action masuk kuadran yang tepat.');
+        throw new Error('Pilih dampak dan usaha agar action masuk prioritas yang tepat.');
       }
-      if (cleanedChecks.length === 0) {
-        throw new Error('Tambahkan minimal 1 item checklist untuk PIC.');
+      const cleanedChecks = form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text.length > 0);
+      if (cleanedChecks.length === 0) throw new Error('Tambahkan minimal 1 langkah checklist untuk PIC.');
+      if (new Set(cleanedChecks.map((c) => c.text.toLowerCase())).size !== cleanedChecks.length) {
+        throw new Error('Langkah checklist tidak boleh kembar dalam satu action.');
       }
-      const uniqueTexts = new Set(cleanedChecks.map((c) => c.text.toLowerCase()));
-      if (uniqueTexts.size !== cleanedChecks.length) {
-        throw new Error('Item checklist tidak boleh kembar dalam satu action.');
-      }
-      if (form.status === 'blocked' && !form.blocker.trim()) {
-        throw new Error('Wajib mengisi detail kendala/blocker jika status action Terhambat.');
-      }
+      if (isBlocked && !form.blocker.trim()) throw new Error('Tulis kendalanya jika status action Terhambat.');
       if (form.status === 'done' && cleanedChecks.some((c) => !c.done)) {
-        throw new Error('Seluruh item checklist harus selesai (dicentang) sebelum menandai action Selesai.');
+        throw new Error('Seluruh checklist harus dicentang sebelum menandai action Selesai.');
       }
-      if (existingAction && !form.reason.trim()) {
-        throw new Error('Isi ringkasan update supaya terekam dalam riwayat dokumentasi.');
-      }
+      if (existingAction && !form.reason.trim()) throw new Error('Isi ringkasan update supaya terekam di riwayat.');
 
       setSaving(true);
       await onSave({
@@ -122,8 +142,8 @@ export default function ActionModal({ state, issue, actor, existingAction = null
         status: form.status,
         impactLevel: form.impactLevel,
         effortLevel: form.effortLevel,
-        expectedImpact: form.expectedImpact.trim() || 'Mendukung pencapaian target indikator issue.',
-        blocker: form.blocker.trim(),
+        expectedImpact: form.expectedImpact.trim(),
+        blocker: isBlocked ? form.blocker.trim() : '',
         nextStep: form.nextStep.trim(),
         checklist: cleanedChecks,
         reason: existingAction ? form.reason.trim() : '',
@@ -134,243 +154,222 @@ export default function ActionModal({ state, issue, actor, existingAction = null
     }
   };
 
+  const picOption = (u) => (
+    <option key={u.id} value={u.id}>
+      {u.name} — {u.title || u.role}
+    </option>
+  );
+
   return (
     <ConfirmationModal
-      title={existingAction ? `Edit Action (${existingAction.id})` : `Tambah Action Improvement untuk ${issue.id}`}
+      title={existingAction ? `Ubah Action (${existingAction.id})` : `Tambah Action untuk ${issue.id}`}
       subtitle={issue.title}
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit}>
         <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
-          {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">
-              {error}
+          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
+
+          {gap && (
+            <p className={`rounded-lg px-3 py-2 font-semibold ${gap.met ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>{gap.text}</p>
+          )}
+
+          {templates.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+              <p className="flex items-center gap-1.5 font-bold text-amber-900">
+                <Lightbulb className="h-3.5 w-3.5" /> Ide action untuk akar masalah "{issue.rootCause}"
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-900/80">Klik salah satu untuk mengisi judul, penilaian & checklist, lalu sesuaikan.</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {templates.map((tpl) => (
+                  <button
+                    key={tpl.title}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      form.title === tpl.title ? 'border-teal-600 bg-teal-600 text-white' : 'border-amber-300 bg-white text-slate-700 hover:bg-amber-100'
+                    }`}
+                  >
+                    {tpl.title}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
           <label className="block font-semibold text-slate-700">
-            Rencana Action Improvement *
+            Apa yang akan dikerjakan *
             <input
               type="text"
               value={form.title}
               maxLength={200}
               onChange={(e) => setField('title', e.target.value)}
-              placeholder="Contoh: Validasi gap shift & kawal SLA kandidat HR"
+              placeholder="Contoh: Caring ulang akun yang belum punya hasil caring"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              required
             />
           </label>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className={`grid grid-cols-1 gap-3 ${existingAction ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <label className="block font-semibold text-slate-700">
-              PIC Penanggung Jawab *
+              PIC *
               <select
                 value={form.pic}
                 onChange={(e) => setField('pic', e.target.value)}
                 disabled={Boolean(existingAction) && !canManageIssue(issue, actor)}
                 title={existingAction && !canManageIssue(issue, actor) ? 'Hanya pemilik issue atau manajer yang dapat memindahkan PIC' : undefined}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                className={inputCls}
               >
-                {state.users
-                  .filter((u) => (u.isActive !== false && u.role !== 'Admin') || u.id === form.pic)
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} — {u.title || u.role}
+                {legacyPic && picOption(legacyPic)}
+                {team.length > 0 && <optgroup label="Pelaksana issue & timnya">{team.map(picOption)}</optgroup>}
+                {others.length > 0 && <optgroup label="Lainnya">{others.map(picOption)}</optgroup>}
+              </select>
+            </label>
+
+            <div>
+              <label className="block font-semibold text-slate-700">
+                Tenggat *
+                <input type="date" value={form.due} onChange={(e) => setField('due', e.target.value)} min={existingAction ? undefined : today} className={inputCls} />
+              </label>
+              <span className="mt-1 flex flex-wrap gap-1">
+                {dueOptions.map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    onClick={() => setField('due', o.value)}
+                    title={o.value}
+                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      form.due === o.value ? 'border-teal-500 bg-teal-50 text-teal-800' : 'border-slate-300 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </span>
+              {pastIssueDue && <span className="mt-1 block text-[11px] text-amber-700">Melewati tenggat issue ({issue.due}).</span>}
+              {dueChanged && existingAction.extension && (
+                <span className="mt-1 block text-[11px] text-amber-700">Mengubah tenggat membatalkan permintaan perpanjangan yang berjalan.</span>
+              )}
+            </div>
+
+            {existingAction && (
+              <label className="block font-semibold text-slate-700">
+                Status *
+                <select value={form.status} onChange={(e) => setField('status', e.target.value)} className={inputCls}>
+                  {Object.entries(ACTION_STATUS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
                     </option>
                   ))}
-              </select>
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Tenggat Action *
-              <input
-                type="date"
-                value={form.due}
-                onChange={(e) => setField('due', e.target.value)}
-                min={existingAction ? undefined : today}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                required
-              />
-              {pastIssueDue && (
-                <span className="mt-1 block text-[11px] font-normal text-amber-700">
-                  Melewati tenggat issue ({issue.due}). Pertimbangkan merevisi tenggat issue.
-                </span>
-              )}
-              {dueChanged && existingAction.extension && (
-                <span className="mt-1 block text-[11px] font-normal text-amber-700">
-                  Mengubah tenggat akan membatalkan permintaan perpanjangan yang sedang berjalan.
-                </span>
-              )}
-            </label>
-
-            <label className="block font-semibold text-slate-700">
-              Status Eksekusi *
-              <select
-                value={form.status}
-                onChange={(e) => setField('status', e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {statusOptions.map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                </select>
+              </label>
+            )}
           </div>
 
-          {/* Action Impact & Effort Mapping */}
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-slate-800">Pemetaan Prioritas &amp; Dampak Action</span>
-              <span className={`rounded-md border px-2.5 py-0.5 text-xs font-bold ${quad.badge}`}>
-                Kuadran: {quad.label} ({quad.subtitle})
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block font-semibold text-slate-700">
-                Estimasi Besarnya Dampak
-                <select
-                  value={form.impactLevel}
-                  onChange={(e) => setField('impactLevel', e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                >
-                  <option value="" disabled>
-                    Pilih dampak…
-                  </option>
-                  {Object.entries(IMPACT_LEVELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                  Seberapa besar action ini menggerakkan angka indikator issue.
-                </span>
-              </label>
-
-              <label className="block font-semibold text-slate-700">
-                Tingkat Usaha / Kompleksitas
-                <select
-                  value={form.effortLevel}
-                  onChange={(e) => setField('effortLevel', e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                >
-                  <option value="" disabled>
-                    Pilih usaha…
-                  </option>
-                  {Object.entries(EFFORT_LEVELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                  Waktu, biaya, dan koordinasi lintas tim yang dibutuhkan.
-                </span>
-              </label>
-            </div>
-
-            <label className="block font-semibold text-slate-700">
-              Kontribusi Dampak yang Diharapkan
+          {isBlocked && (
+            <label className="block font-semibold text-rose-800">
+              Kendala *
               <input
                 type="text"
-                value={form.expectedImpact}
-                onChange={(e) => setField('expectedImpact', e.target.value)}
-                placeholder="Misal: Mempercepat kandidat masuk tepat waktu untuk menutup gap 3 agent"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                value={form.blocker}
+                onChange={(e) => setField('blocker', e.target.value)}
+                placeholder="Apa yang menghambat dan butuh bantuan siapa?"
+                className="mt-1 w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-slate-900"
               />
             </label>
+          )}
+
+          <div className="space-y-3 rounded-xl border border-slate-200 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-800">Prioritas action</span>
+              <span className={`rounded-md border px-2.5 py-0.5 text-xs font-bold ${quad.badge}`}>{quad.label}</span>
+            </div>
+            <Choice label="Dampak" options={IMPACT_LEVELS} help={IMPACT_HELP} value={form.impactLevel} onChange={(v) => setField('impactLevel', v)} />
+            <Choice label="Usaha" options={EFFORT_LEVELS} help={EFFORT_HELP} value={form.effortLevel} onChange={(v) => setField('effortLevel', v)} />
           </div>
 
-          {/* Interactive Checklist Builder */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800">Daftar Checklist PIC (Centang yang sudah close) *</span>
+              <span className="font-bold text-slate-800">Langkah checklist PIC *</span>
               <button
                 type="button"
                 onClick={addCheckRow}
                 className="inline-flex items-center gap-1 rounded-md border border-teal-600 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
               >
-                <Plus className="h-3 w-3" /> Tambah Baris Checklist
+                <Plus className="h-3 w-3" /> Tambah langkah
               </button>
             </div>
-            <div className="space-y-2">
-              {form.checklist.map((item, idx) => (
-                <div key={item.id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={item.done}
-                    onChange={(e) => updateCheckItem(idx, { done: e.target.checked })}
-                    className="h-4 w-4 accent-teal-600"
-                    title="Tandai selesai/close"
-                  />
-                  <input
-                    type="text"
-                    value={item.text}
-                    onChange={(e) => updateCheckItem(idx, { text: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        if (idx === form.checklist.length - 1 && item.text.trim()) addCheckRow();
-                      }
-                    }}
-                    maxLength={200}
-                    placeholder={`Langkah checklist #${idx + 1}...`}
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5"
-                  />
-                  {form.checklist.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeCheckRow(idx)}
-                      className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Hapus baris"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
+            {form.checklist.map((item, idx) => (
+              <div key={item.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  onChange={(e) => updateCheckItem(idx, { done: e.target.checked })}
+                  className="h-4 w-4 accent-teal-600"
+                  aria-label={`Langkah ${idx + 1} selesai`}
+                />
+                <input
+                  type="text"
+                  value={item.text}
+                  aria-label={`Langkah checklist ${idx + 1}`}
+                  onChange={(e) => updateCheckItem(idx, { text: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (idx === form.checklist.length - 1 && item.text.trim()) addCheckRow();
+                    }
+                  }}
+                  maxLength={200}
+                  placeholder={`Langkah ${idx + 1}…`}
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5"
+                />
+                {form.checklist.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeCheckRow(idx)}
+                    className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Hapus langkah"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
 
-          <label className="block font-semibold text-slate-700">
-            Langkah Berikutnya (Next Step) *
-            <input
-              type="text"
-              value={form.nextStep}
-              onChange={(e) => setField('nextStep', e.target.value)}
-              maxLength={300}
-              placeholder="Apa tindakan konkret berikutnya yang akan dilakukan PIC?"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-              required
-            />
-          </label>
-
-          <label className="block font-semibold text-slate-700">
-            Kendala / Blocker {isBlocked ? '*' : '(wajib diisi jika status Terhambat)'}
-            <input
-              required={isBlocked}
-              type="text"
-              value={form.blocker}
-              onChange={(e) => setField('blocker', e.target.value)}
-              placeholder="Kosongkan jika lancar, atau tulis hambatan yang butuh eskalasi SPV/OM..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-            />
-          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block font-semibold text-slate-700">
+              Perkiraan hasil <span className="font-normal text-slate-400">(opsional)</span>
+              <input
+                type="text"
+                value={form.expectedImpact}
+                onChange={(e) => setField('expectedImpact', e.target.value)}
+                placeholder={issue.unit === '%' ? 'Misal: +3 pp, atau 1.000 akun di-caring ulang' : 'Misal: 1.000 akun di-caring ulang'}
+                className={inputCls}
+              />
+            </label>
+            <label className="block font-semibold text-slate-700">
+              Langkah berikutnya <span className="font-normal text-slate-400">(opsional)</span>
+              <input
+                type="text"
+                value={form.nextStep}
+                onChange={(e) => setField('nextStep', e.target.value)}
+                maxLength={300}
+                placeholder={autoNextStep ? `Otomatis: ${autoNextStep}` : 'Otomatis dari langkah checklist pertama'}
+                className={inputCls}
+              />
+            </label>
+          </div>
 
           {existingAction && (
-            <label className="block font-semibold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg p-3">
-              Ringkasan Update untuk Riwayat Dokumentasi *
+            <label className="block rounded-lg border border-indigo-200 bg-indigo-50 p-3 font-semibold text-indigo-900">
+              Ringkasan update (masuk riwayat) *
               <input
                 type="text"
                 value={form.reason}
                 onChange={(e) => setField('reason', e.target.value)}
-                placeholder="Contoh: Kandidat batch 2 sudah dikonfirmasi HR..."
+                placeholder="Contoh: 600 akun sudah di-caring ulang, sisa 1.400"
                 className="mt-1 w-full rounded-lg border border-indigo-300 bg-white px-3 py-2 text-slate-900"
-                required
               />
             </label>
           )}
@@ -382,19 +381,11 @@ export default function ActionModal({ state, issue, actor, existingAction = null
               <DeleteWithReason label="Hapus action" onDelete={(reason) => onDelete(existingAction.id, reason)} />
             </div>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          >
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
             Batal
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-          >
-            {saving ? 'Menyimpan…' : existingAction ? 'Simpan Update Action' : 'Tambahkan Action'}
+          <button type="submit" disabled={saving} className="rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
+            {saving ? 'Menyimpan…' : existingAction ? 'Simpan Update' : 'Tambahkan Action'}
           </button>
         </div>
       </form>

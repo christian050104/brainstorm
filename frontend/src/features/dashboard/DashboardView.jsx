@@ -206,7 +206,7 @@ export default function DashboardView({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-slate-900">{quickWinActions.length}</span>
-            <span className="text-xs font-semibold text-emerald-700">Quick Wins ⚡</span>
+            <span className="text-xs font-semibold text-emerald-700">Kerjakan dulu ⚡</span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
             Dari {openActions.length} action berjalan · fokuskan dampak besar dulu

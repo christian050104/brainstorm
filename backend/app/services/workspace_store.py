@@ -465,7 +465,7 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     a["status"],
                     a.get("impactLevel") or "high",
                     a.get("effortLevel") or "medium",
-                    a.get("expectedImpact") or "Mendukung pencapaian target indikator issue.",
+                    a.get("expectedImpact") or "",
                     a.get("blocker") or "",
                     a.get("nextStep") or "",
                     a.get("updatedAt") or new_revision,
