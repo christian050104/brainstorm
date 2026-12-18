@@ -5,6 +5,9 @@ import { Activity, AlertTriangle, CheckCircle2, Database, Link2, RefreshCw, XCir
 import {
   findKpi,
   formatKpiNumber,
+  formatPp,
+  formatShortDate,
+  vsPrevMonth,
   formatPulledAt,
   kpiValue,
   liveVsTarget,
@@ -185,6 +188,8 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
               const history = kpi.history?.[k.key] || [];
               const trend = scope === 'area' ? trendOf(history, k.direction) : null;
               const linked = linkedIssues.filter((i) => i.kpiKey === k.key).length;
+              const mom = v ? vsPrevMonth(v.value, v.prevValue, k.direction) : null;
+              const cutoff = formatShortDate(kpi.sources?.find((s) => s.id === k.source)?.prevCutoff);
               const active = selectedKey === k.key;
               return (
                 <button
@@ -210,6 +215,14 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
                             : `periode ${v.period}`
                           : `Tidak ada data untuk ${scopeLabel(scope)}`}
                       </div>
+                      {mom && (
+                        <div className="mt-0.5 text-[11px] text-slate-500" title="Periode lalu dihitung sampai tanggal yang setara dengan tanggal bayar terakhir periode ini">
+                          bln lalu {formatKpiNumber(mom.prev, k.unit)}{cutoff ? ` (s/d ${cutoff})` : ''} ·{' '}
+                          <span className={`font-bold ${mom.good === null ? 'text-slate-600' : mom.good ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            {formatPp(mom.delta)}
+                          </span>
+                        </div>
+                      )}
                       {trend && trend.delta !== 0 && (
                         <div className={`mt-0.5 text-[11px] font-bold ${trend.good ? 'text-emerald-700' : 'text-rose-700'}`}>
                           {trend.delta > 0 ? '▲' : '▼'} {Math.abs(trend.delta).toLocaleString('id-ID')} sejak penarikan sebelumnya
