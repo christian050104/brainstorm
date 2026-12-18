@@ -200,14 +200,20 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onCreateIssue
               const cutoff = formatShortDate(kpi.sources?.find((s) => s.id === k.source)?.prevCutoff);
               const active = selectedKey === k.key;
               return (
-                <button
+                <div
                   key={k.key}
-                  type="button"
-                  onClick={() => setSelectedKey(active ? null : k.key)}
-                  title={k.description}
-                  className={`text-left rounded-xl border bg-white p-4 shadow-xs transition hover:border-teal-400 ${
+                  className={`flex flex-col rounded-xl border bg-white shadow-xs transition hover:border-teal-400 ${
                     active ? 'border-teal-500 ring-2 ring-teal-100' : 'border-slate-200'
                   }`}
+                >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedKey(active ? null : k.key);
+                    if (!active) setTimeout(() => document.getElementById('kpi-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                  }}
+                  title={k.description}
+                  className="flex-1 p-4 pb-2 text-left"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-600">{k.label}</span>
@@ -255,6 +261,29 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onCreateIssue
                     </div>
                   )}
                 </button>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedKey(active ? null : k.key);
+                      if (!active) setTimeout(() => document.getElementById('kpi-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                    }}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-teal-700"
+                  >
+                    {active ? 'Tutup rincian' : 'Lihat per region & branch'}
+                  </button>
+                  {onCreateIssue && (
+                    <button
+                      type="button"
+                      onClick={() => onCreateIssue(k.key, scope || 'area')}
+                      title={`Buat issue untuk ${k.label} ${scopeLabel(scope)} — form terisi dari data sistem`}
+                      className="rounded-md border border-teal-300 bg-white px-2 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
+                    >
+                      + Buat issue
+                    </button>
+                  )}
+                </div>
+                </div>
               );
             })}
           </div>
@@ -262,7 +291,7 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onCreateIssue
       ))}
 
       {selected && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section id="kpi-breakdown" className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <h3 className="text-sm font-extrabold text-slate-900">
             {selected.label} per region & branch{' '}
             <span className="font-normal text-slate-500">· {hasTarget ? 'paling jauh dari target di atas, garis hitam = target' : 'terburuk di atas'}</span>
