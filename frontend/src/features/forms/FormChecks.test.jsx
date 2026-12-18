@@ -114,11 +114,15 @@ describe('form modal checks', () => {
     fireEvent.change(screen.getByLabelText(/^Tenggat/), { target: { value: '2020-01-01' } });
     const form = screen.getByLabelText(/^PIC/).closest('form');
     fireEvent.submit(form);
-    expect(await screen.findByText(/sebelum hari ini/)).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Action belum bisa ditambahkan' });
+    expect(dialog.textContent).toMatch(/sebelum hari ini/);
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Perbaiki' }));
 
     fireEvent.click(screen.getByRole('button', { name: '+7 hari' }));
     fireEvent.submit(form);
+    const keepSaving = screen.queryByRole('button', { name: 'Tetap Simpan' });
+    if (keepSaving) fireEvent.click(keepSaving);
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({ status: 'todo', impactLevel: 'high', effortLevel: 'low', nextStep: '', expectedImpact: '', blocker: '' });
     expect(onSave.mock.calls[0][0].checklist).toHaveLength(3);
@@ -135,10 +139,46 @@ describe('form modal checks', () => {
     fireEvent.change(screen.getByLabelText(/^Ringkasan update/), { target: { value: 'uji' } });
     fireEvent.submit(screen.getByLabelText(/^Status/).closest('form'));
     expect(await screen.findByText(/Tulis kendalanya/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Perbaiki' }));
     fireEvent.change(screen.getByLabelText(/^Kendala/), { target: { value: 'Menunggu data' } });
     fireEvent.submit(screen.getByLabelText(/^Status/).closest('form'));
+    const keepSaving = screen.queryByRole('button', { name: 'Tetap Simpan' });
+    if (keepSaving) fireEvent.click(keepSaving);
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({ status: 'blocked', blocker: 'Menunggu data' });
+  });
+
+  it('action form: lists every missing field in one dialog', async () => {
+    const state = createDemoSeed(today);
+    const issue = state.issues.find((i) => i.status !== 'closed');
+    const actor = state.users.find((u) => u.id === issue.owner);
+    const onSave = vi.fn();
+    render(<ActionModal state={state} issue={issue} actor={actor} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.submit(screen.getByLabelText(/^PIC/).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Action belum bisa ditambahkan' });
+    expect(dialog.querySelectorAll('li')).toHaveLength(3); // judul, dampak/usaha, checklist
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('action form: a duplicate running action asks for confirmation first', async () => {
+    const state = createDemoSeed(today);
+    const twin = state.actions.find((a) => a.status !== 'done' && state.issues.find((i) => i.id === a.issue).status !== 'closed');
+    const issue = state.issues.find((i) => i.id === twin.issue);
+    const actor = state.users.find((u) => u.id === issue.owner);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ActionModal state={state} issue={issue} actor={actor} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText(/^Apa yang akan dikerjakan/), { target: { value: twin.title } });
+    fireEvent.click(screen.getByRole('button', { name: /^Besar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ringan/ }));
+    fireEvent.change(screen.getByLabelText('Langkah checklist 1'), { target: { value: 'Langkah uji' } });
+    fireEvent.submit(screen.getByLabelText(/^PIC/).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Periksa sebelum menyimpan' });
+    expect(dialog.textContent).toMatch(new RegExp(`judul yang sama \\(${twin.id}\\)`));
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.submit(screen.getByLabelText(/^PIC/).closest('form'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tetap Simpan' }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
   });
 
   it('evaluation form shows progress and what still blocks a close request', () => {

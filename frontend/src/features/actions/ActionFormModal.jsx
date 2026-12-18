@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lightbulb, Plus, Trash2 } from 'lucide-react';
 import ConfirmationModal from '@/components/ui/Modal';
 import DeleteWithReason from '@/components/ui/DeleteWithReason';
+import SaveNotice from '@/components/ui/SaveNotice';
 import { ACTION_STATUS, EFFORT_LEVELS, IMPACT_LEVELS, classifyActionQuadrant, localDay, uid, validDay, canManageIssue } from '@/lib/domain/opsEngine';
 import { actionDueOptions, actionTemplates, issueGap, picGroups } from '@/lib/domain/actionForm';
 
@@ -80,7 +81,8 @@ export default function ActionModal({ state, issue, actor, existingAction = null
           reason: '',
         }
   );
-  const [error, setError] = useState('');
+  // 'error' = isian wajib dibetulkan, 'confirm' = peringatan yang boleh tetap disimpan.
+  const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
@@ -112,29 +114,45 @@ export default function ActionModal({ state, issue, actor, existingAction = null
   const addCheckRow = () => setForm((prev) => ({ ...prev, checklist: [...prev.checklist, { id: uid('CHK'), text: '', done: false }] }));
   const removeCheckRow = (idx) => setForm((prev) => ({ ...prev, checklist: prev.checklist.filter((_, i) => i !== idx) }));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      if (!form.title.trim()) throw new Error('Judul action wajib diisi.');
-      if (!form.pic) throw new Error('Pilih PIC action.');
-      if (!validDay(form.due)) throw new Error('Tanggal tenggat action tidak valid.');
-      if (!existingAction && form.due < today) throw new Error('Tenggat action baru tidak boleh sebelum hari ini.');
-      if (!form.impactLevel || !form.effortLevel) {
-        throw new Error('Pilih dampak dan usaha agar action masuk prioritas yang tepat.');
-      }
-      const cleanedChecks = form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text.length > 0);
-      if (cleanedChecks.length === 0) throw new Error('Tambahkan minimal 1 langkah checklist untuk PIC.');
-      if (new Set(cleanedChecks.map((c) => c.text.toLowerCase())).size !== cleanedChecks.length) {
-        throw new Error('Langkah checklist tidak boleh kembar dalam satu action.');
-      }
-      if (isBlocked && !form.blocker.trim()) throw new Error('Tulis kendalanya jika status action Terhambat.');
-      if (form.status === 'done' && cleanedChecks.some((c) => !c.done)) {
-        throw new Error('Seluruh checklist harus dicentang sebelum menandai action Selesai.');
-      }
-      if (existingAction && !form.reason.trim()) throw new Error('Isi ringkasan update supaya terekam di riwayat.');
+  const cleanedChecks = form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text.length > 0);
 
-      setSaving(true);
+  // Semua isian yang wajib dibetulkan, ditampilkan sekaligus.
+  const blockingProblems = () => {
+    const problems = [];
+    if (!form.title.trim()) problems.push('Isi apa yang akan dikerjakan (judul action), atau klik salah satu ide action.');
+    if (!form.pic) problems.push('Pilih PIC action.');
+    if (!validDay(form.due)) problems.push('Tanggal tenggat action tidak valid.');
+    else if (!existingAction && form.due < today) problems.push('Tenggat action baru tidak boleh sebelum hari ini.');
+    if (!form.impactLevel || !form.effortLevel) problems.push('Pilih dampak dan usaha agar action masuk prioritas yang tepat.');
+    if (cleanedChecks.length === 0) problems.push('Tambahkan minimal 1 langkah checklist untuk PIC.');
+    else if (new Set(cleanedChecks.map((c) => c.text.toLowerCase())).size !== cleanedChecks.length) problems.push('Langkah checklist tidak boleh kembar dalam satu action.');
+    if (isBlocked && !form.blocker.trim()) problems.push('Tulis kendalanya jika status action Terhambat.');
+    if (form.status === 'done' && cleanedChecks.some((c) => !c.done)) problems.push('Seluruh checklist harus dicentang sebelum menandai action Selesai.');
+    if (existingAction && !form.reason.trim()) problems.push('Isi ringkasan update supaya terekam di riwayat.');
+    return problems;
+  };
+
+  // Hal yang patut dicek ulang, tapi pengguna boleh tetap menyimpan.
+  const softWarnings = () => {
+    const warnings = [];
+    const title = form.title.trim().toLowerCase();
+    const twin = state.actions.find((a) => a.issue === issue.id && a.id !== existingAction?.id && a.status !== 'done' && a.title.trim().toLowerCase() === title);
+    if (twin) warnings.push(`Sudah ada action berjalan dengan judul yang sama (${twin.id}).`);
+    if (pastIssueDue) warnings.push(`Tenggat action (${form.due}) melewati tenggat issue (${issue.due}).`);
+    if (dueChanged && existingAction.extension) warnings.push('Mengubah tenggat membatalkan permintaan perpanjangan yang sedang berjalan.');
+    if (!existingAction || form.pic !== existingAction.pic) {
+      const load = state.actions.filter((a) => a.pic === form.pic && a.status !== 'done' && a.id !== existingAction?.id).length;
+      if (load >= 5) warnings.push(`${state.users.find((u) => u.id === form.pic)?.name || 'PIC ini'} sedang memegang ${load} action yang belum selesai.`);
+    }
+    if (quad.label === 'Tinjau Ulang') warnings.push('Dampak rendah tapi usaha tinggi, action ini masuk "Tinjau Ulang". Pastikan memang perlu dikerjakan.');
+    if (existingAction && form.status === 'done' && existingAction.status !== 'done') warnings.push('Action akan ditandai Selesai.');
+    return warnings;
+  };
+
+  const save = async () => {
+    setNotice(null);
+    setSaving(true);
+    try {
       await onSave({
         title: form.title.trim(),
         pic: form.pic,
@@ -150,8 +168,23 @@ export default function ActionModal({ state, issue, actor, existingAction = null
       });
     } catch (err) {
       setSaving(false);
-      setError(err.message);
+      setNotice({ kind: 'error', title: 'Action gagal disimpan', items: [err.message] });
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const problems = blockingProblems();
+    if (problems.length) {
+      setNotice({ kind: 'error', title: existingAction ? 'Update belum bisa disimpan' : 'Action belum bisa ditambahkan', items: problems });
+      return;
+    }
+    const warnings = softWarnings();
+    if (warnings.length) {
+      setNotice({ kind: 'confirm', title: 'Periksa sebelum menyimpan', items: warnings });
+      return;
+    }
+    save();
   };
 
   const picOption = (u) => (
@@ -167,10 +200,8 @@ export default function ActionModal({ state, issue, actor, existingAction = null
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
-          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
-
           {gap && (
             <p className={`rounded-lg px-3 py-2 font-semibold ${gap.met ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>{gap.text}</p>
           )}
@@ -391,6 +422,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
           </button>
         </div>
       </form>
+      <SaveNotice notice={notice} onClose={() => setNotice(null)} onConfirm={save} />
     </ConfirmationModal>
   );
 }

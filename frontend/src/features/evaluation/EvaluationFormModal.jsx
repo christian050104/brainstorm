@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { findKpi, formatKpiNumber, formatPulledAt, kpiValue, scopeLabel } from '@/lib/domain/kpiLive';
 import ConfirmationModal from '@/components/ui/Modal';
+import SaveNotice from '@/components/ui/SaveNotice';
 import { EvidenceFilePicker } from '@/features/evaluation/EvidenceAttachments';
 import { EVIDENCE_ACCEPT_LABEL } from '@/lib/domain/attachments';
 import {
@@ -365,34 +366,7 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
         </div>
       </form>
 
-      {notice && (
-        <ConfirmationModal title={notice.title} onClose={() => setNotice(null)} maxWidth="max-w-md">
-          <div className="p-6 text-xs leading-relaxed text-slate-700">
-            {notice.kind === 'confirm' && <p className="mb-2">Mohon cek dulu:</p>}
-            <ul role={notice.kind === 'error' ? 'alert' : undefined} className={`list-disc space-y-1 pl-5 ${notice.kind === 'error' ? 'text-rose-800' : 'text-amber-900'}`}>
-              {notice.items.map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
-            {notice.kind === 'error' ? (
-              <button type="button" onClick={() => setNotice(null)} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
-                Perbaiki
-              </button>
-            ) : (
-              <>
-                <button type="button" onClick={() => setNotice(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                  Kembali
-                </button>
-                <button type="button" onClick={save} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
-                  {decision === 'request' ? 'Ya, Ajukan Close' : 'Tetap Simpan'}
-                </button>
-              </>
-            )}
-          </div>
-        </ConfirmationModal>
-      )}
+      <SaveNotice notice={notice} confirmLabel={decision === 'request' ? 'Ya, Ajukan Close' : 'Tetap Simpan'} onClose={() => setNotice(null)} onConfirm={save} />
     </ConfirmationModal>
   );
 }
