@@ -29,7 +29,12 @@ def login(payload: LoginPayload, request: Request, response: Response) -> dict[s
         samesite="lax",
         path="/",
     )
-    return {"ok": True, "user": user}
+    body: dict[str, Any] = {"ok": True, "user": user}
+    if payload.client == "mobile":
+        # Hanya untuk aplikasi mobile (disimpan di penyimpanan aman HP, dikirim sebagai Bearer).
+        # Browser tetap memakai cookie httpOnly sehingga token tidak terbaca oleh JavaScript halaman web.
+        body["token"] = raw_token
+    return body
 
 
 @router.post("/logout")

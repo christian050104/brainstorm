@@ -43,6 +43,21 @@ def test_login_reports_which_field_is_wrong():
 
         ok = client.post("/api/auth/login", json={"email": "JHON@momentum.ops", "password": TEST_PASSWORD})
         assert ok.status_code == 200 and ok.json()["user"]["id"] == "analyst-jhon"
+        # The browser never sees the token in the body (cookie only).
+        assert "token" not in ok.json()
+
+
+def test_mobile_app_gets_a_bearer_token():
+    with TestClient(app) as client:
+        res = client.post("/api/auth/login", json={"email": "jhon@momentum.ops", "password": TEST_PASSWORD, "client": "mobile"})
+        assert res.status_code == 200
+        token = res.json()["token"]
+    # A fresh client without cookies works with the Bearer token alone, as the Android app does.
+    with TestClient(app) as phone:
+        me = phone.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200 and me.json()["user"]["id"] == "analyst-jhon"
+        assert phone.get("/api/workspace", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+        assert phone.get("/api/auth/me").status_code == 401
 
 
 def test_session_lifecycle_and_password_change(login):

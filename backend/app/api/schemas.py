@@ -10,6 +10,8 @@ class LoginPayload(BaseModel):
     email: str = ""
     username: str = ""
     password: str = ""
+    # "mobile" = aplikasi Android: token dikembalikan di body karena aplikasi tidak memakai cookie browser.
+    client: str = ""
 
 
 class UpdateOwnProfilePayload(BaseModel):
