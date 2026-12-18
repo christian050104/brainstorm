@@ -37,7 +37,8 @@ C3MR    (c3mr_data_serah)   ┘          │
 | `pranpc.rr` | PraNPC | % Paid PraNPC (RR): `status bayar` = PAID / seluruh SND | naik |
 | `pranpc.contacted` | PraNPC | % Contacted: `Status_Caring` = Contacted / seluruh SND | naik |
 | `pranpc.unpaid` | PraNPC | Jumlah SND belum bayar | turun |
-| `mobile.paid` | Mobile | % Paid: `is_paid` = 1 / seluruh pelanggan | naik |
+| `mobile.rr` | Mobile | %RR rupiah: `dibayar_diakui` / `osbalance`, target 30% | naik |
+| `mobile.paid` | Mobile | Paid Rate (cacah MSISDN): `is_paid` = 1 / seluruh pelanggan | naik |
 | `mobile.contacted` | Mobile | % Contacted: `is_contacted` = 1 | naik |
 | `mobile.visit` | Mobile | % pelanggan dikunjungi: `visit` = 1 | naik |
 | `c3mr.fr_paid` | C3MR | % Paid First Reminder: `is_paid` = 1 / SND serah FR | naik |
@@ -54,6 +55,12 @@ sampai tanggal yang setara dengan tanggal bayar terakhir periode berjalan, atura
 dashboard PraNPC (`features/overview.py`, `_equivalent_prev_index`). Disimpan di
 `kpi_snapshots.prev_value` (migrasi 008). Contoh 18 Des 2026: PraNPC 8,36% vs 8,97% s/d 17 Nov (−0,61 pp),
 sama dengan dashboard resmi.
+
+**Target resmi** (`kpi_snapshots.target_value`, migrasi 009): `pranpc.rr` memakai `target_pranpc_branch`
+(Target SSL dibagi Total SND, per branch lalu digulung ke region/area); `mobile.rr` memakai 30% dari
+Outstanding (sama dengan `TARGET_PCT` dashboard mobile). Target C3MR (`monitoring_call.c3mr_target`) berlaku
+untuk collection rate `c3mr_master` (rupiah, seluruh populasi C3MR), bukan untuk KPI FR/SR di sini, dan
+query `c3mr_master` butuh beberapa menit, jadi belum ditarik.
 
 Katalog ada di `backend/app/services/kpi_sources.py` (`KPIS`, `SOURCES`).
 
