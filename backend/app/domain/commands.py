@@ -360,6 +360,16 @@ def cmd_action_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str
     # A PIC who is not a manager may update progress but cannot hand the action to someone else.
     if existing and pic != existing["pic"] and not can_manage_issue(issue, actor):
         raise ApiError("Hanya pemilik issue atau manajer yang dapat memindahkan PIC action.", 403)
+    # Issue berhenti di pelaksananya: action dikerjakan pelaksana issue sendiri atau bawahan langsungnya.
+    if not existing or pic != existing["pic"]:
+        owner = next((u for u in ws["users"] if u["id"] == issue["owner"]), None)
+        allowed = {issue["owner"]} | {u["id"] for u in direct_reports(ws["users"], owner)}
+        if pic not in allowed:
+            raise ApiError(
+                f"PIC action harus pelaksana issue ({_user_name(ws, issue['owner'])}) atau bawahan langsungnya.",
+                400,
+                field="pic",
+            )
     status = raw.get("status") or "todo"
     if status not in VALID_ACTION_STATUS:
         raise ApiError("Status action tidak valid.", 400, field="status")

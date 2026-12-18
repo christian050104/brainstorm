@@ -49,8 +49,8 @@ function Choice({ label, options, help, value, onChange }) {
 }
 
 export default function ActionModal({ state, issue, actor, existingAction = null, kpi = null, onClose, onSave, onDelete }) {
-  const { team, others } = picGroups(state.users, issue);
-  const defaultPic = team[0]?.id || (actor.role === 'Admin' ? others[0]?.id : actor.id) || actor.id;
+  const { team } = picGroups(state.users, issue);
+  const defaultPic = team[0]?.id || '';
   const [form, setForm] = useState(() =>
     existingAction
       ? {
@@ -95,7 +95,7 @@ export default function ActionModal({ state, issue, actor, existingAction = null
   const dueOptions = actionDueOptions(today, issue);
   const autoNextStep = form.checklist.find((c) => !c.done && c.text.trim())?.text.trim() || '';
   // A PIC already outside the groups (legacy or inactive) stays selectable.
-  const picKnown = [...team, ...others].some((u) => u.id === form.pic);
+  const picKnown = team.some((u) => u.id === form.pic);
   const legacyPic = !picKnown ? state.users.find((u) => u.id === form.pic) : null;
 
   const applyTemplate = (tpl) =>
@@ -221,9 +221,11 @@ export default function ActionModal({ state, issue, actor, existingAction = null
                 className={inputCls}
               >
                 {legacyPic && picOption(legacyPic)}
-                {team.length > 0 && <optgroup label="Pelaksana issue & timnya">{team.map(picOption)}</optgroup>}
-                {others.length > 0 && <optgroup label="Lainnya">{others.map(picOption)}</optgroup>}
+                {team.map(picOption)}
               </select>
+              <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                {team.length > 1 ? `Pelaksana issue atau bawahan langsungnya.` : 'Pelaksana issue ini tidak punya bawahan, jadi action dikerjakan sendiri.'}
+              </span>
             </label>
 
             <div>

@@ -28,9 +28,9 @@ describe('action form helpers', () => {
     expect(issueGap({ target: null }, kpi)).toBeNull();
   });
 
-  it('puts the issue executor and their team first', () => {
-    const { team, others } = picGroups(users, { owner: 'koord' });
-    expect(team.map((u) => u.id)).toEqual(['koord', 'tl']);
-    expect(others.map((u) => u.id)).toEqual(['om', 'other']);
+  it('limits the PIC to the issue executor and their direct reports', () => {
+    expect(picGroups(users, { owner: 'koord' }).team.map((u) => u.id)).toEqual(['koord', 'tl']);
+    // An executor without subordinates: the issue stops with them.
+    expect(picGroups(users, { owner: 'tl' }).team.map((u) => u.id)).toEqual(['tl']);
   });
 });

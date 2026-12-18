@@ -292,6 +292,20 @@ def test_optional_scores_and_structured_location(login):
     step("jolly", "skor usaha di luar 1-5 ditolak", cmd(jolly, "issue.save", _issue_payload(effort=9)), 400, "usaha")
 
 
+def test_action_pic_stays_within_issue_executor_team(login):
+    """OM -> Koordinator -> TL. An issue for someone without subordinates stops with them."""
+    jolly, tri, harry = login("jolly"), login("tri"), login("harry")
+    body = step("jolly", "OM menugaskan issue ke Expert", cmd(jolly, "issue.save", _issue_payload(owner="expert-tri")), 200)
+    act = {"title": "Review rekaman", "due": _day(5), "status": "todo", "impactLevel": "high", "effortLevel": "low",
+           "checklist": [{"id": "c1", "text": "Ambil sampel", "done": False}]}
+    step("tri", "Expert menugaskan action ke TL tim lain", cmd(tri, "action.save", {"issueId": body["issueId"], "fields": {**act, "pic": "leader-apul"}}), 400, "bawahan langsung")
+    step("tri", "Expert mengerjakan action sendiri", cmd(tri, "action.save", {"issueId": body["issueId"], "fields": {**act, "pic": "expert-tri"}}), 200)
+    body = step("jolly", "OM menugaskan issue ke Koordinator", cmd(jolly, "issue.save", _issue_payload(owner="koord-harry")), 200)
+    step("harry", "Koordinator membagi action ke TL-nya", cmd(harry, "action.save", {"issueId": body["issueId"], "fields": {**act, "pic": "leader-antra"}}), 200)
+    step("harry", "Koordinator membagi action ke TL Koordinator lain", cmd(harry, "action.save", {"issueId": body["issueId"], "fields": {**act, "pic": "leader-hamzah"}}), 400, "bawahan langsung")
+    step("jolly", "OM menambah action langsung ke TL di issue Koordinator", cmd(jolly, "action.save", {"issueId": body["issueId"], "fields": {**act, "pic": "leader-ricky"}}), 200)
+
+
 def test_closing_rules_without_target():
     from backend.app.domain.rules import get_closing_errors, has_measurable_target, is_target_met
 

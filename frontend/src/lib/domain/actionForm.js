@@ -143,13 +143,11 @@ export function actionTemplates(rootCause) {
   return hit ? hit[1] : GENERIC;
 }
 
-/** PIC dikelompokkan: pelaksana issue + timnya dulu, sisanya di "Lainnya". */
+/** PIC action: pelaksana issue sendiri + bawahan langsungnya. Issue "berhenti" di pelaksana yang tidak punya bawahan. */
 export function picGroups(users, issue) {
-  const active = users.filter((u) => u.isActive !== false && u.role !== 'Admin');
-  const owner = active.find((u) => u.id === issue.owner);
+  const owner = users.find((u) => u.id === issue.owner && u.isActive !== false);
   const team = owner ? [owner, ...directReports(users, owner).filter((u) => u.isActive !== false)] : [];
-  const teamIds = new Set(team.map((u) => u.id));
-  return { team, others: active.filter((u) => !teamIds.has(u.id)) };
+  return { team };
 }
 
 /** Pilihan tenggat cepat; hanya yang belum lewat dan tidak dobel. */
