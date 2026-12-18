@@ -8,6 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   CalendarClock,
   CheckSquare,
   Home,
@@ -23,6 +24,8 @@ import { canCreateIssue, computeNavBadges, findUser, generateReminders, localDay
 import { createBoardSeed } from '@/lib/domain/seedData';
 import { logout, uploadAttachment } from '@/lib/api/workspaceClient';
 import { useWorkspace } from '@/hooks/useWorkspace';
+import { useKpiFeed } from '@/hooks/useKpiFeed';
+import LiveKpiView from '@/features/kpi/LiveKpiView';
 import AppSidebar from '@/components/layout/AppSidebar';
 import AppTopbar from '@/components/layout/AppTopbar';
 import Modal from '@/components/ui/Modal';
@@ -59,6 +62,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
   }, []);
 
   const { state, syncStatus, lastSyncedAt, run, refresh, applyWorkspace } = useWorkspace(initialWorkspace || createBoardSeed(today));
+  const kpiFeed = useKpiFeed();
 
   // Tests and previews may render without a session; fall back to the analyst account.
   const actor = useMemo(() => {
@@ -486,6 +490,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
       label: 'Monitoring',
       items: [
         { id: 'dashboard', label: 'Dashboard Tim', icon: LayoutDashboard, hint: 'Ringkasan untuk OM dan Management' },
+        { id: 'live-data', label: 'Data Operasional Live', icon: Activity, badge: kpiFeed.kpi?.stale ? '!' : null, badgeTone: 'amber', badgeHint: 'Data sumber belum diperbarui', hint: 'KPI PraNPC, Collection Mobile, dan C3MR yang ditarik otomatis' },
         { id: 'reminders', label: 'Reminder & Laporan', icon: Sparkles, badge: reminders.filter((r) => r.severity === 0).length || null, badgeTone: 'rose', badgeHint: 'Item terlambat atau tereskalasi di seluruh tim', hint: 'Susun pesan pengingat WhatsApp dan unduh laporan' },
       ],
     },
@@ -552,6 +557,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               key={selectedIssueId}
               state={state}
               issueId={selectedIssueId}
+              kpi={kpiFeed.kpi}
               actor={actor}
               today={today}
               onBack={closeIssueDetail}
@@ -616,6 +622,10 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               }}
               onToast={showToast}
             />
+          )}
+
+          {activePage === 'live-data' && (
+            <LiveKpiView kpiFeed={kpiFeed} state={state} onOpenIssue={openIssueDetail} onToast={showToast} />
           )}
 
           {activePage === 'issues' && (
@@ -706,6 +716,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
           actor={actor}
           today={today}
           existingIssue={activeIssueForModal}
+          kpi={kpiFeed.kpi}
           onClose={() => setModalState(null)}
           onSave={handleSaveIssue}
           onDelete={handleDeleteIssue}
@@ -725,7 +736,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
       )}
 
       {modalState?.type === 'evaluate' && activeIssueForModal && (
-        <EvaluationModal state={state} issue={activeIssueForModal} today={today} onClose={() => setModalState(null)} onSave={handleSaveEvaluation} />
+        <EvaluationModal state={state} issue={activeIssueForModal} today={today} kpi={kpiFeed.kpi} onClose={() => setModalState(null)} onSave={handleSaveEvaluation} />
       )}
 
       {modalState?.type === 'decision' && activeIssueForModal && (

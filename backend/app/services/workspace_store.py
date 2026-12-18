@@ -137,6 +137,8 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
                 "target": _num_out(r["target"]),
                 "direction": r["direction"] or "",
                 "unit": r["unit"] or "",
+                "kpiKey": r.get("kpi_key") or None,
+                "kpiScope": r.get("kpi_scope") or None,
                 "due": r["due_date"],
                 "impact": int(r["impact"]),
                 "urgency": int(r["urgency"]),
@@ -200,6 +202,7 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
             "id": r["id"],
             "issue": r["issue_id"],
             "actual": _num_out(r["actual_value"]),
+            "actualSource": r.get("actual_source") or None,
             "observation": r["observation"],
             "evidence": r["evidence"],
             "decision": r["decision"],
@@ -407,6 +410,8 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                     cl.get("approvedBy"),
                     cl.get("approvedAt"),
                     cl.get("note"),
+                    i.get("kpiKey") or None,
+                    i.get("kpiScope") or None,
                     idx,
                 )
             )
@@ -418,14 +423,14 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
               impact, urgency, readiness, effort, evidence, close_criteria, status,
               cadence, next_review, created_at, updated_at,
               closure_requested_by, closure_requested_at, closure_evaluation_id,
-              closure_approved_by, closure_approved_at, closure_note, sort_order
+              closure_approved_by, closure_approved_at, closure_note, kpi_key, kpi_scope, sort_order
             ) VALUES (
               %s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,%s,%s,%s,
               %s,%s,%s,%s,
               %s,%s,%s,
-              %s,%s,%s,%s
+              %s,%s,%s,%s,%s,%s
             )
             """,
             issue_rows,
@@ -488,6 +493,7 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
                 e["nextReview"],
                 e["actor"],
                 e["createdAt"],
+                (e.get("actualSource") or None),
                 idx,
             )
             for idx, e in enumerate(workspace["evaluations"])
@@ -495,8 +501,9 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
         cur.executemany(
             """
             INSERT INTO evaluations (
-              id, issue_id, actual_value, observation, evidence, decision, next_review, actor_id, created_at, sort_order
-            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+              id, issue_id, actual_value, observation, evidence, decision, next_review, actor_id, created_at,
+              actual_source, sort_order
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             """,
             eval_rows,
         )

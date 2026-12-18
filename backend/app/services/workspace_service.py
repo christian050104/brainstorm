@@ -9,6 +9,7 @@ from ..core.errors import ApiError
 from ..domain.commands import apply_command
 from ..domain.rules import validate_workspace_payload
 from .attachment_service import delete_stored_files
+from .kpi_sources import resolve_evaluation_from_kpi
 from .workspace_store import _persist_workspace_records, _read_workspace_on_cursor, next_revision, now_iso
 
 
@@ -34,6 +35,12 @@ def run_command(
             db_actor = next((u for u in workspace["users"] if u["id"] == actor["id"]), None)
             if not db_actor or not db_actor.get("isActive", True):
                 raise ApiError("Akun Anda tidak aktif. Hubungi Administrator Sistem.", 403)
+
+            if command_type == "evaluation.add":
+                # Angka aktual "dari sistem" diisi server dari snapshot KPI, bukan dari browser.
+                resolve_evaluation_from_kpi(cur, workspace, payload)
+            else:
+                payload.pop("actualSource", None)
 
             now = now_iso()
             result = apply_command(workspace, command_type, payload, db_actor, now)

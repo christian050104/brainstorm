@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { findKpi, formatKpiNumber, formatPulledAt, kpiValue, liveVsTarget, scopeLabel } from '@/lib/domain/kpiLive';
 import { ExtensionPanel } from '@/features/pic-tasks/PicTaskCard';
 import EvidenceAttachments from '@/features/evaluation/EvidenceAttachments';
 import { canAddEvidence, canDeleteEvidence, getEvaluationAttachments } from '@/lib/domain/attachments';
@@ -105,6 +106,7 @@ function TrendChart({ issue, evaluations }) {
 export default function IssueDetailView({
   state,
   issueId,
+  kpi = null,
   actor,
   today,
   backLabel = 'Daftar Issue',
@@ -438,6 +440,34 @@ export default function IssueDetailView({
                 {issue.evidence}
               </p>
             </div>
+
+            {issue.kpiKey && (() => {
+              const k = findKpi(kpi, issue.kpiKey);
+              const live = kpiValue(kpi, issue.kpiKey, issue.kpiScope);
+              const pos = liveVsTarget(issue, live?.value);
+              return (
+                <div className="rounded-lg border border-teal-200 bg-teal-50 p-3.5 text-xs text-teal-900">
+                  <span className="text-[11px] font-semibold uppercase text-teal-700">Data sistem (live)</span>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-xl font-extrabold text-teal-950">{live ? formatKpiNumber(live.value, k?.unit) : '—'}</span>
+                    <span>
+                      {k?.label || issue.kpiKey} · {scopeLabel(issue.kpiScope)}
+                      {live && <> · periode {live.period} · ditarik {formatPulledAt(live.pulledAt)}</>}
+                    </span>
+                    {pos ? (
+                      <span className={`font-bold ${pos.met ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {pos.met ? '✅ Sudah memenuhi target' : `Selisih ${Math.abs(pos.gap).toLocaleString('id-ID')} dari target`}
+                      </span>
+                    ) : (
+                      live && <span className="font-semibold text-slate-500">Belum ada target angka</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-teal-800">
+                    Angka live berubah tiap penarikan. Yang dihitung untuk close tetap angka yang dicatat saat evaluasi.
+                  </p>
+                </div>
+              );
+            })()}
 
             {!prog.measurable && (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
@@ -838,6 +868,9 @@ export default function IssueDetailView({
                             </span>
                           )}
                         </span>
+                        {ev.actualSource && (
+                          <span className="w-full text-[11px] font-semibold text-teal-700">🔗 {ev.actualSource}</span>
+                        )}
                         <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                           Keputusan:{' '}
                           {ev.decision === 'request'
