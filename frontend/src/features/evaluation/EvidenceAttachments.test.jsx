@@ -59,6 +59,8 @@ describe('EvaluationModal with evidence', () => {
 
     await user.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
     await user.click(screen.getByRole('button', { name: /Simpan Evaluasi/ }));
+    const keepSaving = screen.queryByRole('button', { name: 'Tetap Simpan' });
+    if (keepSaving) await user.click(keepSaving);
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const [payload, files] = onSave.mock.calls[0];
     expect(payload).toMatchObject({ actual: 42, evidence: 'Rekap dashboard', decision: 'continue' });

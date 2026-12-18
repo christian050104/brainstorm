@@ -38,7 +38,8 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
   const [evidence, setEvidence] = useState('');
   const [decisionChoice, setDecisionChoice] = useState(null); // null = ikuti saran
   const [files, setFiles] = useState([]);
-  const [error, setError] = useState('');
+  // Satu dialog untuk semua peringatan saat simpan: 'error' = harus diperbaiki, 'confirm' = boleh tetap disimpan.
+  const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
   // Bagian bukti terbuka di awal hanya bila belum ada bukti otomatis (Data Live); setelah itu pengguna yang mengatur.
   const [evidenceOpen, setEvidenceOpen] = useState(!liveAvailable);
@@ -80,31 +81,63 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
   const suggested = suggestDecision({ closeReady: closeBlockers.length === 0, trend });
   const decision = decisionChoice || suggested;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      if (measurable && !hasActual) throw new Error('Isi angka aktual indikator dengan angka yang valid.');
-      if (actual !== '' && !hasActual) throw new Error('Nilai aktual harus berupa angka (atau dikosongkan).');
-      if (!validDay(nextReview) || nextReview <= today) throw new Error('Jadwal evaluasi berikutnya harus setelah hari ini.');
-      if (!observation.trim()) throw new Error('Tulis catatan singkat hasil evaluasi.');
-      if (!evidenceText) {
-        setEvidenceOpen(true);
-        throw new Error('Sebutkan sumber bukti atau lampirkan file.');
-      }
-      if (decision === 'request' && closeBlockers.length) throw new Error(closeBlockers.join(' '));
+  // Hal yang wajib dibetulkan sebelum bisa disimpan, ditampilkan sekaligus.
+  const blockingProblems = () => {
+    const problems = [];
+    if (actual !== '' && !hasActual) problems.push('Nilai aktual harus berupa angka (atau dikosongkan).');
+    else if (measurable && !hasActual) problems.push('Isi angka aktual indikator.');
+    if (!observation.trim()) problems.push('Tulis catatan evaluasi (bisa klik "Isi draf dari data").');
+    if (!validDay(nextReview) || nextReview <= today) problems.push('Jadwal evaluasi berikutnya harus setelah hari ini.');
+    if (!evidenceText) problems.push('Sebutkan sumber bukti atau lampirkan file.');
+    if (decision === 'request' && closeBlockers.length && !(measurable && !hasActual)) {
+      problems.push(...closeBlockers.map((m) => `Syarat close: ${m}`));
+    }
+    return problems;
+  };
 
-      setSaving(true);
+  // Hal yang patut dicek ulang, tapi pengguna boleh tetap menyimpan.
+  const softWarnings = () => {
+    const warnings = [];
+    if (liveAvailable && !fromKpi && hasActual && numericActual !== Number(liveKpi.value)) {
+      warnings.push(`Angka manual ${actual}${unit} berbeda dengan Data Live (${formatKpiNumber(liveKpi.value, linkedKpi?.unit)}).`);
+    }
+    if (decision !== 'request' && measurable && previewMet) warnings.push('Target sudah tercapai, tetapi keputusannya bukan "Ajukan close".');
+    if (decision === 'continue' && trend?.dir === 'worse') warnings.push('Angka memburuk dibanding evaluasi lalu, tetapi keputusannya "Lanjutkan" tanpa revisi action.');
+    if (decision === 'continue' && !progress.totalActions) warnings.push('Issue ini belum punya action, jadi tidak ada yang bisa dilanjutkan.');
+    if (decision === 'request') warnings.push('Issue akan berstatus menunggu verifikasi pemeriksa dan tidak bisa diubah sampai diputuskan.');
+    return warnings;
+  };
+
+  const save = async () => {
+    setNotice(null);
+    setSaving(true);
+    try {
       await onSave({ actual: actualValue, fromKpi, nextReview, observation: observation.trim(), evidence: evidenceText, decision }, files);
     } catch (err) {
       setSaving(false);
-      setError(err.message);
+      setNotice({ kind: 'error', title: 'Evaluasi gagal disimpan', items: [err.message] });
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const problems = blockingProblems();
+    if (problems.length) {
+      if (!evidenceText) setEvidenceOpen(true);
+      setNotice({ kind: 'error', title: 'Evaluasi belum bisa disimpan', items: problems });
+      return;
+    }
+    const warnings = softWarnings();
+    if (warnings.length) {
+      setNotice({ kind: 'confirm', title: decision === 'request' ? 'Ajukan close ke pemeriksa?' : 'Periksa sebelum menyimpan', items: warnings });
+      return;
+    }
+    save();
   };
 
   return (
     <ConfirmationModal title={`Catat Evaluasi (${issue.id})`} subtitle={issue.title} onClose={onClose} maxWidth="max-w-xl">
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <div className="p-6 space-y-4 text-xs">
           {/* Ringkasan: target, data sistem, evaluasi terakhir */}
           <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-indigo-950">
@@ -147,8 +180,6 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
               </div>
             )}
           </div>
-
-          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
 
           {/* 1. Angka aktual */}
           <div>
@@ -333,6 +364,35 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
           </button>
         </div>
       </form>
+
+      {notice && (
+        <ConfirmationModal title={notice.title} onClose={() => setNotice(null)} maxWidth="max-w-md">
+          <div className="p-6 text-xs leading-relaxed text-slate-700">
+            {notice.kind === 'confirm' && <p className="mb-2">Mohon cek dulu:</p>}
+            <ul role={notice.kind === 'error' ? 'alert' : undefined} className={`list-disc space-y-1 pl-5 ${notice.kind === 'error' ? 'text-rose-800' : 'text-amber-900'}`}>
+              {notice.items.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+            {notice.kind === 'error' ? (
+              <button type="button" onClick={() => setNotice(null)} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                Perbaiki
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => setNotice(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  Kembali
+                </button>
+                <button type="button" onClick={save} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                  {decision === 'request' ? 'Ya, Ajukan Close' : 'Tetap Simpan'}
+                </button>
+              </>
+            )}
+          </div>
+        </ConfirmationModal>
+      )}
     </ConfirmationModal>
   );
 }

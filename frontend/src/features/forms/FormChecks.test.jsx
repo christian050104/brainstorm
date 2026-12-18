@@ -180,6 +180,9 @@ describe('form modal checks', () => {
     expect(screen.getByLabelText(/^Catatan Evaluasi/).value).toMatch(/^Aktual 12.5/);
     fireEvent.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
     fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    // soft warnings (if any for this seed) are confirmed in a dialog, never shown inline
+    const keepSaving = screen.queryByRole('button', { name: 'Tetap Simpan' });
+    if (keepSaving) fireEvent.click(keepSaving);
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({ actual: 12.5, fromKpi: true, decision: 'continue', evidence: expect.stringMatching(/^Data Live: Recovery Rate · Branch MEDAN · periode 2026-12/) });
   });
@@ -191,7 +194,40 @@ describe('form modal checks', () => {
     fireEvent.change(screen.getByLabelText(/^Hasil Aktual/), { target: { value: String(issue.baseline) } });
     fireEvent.change(screen.getByLabelText(/^Catatan Evaluasi/), { target: { value: 'uji' } });
     fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
-    expect(await screen.findByText(/Sebutkan sumber bukti/)).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Evaluasi belum bisa disimpan' });
+    expect(dialog.textContent).toMatch(/Sebutkan sumber bukti/);
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Perbaiki' }));
+    expect(screen.queryByRole('dialog', { name: 'Evaluasi belum bisa disimpan' })).toBeNull();
+  });
+  it('evaluation form lists every missing field in one dialog instead of inline errors', async () => {
+    const state = createDemoSeed(today);
+    const issue = state.issues.find((i) => i.status !== 'closed' && !i.kpiKey && state.actions.some((a) => a.issue === i.id));
+    const onSave = vi.fn();
+    render(<EvaluationModal state={state} issue={issue} today={today} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Evaluasi belum bisa disimpan' });
+    expect(dialog.querySelectorAll('li')).toHaveLength(3); // angka, catatan, bukti
+    expect(onSave).not.toHaveBeenCalled();
+  });
+  it('evaluation form asks for confirmation before requesting close and when the result looks off', async () => {
+    const state = createDemoSeed(today);
+    const issue = state.issues.find((i) => i.status !== 'closed' && !i.kpiKey && i.direction && state.actions.some((a) => a.issue === i.id));
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<EvaluationModal state={state} issue={issue} today={today} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText(/^Hasil Aktual/), { target: { value: String(issue.target) } });
+    fireEvent.change(screen.getByLabelText(/^Catatan Evaluasi/), { target: { value: 'Target tercapai' } });
+    fireEvent.change(screen.getByLabelText(/^Sumber Bukti/), { target: { value: 'Rekap dashboard' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
+    fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    const dialog = await screen.findByRole('dialog', { name: 'Periksa sebelum menyimpan' });
+    expect(dialog.textContent).toMatch(/Target sudah tercapai/);
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tetap Simpan' }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ actual: Number(issue.target), decision: 'continue' });
   });
 });
