@@ -1,7 +1,6 @@
 """Aturan notifikasi push (fungsi murni) dan pendaftaran HP."""
 from __future__ import annotations
 
-import json
 
 from backend.app.domain.notifications import daily_summary, events_for_command
 from backend.app.services import push_service, workspace_service
@@ -71,9 +70,9 @@ def test_daily_summary_wording():
 
 def test_fcm_message_shape_matches_expo():
     msg = push_service.build_message("tok", {"title": "T", "body": "B", "url": "/task/ACT-1", "kind": "x"})["message"]
-    assert msg["token"] == "tok" and msg["data"]["channelId"] == "default"
-    assert msg["data"]["title"] == "T" and msg["data"]["message"] == "B"
-    assert json.loads(msg["data"]["body"]) == {"url": "/task/ACT-1", "kind": "x"}
+    assert msg["token"] == "tok" and msg["android"]["notification"]["channel_id"] == "default"
+    assert msg["notification"] == {"title": "T", "body": "B"}
+    assert msg["data"] == {"url": "/task/ACT-1", "kind": "x"}
 
 
 def test_device_registration_and_command_hook(login, monkeypatch):

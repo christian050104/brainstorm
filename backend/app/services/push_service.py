@@ -6,8 +6,8 @@
 * Pengiriman berjalan di thread latar, jadi perintah workspace tidak menunggu Firebase.
 * Tanpa kunci, semua fungsi kirim menjadi no-op: web & mobile tetap jalan normal.
 
-Format pesan mengikuti dokumentasi Expo untuk FCM langsung: pesan "data" berisi ``title``,
-``message`` (teks), ``channelId`` dan ``body`` (JSON data aplikasi, mis. ``{"url": "/task/ACT-1"}``).
+Format pesan: "notification" FCM biasa (judul + isi, channel ``default``) ditambah "data"
+``{"url": "/task/ACT-1", "kind": ...}`` yang dibaca aplikasi saat notifikasi diketuk.
 """
 from __future__ import annotations
 
@@ -155,17 +155,20 @@ def _mark_token(token: str, error: str | None, remove: bool, settings: DbSetting
 
 
 def build_message(token: str, note: dict[str, Any]) -> dict[str, Any]:
-    data = {"url": note.get("url") or "/", "kind": note.get("kind") or ""}
+    # Pesan "notification" biasa: Android menampilkannya sendiri (aplikasi terbuka/tertutup).
+    # Pesan data-only tidak ditampilkan oleh expo-notifications versi sekarang.
     return {
         "message": {
             "token": token,
-            "android": {"priority": "high"},
-            "data": {
-                "channelId": CHANNEL_ID,
+            "notification": {
                 "title": str(note.get("title") or "Momentum Ops"),
-                "message": str(note.get("body") or ""),
-                "body": json.dumps(data),
+                "body": str(note.get("body") or ""),
             },
+            "android": {
+                "priority": "high",
+                "notification": {"channel_id": CHANNEL_ID, "color": "#e40920", "sound": "default"},
+            },
+            "data": {"url": str(note.get("url") or "/"), "kind": str(note.get("kind") or "")},
         }
     }
 
