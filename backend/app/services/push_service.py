@@ -75,10 +75,13 @@ class _AccessToken:
         self._lock = threading.Lock()
         self._token = ""
         self._expires = 0.0
+        self._key_id = ""
 
     def get(self, account: dict[str, Any]) -> str:
         with self._lock:
-            if self._token and time.time() < self._expires - 120:
+            # Kunci diganti (rotasi) = minta token baru, tanpa perlu restart server.
+            key_id = str(account.get("private_key_id") or account["client_email"])
+            if self._token and key_id == self._key_id and time.time() < self._expires - 120:
                 return self._token
             now = int(time.time())
             header = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
@@ -94,6 +97,7 @@ class _AccessToken:
             body = res.json()
             self._token = body["access_token"]
             self._expires = time.time() + int(body.get("expires_in", 3600))
+            self._key_id = key_id
             return self._token
 
 
