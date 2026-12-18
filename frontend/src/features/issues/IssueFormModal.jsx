@@ -17,8 +17,9 @@ import {
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
+import { findKpi, formatKpiNumber, kpiValue, scopeLabel, scopeOptions } from '@/lib/domain/kpiLive';
 
-export default function IssueModal({ state, actor, today, existingIssue = null, onClose, onSave, onDelete }) {
+export default function IssueModal({ state, actor, today, existingIssue = null, kpi = null, onClose, onSave, onDelete }) {
   // The OM or Koordinator who creates the issue assigns it to someone on their own team and becomes the close
   // reviewer automatically. On edit the original assigner (reviewer) stays and limits the executor choices.
   const assigner = existingIssue ? state.users.find((u) => u.id === existingIssue.reviewer) || null : actor;
@@ -33,6 +34,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
           baseline: hasNumber(existingIssue.baseline) ? existingIssue.baseline : '',
           target: hasNumber(existingIssue.target) ? existingIssue.target : '',
           direction: existingIssue.direction || '',
+          kpiKey: existingIssue.kpiKey || '',
+          kpiScope: existingIssue.kpiScope || 'area',
           reason: '',
         }
       : {
@@ -50,6 +53,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
           baseline: '',
           target: '',
           direction: '',
+          kpiKey: '',
+          kpiScope: 'area',
           due: shiftDay(today, 7),
           cadence: 7,
           nextReview: shiftDay(today, 7),
@@ -157,6 +162,8 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         baseline,
         target,
         direction,
+        kpiKey: form.kpiKey || '',
+        kpiScope: form.kpiKey ? form.kpiScope || 'area' : '',
         due: form.due,
         cadence: Number(form.cadence),
         nextReview: form.nextReview,
@@ -331,6 +338,93 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
               required
             />
           </label>
+
+          {/* Sumber data otomatis (opsional): hubungkan indikator ke KPI live dari PraNPC / Mobile / C3MR */}
+          {kpi?.catalog?.length > 0 && (() => {
+            const linked = findKpi(kpi, form.kpiKey);
+            const scopes = form.kpiKey ? scopeOptions(kpi, form.kpiKey) : [];
+            const live = form.kpiKey ? kpiValue(kpi, form.kpiKey, form.kpiScope) : null;
+            const fillFromSystem = () => {
+              if (!linked) return;
+              setForm((f) => ({
+                ...f,
+                metric: `${linked.label} · ${scopeLabel(f.kpiScope)}`,
+                unit: linked.unit,
+                direction: linked.direction,
+                baseline: live && Number.isFinite(live.value) ? live.value : f.baseline,
+                // Target resmi sistem (mis. Target RR branch PraNPC, 30% Mobile) hanya mengisi target yang masih kosong.
+                target:
+                  String(f.target ?? '').trim() === '' && live && Number.isFinite(live.targetValue) ? live.targetValue : f.target,
+              }));
+            };
+            return (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
+                <p className="text-[11px] text-slate-600">
+                  <span className="font-bold text-teal-800">Sumber data otomatis (opsional).</span> Hubungkan indikator ke KPI
+                  dari PraNPC, Collection Mobile, atau C3MR. Angka aktual saat evaluasi bisa diambil langsung dari sistem.
+                </p>
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block font-semibold text-slate-700">
+                    KPI sistem
+                    <select
+                      value={form.kpiKey}
+                      onChange={(e) => setForm((f) => ({ ...f, kpiKey: e.target.value, kpiScope: 'area' }))}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                    >
+                      <option value="">— Isi manual (tanpa sumber otomatis) —</option>
+                      {kpi.sources.map((src) => (
+                        <optgroup key={src.id} label={src.label}>
+                          {kpi.catalog
+                            .filter((k) => k.source === src.id)
+                            .map((k) => (
+                              <option key={k.key} value={k.key}>
+                                {k.label}
+                              </option>
+                            ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Cakupan
+                    <select
+                      value={form.kpiScope}
+                      onChange={(e) => setField('kpiScope', e.target.value)}
+                      disabled={!form.kpiKey}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:bg-slate-50"
+                    >
+                      {(scopes.length ? scopes : ['area']).map((sc) => (
+                        <option key={sc} value={sc}>
+                          {scopeLabel(sc)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-col justify-end">
+                    {linked && (
+                      <>
+                        <span className="text-[11px] text-slate-600">
+                          Nilai sekarang: <strong>{live ? formatKpiNumber(live.value, linked.unit) : 'belum ada data'}</strong>
+                          {live && Number.isFinite(live.targetValue) && (
+                            <> · target resmi <strong>{formatKpiNumber(live.targetValue, linked.unit)}</strong></>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={fillFromSystem}
+                          className="mt-1 rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                        >
+                          {live && Number.isFinite(live.targetValue)
+                            ? 'Isi indikator, baseline & target dari sistem'
+                            : 'Isi indikator & baseline dari sistem'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Quantitative Baseline -> Target (optional) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
