@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Database, Link2, RefreshCw, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Activity, AlertTriangle, CheckCircle2, Database, Lightbulb, Link2, RefreshCw, XCircle } from 'lucide-react';
 import {
   findKpi,
   formatKpiNumber,
@@ -16,6 +16,94 @@ import {
   scopeOptions,
   trendOf,
 } from '@/lib/domain/kpiLive';
+import { activeCandidates, findIssueCandidates, sourceLabel } from '@/lib/domain/issueCandidates';
+
+const DISMISS_KEY = 'momentum:kpi-candidates-dismissed';
+const CANDIDATE_PREVIEW = 5;
+
+/** Saran issue dari Data Live. Sistem hanya menyarankan; pembuatan issue tetap keputusan OM/Koordinator. */
+function IssueCandidates({ kpi, issues, onCreateIssue }) {
+  const [dismissed, setDismissed] = useState({});
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    try { setDismissed(JSON.parse(window.localStorage.getItem(DISMISS_KEY) || '{}')); } catch { setDismissed({}); }
+  }, []);
+  const all = useMemo(() => findIssueCandidates(kpi, issues), [kpi, issues]);
+  const list = activeCandidates(all, dismissed);
+  const hidden = all.length - list.length;
+  const dismiss = (c) => {
+    const next = { ...dismissed, [c.id]: c.period };
+    setDismissed(next);
+    try { window.localStorage.setItem(DISMISS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
+  const restore = () => {
+    setDismissed({});
+    try { window.localStorage.removeItem(DISMISS_KEY); } catch { /* storage unavailable */ }
+  };
+  const rows = showAll ? list : list.slice(0, CANDIDATE_PREVIEW);
+  return (
+    <section aria-label="Kandidat issue" className="rounded-xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <Lightbulb className="h-4 w-4 text-amber-600" /> Kandidat Issue ({list.length})
+          </h3>
+          <p className="mt-0.5 text-[11px] text-slate-600">
+            KPI yang memburuk ≥ 10% dibanding bulan lalu pada tanggal yang sama dan belum punya issue aktif. Selisih ke target ditampilkan sebagai keterangan. Paling parah di atas.
+          </p>
+        </div>
+        {hidden > 0 && (
+          <button type="button" onClick={restore} className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:underline">
+            {hidden} diabaikan · tampilkan lagi
+          </button>
+        )}
+      </div>
+      {list.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          Tidak ada kandidat baru. Semua KPI yang bermasalah sudah punya issue, atau masih dalam batas wajar.
+        </p>
+      ) : (
+        <>
+          <ul className="mt-3 divide-y divide-amber-100 rounded-lg border border-amber-100 bg-white">
+            {rows.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">
+                    {c.label} · {scopeLabel(c.scope)}{' '}
+                    <span className="font-normal text-slate-500">({sourceLabel(kpi, c.source)})</span>
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-bold text-slate-800">{formatKpiNumber(c.value, c.unit)}</span>
+                    {c.reasons.map((r) => (
+                      <span key={r.kind} className={`rounded-full px-2 py-0.5 font-semibold ${r.kind === 'target' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'}`}>
+                        {r.text}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button type="button" onClick={() => dismiss(c)} aria-label={`Abaikan ${c.title}`} title="Sembunyikan sampai data bulan berikutnya" className="text-[11px] font-semibold text-slate-500 hover:text-slate-800">
+                    Abaikan
+                  </button>
+                  {onCreateIssue && (
+                    <button type="button" onClick={() => onCreateIssue(c.key, c.scope)} aria-label={`Buat issue ${c.title}`} className="rounded-md bg-teal-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-teal-700">
+                      + Buat issue
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {list.length > CANDIDATE_PREVIEW && (
+            <button type="button" onClick={() => setShowAll(!showAll)} className="mt-2 text-[11px] font-semibold text-teal-700 hover:underline">
+              {showAll ? 'Tampilkan 5 teratas saja' : `Tampilkan semua (${list.length})`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 const SOURCE_TONE = {
   ok: { cls: 'border-emerald-200 bg-emerald-50 text-emerald-800', icon: CheckCircle2, text: 'Terhubung' },
@@ -186,6 +274,8 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onCreateIssue
           })}
         </div>
       </section>
+
+      <IssueCandidates kpi={kpi} issues={state?.issues || []} onCreateIssue={onCreateIssue} />
 
       {bySource.map((src) => (
         <section key={src.id}>
