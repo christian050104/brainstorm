@@ -116,18 +116,34 @@ def reports_to_names(text: Any) -> list[str]:
     return [p.strip().lower() for p in parts if p.strip()]
 
 
+def resolve_manager_names(text: Any, users: list[dict[str, Any]], self_id: str | None = None) -> list[str]:
+    """Old free-text "melapor ke" (names) -> account IDs. Unknown names are dropped."""
+    by_name = {str(u.get("name") or "").strip().lower(): u["id"] for u in users}
+    ids: list[str] = []
+    for name in reports_to_names(text):
+        uid = by_name.get(name)
+        if uid and uid != self_id and uid not in ids:
+            ids.append(uid)
+    return ids
+
+
+def manager_ids_of(user: dict[str, Any], users: list[dict[str, Any]]) -> list[str]:
+    """Atasan langsung: stored account IDs; falls back to matching the old name text when not converted yet."""
+    ids = user.get("managerIds")
+    if isinstance(ids, list):
+        return ids
+    return resolve_manager_names(user.get("reportsTo"), users, user.get("id"))
+
+
 def direct_reports(users: list[dict[str, Any]], manager: dict[str, Any] | None) -> list[dict[str, Any]]:
-    if not manager:
-        return []
-    name = str(manager.get("name") or "").strip().lower()
-    if not name:
+    if not manager or not manager.get("id"):
         return []
     return [
         u for u in users
         if u.get("id") != manager.get("id")
         and u.get("isActive", True) is not False
         and u.get("role") != "Admin"
-        and name in reports_to_names(u.get("reportsTo"))
+        and manager["id"] in manager_ids_of(u, users)
     ]
 
 

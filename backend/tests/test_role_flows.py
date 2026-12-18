@@ -321,3 +321,42 @@ def test_closing_rules_without_target():
     assert get_closing_errors(ws, "ISS-X") == []
     issue.update(target=3, direction="up")
     assert get_closing_errors(ws, "ISS-X") == ["Aktual evaluasi belum mencapai target."]
+
+
+def _edit_user(admin, uid, **over):
+    ws = admin.get("/api/workspace").json()["workspace"]
+    u = next(x for x in ws["users"] if x["id"] == uid)
+    body = {k: u.get(k) or "" for k in ("name", "username", "email", "role", "site", "title", "channel")}
+    return admin.patch(f"/api/users/{uid}", json={**body, **over})
+
+
+def test_reporting_lines_use_account_ids(login):
+    """Atasan dipilih per akun: pindah tim langsung mengubah hak menugaskan, nama boleh berubah, tanpa loop."""
+    admin, harry = login("admin"), login("harry")
+    ws = admin.get("/api/workspace").json()["workspace"]
+    apul = next(u for u in ws["users"] if u["id"] == "leader-apul")
+    assert sorted(apul["managerIds"]) == ["koord-azhrina", "koord-harry"], "teks lama harus terkonversi ke ID"
+
+    res = _edit_user(admin, "leader-apul", managerIds=["koord-azhrina"])
+    assert res.status_code == 200, res.text
+    apul = next(u for u in res.json()["workspace"]["users"] if u["id"] == "leader-apul")
+    assert apul["reportsTo"] == "Azhrina N"
+
+    issue = step("jolly", "OM menugaskan issue ke Harry", cmd(login("jolly"), "issue.save", _issue_payload(owner="koord-harry")), 200)
+    act = {"title": "Uji", "due": _day(5), "status": "todo", "impactLevel": "high", "effortLevel": "low",
+           "checklist": [{"id": "c1", "text": "Langkah", "done": False}]}
+    step("harry", "Harry menugaskan Apul setelah Apul pindah tim", cmd(harry, "action.save", {"issueId": issue["issueId"], "fields": {**act, "pic": "leader-apul"}}), 400, "bawahan langsung")
+
+    # Renaming the Koordinator keeps the team attached.
+    res = _edit_user(admin, "koord-azhrina", name="Azhrina Nasution", managerIds=["om-jolly"])
+    assert res.status_code == 200, res.text
+    apul = next(u for u in res.json()["workspace"]["users"] if u["id"] == "leader-apul")
+    assert apul["reportsTo"] == "Azhrina Nasution" and apul["managerIds"] == ["koord-azhrina"]
+
+    # No loops and no self-manager.
+    assert _edit_user(admin, "koord-azhrina", managerIds=["leader-apul"]).status_code == 400
+    assert _edit_user(admin, "leader-apul", managerIds=["leader-apul"]).status_code == 400
+    assert _edit_user(admin, "leader-apul", managerIds=["sys-admin"]).status_code == 400
+    # Restore for other tests.
+    assert _edit_user(admin, "koord-azhrina", name="Azhrina N", managerIds=["om-jolly"]).status_code == 200
+    assert _edit_user(admin, "leader-apul", managerIds=["koord-harry", "koord-azhrina"]).status_code == 200

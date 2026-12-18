@@ -35,6 +35,7 @@ def create_pic_user(payload: CreateUserPayload, user: dict[str, Any] = Depends(r
         title=payload.title,
         channel=payload.channel,
         reports_to=payload.reportsTo,
+        manager_ids=payload.managerIds,
     )
     return {"ok": True, **result}
 
@@ -73,6 +74,7 @@ def edit_pic_user(user_id: str, payload: UpdateUserPayload, user: dict[str, Any]
         title=payload.title,
         channel=payload.channel,
         reports_to=payload.reportsTo,
+        manager_ids=payload.managerIds,
     )
     return {"ok": True, "workspace": ws}
 

@@ -16,7 +16,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ROLES } from '@/lib/domain/opsEngine';
+import { ROLES, managerIdsOf } from '@/lib/domain/opsEngine';
+import { managerCandidates, structureChangeImpact } from '@/lib/domain/orgAccess';
 import { RoleBadge } from '@/components/ui/Badge';
 import ConfirmationModal from '@/components/ui/Modal';
 import Pagination, { usePagination } from '@/components/ui/Pagination';
@@ -89,7 +90,7 @@ export default function AdminAccountView({
     title: 'Leader Operasional',
     channel: 'CTB Household',
     site: 'SUMBAGUT · CTB Household',
-    reportsTo: 'Harry Kurniawan R',
+    managerIds: [],
   });
 
   const [newPassword, setNewPassword] = useState('');
@@ -137,7 +138,7 @@ export default function AdminAccountView({
       title: 'Leader Operasional',
       channel: 'CTB Household',
       site: 'SUMBAGUT · CTB Household',
-      reportsTo: 'Harry Kurniawan R',
+      managerIds: [],
     });
     setDialog({ mode: 'create' });
   };
@@ -152,7 +153,7 @@ export default function AdminAccountView({
       title: user.title || ROLES[user.role]?.label || '',
       channel: user.channel || '',
       site: user.site || '',
-      reportsTo: user.reportsTo || '',
+      managerIds: managerIdsOf(user, state.users),
     });
     setDialog({ mode: 'edit', user });
   };
@@ -203,7 +204,7 @@ export default function AdminAccountView({
             title: form.title,
             channel: form.channel,
             site: form.site,
-            reportsTo: form.reportsTo,
+            managerIds: form.managerIds,
           }),
         });
         const data = await res.json();
@@ -732,17 +733,23 @@ export default function AdminAccountView({
                   />
                 </label>
 
-                <label className="block font-semibold text-slate-700">
-                  Atasan Langsung (Reports To)
-                  <input
-                    type="text"
-                    value={form.reportsTo}
-                    onChange={(e) => setForm((prev) => ({ ...prev, reportsTo: e.target.value }))}
-                    placeholder="Contoh: Harry Kurniawan R"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-                  />
-                </label>
+                <ManagerPicker
+                  users={state.users}
+                  userId={dialog.mode === 'edit' ? dialog.user.id : null}
+                  role={form.role}
+                  value={form.managerIds}
+                  onChange={(ids) => setForm((prev) => ({ ...prev, managerIds: ids }))}
+                />
               </div>
+              {dialog.mode === 'edit' && (() => {
+                const impact = structureChangeImpact(state, dialog.user.id, { role: form.role, managerIds: form.managerIds });
+                return impact.length > 0 ? (
+                  <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900">
+                    <p className="font-bold">Dampak perubahan ini:</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">{impact.map((t) => <li key={t}>{t}</li>)}</ul>
+                  </div>
+                ) : null;
+              })()}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
@@ -966,5 +973,36 @@ export default function AdminAccountView({
         </ConfirmationModal>
       )}
     </div>
+  );
+}
+
+
+/** Atasan langsung dipilih dari daftar akun (bisa lebih dari satu), bukan diketik. */
+function ManagerPicker({ users, userId, role, value, onChange }) {
+  if (role === 'Admin') {
+    return <p className="self-end text-[11px] text-slate-500">Akun Admin tidak masuk struktur tim, jadi tidak punya atasan.</p>;
+  }
+  const candidates = managerCandidates(users, userId);
+  const order = { Management: 0, OM: 1, SPV: 2, Analyst: 3, Expert: 3, IT: 3, TL: 4, Support: 5, Agent: 6 };
+  candidates.sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9) || a.name.localeCompare(b.name));
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  return (
+    <fieldset className="block font-semibold text-slate-700">
+      <legend>Atasan Langsung</legend>
+      <div className="mt-1 max-h-40 overflow-y-auto rounded-lg border border-slate-300 p-1.5">
+        {candidates.map((u) => (
+          <label key={u.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 font-normal hover:bg-slate-50">
+            <input type="checkbox" checked={value.includes(u.id)} onChange={() => toggle(u.id)} className="h-3.5 w-3.5 accent-teal-600" />
+            <span className="text-slate-800">{u.name}</span>
+            <span className="truncate text-[11px] text-slate-500">{u.title || u.role}</span>
+          </label>
+        ))}
+      </div>
+      <span className="mt-1 block text-[11px] font-normal text-slate-500">
+        {value.length === 0 && !['OM', 'Management'].includes(role)
+          ? 'Belum ada atasan: tidak ada yang bisa menugaskan akun ini.'
+          : 'Boleh lebih dari satu (misal Leader OBC melapor ke dua Koordinator). Atasan yang dipilih bisa menugaskan akun ini.'}
+      </span>
+    </fieldset>
   );
 }

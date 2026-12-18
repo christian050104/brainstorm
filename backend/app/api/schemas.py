@@ -33,6 +33,7 @@ class CreateUserPayload(BaseModel):
     title: str = ""
     channel: str = ""
     reportsTo: str = ""
+    managerIds: list[str] | None = None
 
 
 class UpdateUserPayload(BaseModel):
@@ -44,6 +45,7 @@ class UpdateUserPayload(BaseModel):
     title: str = ""
     channel: str = ""
     reportsTo: str = ""
+    managerIds: list[str] | None = None
 
 
 class UserStatusPayload(BaseModel):

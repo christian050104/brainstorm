@@ -29,6 +29,17 @@ def _num_in(value):
     return float(value)
 
 
+def _ids_out(value):
+    """manager_ids column -> list of IDs; None when not converted from the old name text yet."""
+    if value is None:
+        return None
+    return [v for v in str(value).split(",") if v]
+
+
+def _ids_in(value):
+    return None if value is None else ",".join(value)
+
+
 def _int_or_none(value):
     """Optional score (readiness/effort) -> int, or None when not assessed."""
     if value is None or value == "":
@@ -92,7 +103,7 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
 
     cur.execute(
         """
-        SELECT id, username, email, name, title, role, channel, site, reports_to, avatar_url, is_active
+        SELECT id, username, email, name, title, role, channel, site, reports_to, manager_ids, avatar_url, is_active
         FROM users
         ORDER BY sort_order ASC, created_at ASC
         """
@@ -108,6 +119,7 @@ def _read_workspace_on_cursor(cur: pymysql.cursors.DictCursor) -> dict[str, Any]
             "channel": r["channel"],
             "site": r["site"],
             "reportsTo": r["reports_to"],
+            "managerIds": _ids_out(r.get("manager_ids")),
             "avatarUrl": public_avatar_url(r["id"], r["avatar_url"]),
             "isActive": bool(r["is_active"]),
         }
@@ -327,7 +339,7 @@ def _seed_users(cur: pymysql.cursors.DictCursor, workspace: dict[str, Any], defa
             cur.execute(
                 """
                 UPDATE users
-                SET name=%s, title=%s, role=%s, channel=%s, site=%s, reports_to=%s, sort_order=%s
+                SET name=%s, title=%s, role=%s, channel=%s, site=%s, reports_to=%s, manager_ids=%s, sort_order=%s
                 WHERE id=%s
                 """,
                 (
@@ -337,6 +349,7 @@ def _seed_users(cur: pymysql.cursors.DictCursor, workspace: dict[str, Any], defa
                     u.get("channel") or "",
                     u.get("site") or "",
                     u.get("reportsTo") or "",
+                    _ids_in(u.get("managerIds")),
                     idx,
                     uid_val,
                 ),
@@ -562,3 +575,36 @@ def _replace_operational_records(cur: pymysql.cursors.DictCursor, workspace: dic
             new_revision,
         ),
     )
+
+
+def rebuild_reporting_lines(cur: pymysql.cursors.DictCursor) -> int:
+    """Keep users.manager_ids (source of truth) and users.reports_to (display names) consistent.
+
+    - manager_ids NULL (not converted yet): resolved once from the old reports_to name text.
+    - IDs of deleted accounts or the user themself are dropped.
+    - reports_to is rewritten as the managers' current names, so renaming a manager never breaks a team.
+    Returns how many rows changed.
+    """
+    from ..domain.rules import resolve_manager_names
+
+    cur.execute("SELECT id, name, reports_to, manager_ids FROM users")
+    rows = cur.fetchall()
+    users = [{"id": r["id"], "name": r["name"]} for r in rows]
+    names = {r["id"]: r["name"] for r in rows}
+    changed = 0
+    for r in rows:
+        stored = _ids_out(r["manager_ids"])
+        ids = stored if stored is not None else resolve_manager_names(r["reports_to"], users, r["id"])
+        ids = [i for i in dict.fromkeys(ids) if i in names and i != r["id"]]
+        # Keep a descriptive text (e.g. "Management") when no account matches it.
+        if ids:
+            text = " & ".join(names[i] for i in ids)
+        elif stored is None:
+            text = r["reports_to"] or ""
+        else:
+            text = ""
+        new_ids = ",".join(ids)
+        if new_ids != r["manager_ids"] or text != (r["reports_to"] or ""):
+            cur.execute("UPDATE users SET manager_ids = %s, reports_to = %s WHERE id = %s", (new_ids, text, r["id"]))
+            changed += 1
+    return changed

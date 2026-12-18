@@ -105,6 +105,8 @@ Momentum Ops membantu tim memetakan masalah operasional, menentukan action yang 
 | **Pemeriksa issue, OM, Management, Admin** | Menyetujui atau mengembalikan pengajuan close (tidak boleh menyetujui pengajuan sendiri). |
 | **Admin** | Semua hal di atas, ditambah **Manajemen Akun**, impor/restore data, dan pembersihan workspace. |
 
+Semua hak di atas **diturunkan dari peran + atasan langsung** tiap akun, bukan disetel per orang. Atasan langsung dipilih dari daftar akun di **Manajemen Akun** (boleh lebih dari satu) dan disimpan sebagai ID akun, jadi mengganti nama tidak memutus struktur. Sebelum menyimpan perubahan atasan/peran, Admin melihat dampaknya (siapa kehilangan hak menugaskan, action aktif yang terdampak). Halaman **Struktur Tim** menampilkan siapa menugaskan siapa, hak per peran, dan peringatan struktur (akun tanpa atasan, atasan nonaktif, Koordinator tanpa bawahan).
+
 Hak akses diperiksa di **server**, bukan hanya di tampilan. Peran diambil dari database, sehingga pengguna tidak bisa menaikkan hak aksesnya sendiri.
 
 ### 2.5 Lampiran bukti evaluasi

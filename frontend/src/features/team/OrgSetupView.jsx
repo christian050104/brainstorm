@@ -1,6 +1,7 @@
 import React from 'react';
 import { Network, Shield } from 'lucide-react';
 import { computePicSummary } from '@/lib/domain/opsEngine';
+import AccessPanel from '@/features/team/AccessPanel';
 
 function OrgNode({ person, summary, isActiveActor, onSelectPicChecklist, accent = 'slate' }) {
   if (!person) return null;
@@ -179,7 +180,7 @@ export default function OrgSetupView({
           </span>
           <h1 className="text-2xl font-bold text-slate-900 mt-0.5 flex items-center gap-2">
             <Network className="h-6 w-6 text-teal-600" />
-            Organization Setup Area 1 ({activeOperational.length} Personel Aktif)
+            Struktur Tim Area 1 ({activeOperational.length} personel aktif)
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-3xl">
             Bagan struktur organisasi aktif yang otomatis mengikuti perubahan jabatan, mutasi regional/channel, maupun
@@ -207,6 +208,8 @@ export default function OrgSetupView({
           </div>
         </div>
       </div>
+
+      <AccessPanel users={state.users} isAdmin={actor?.role === 'Admin'} onOpenAccountMgmt={onOpenAccountMgmt} />
 
       {/* Main Dynamic Org Chart */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">

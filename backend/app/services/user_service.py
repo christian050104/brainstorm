@@ -10,7 +10,50 @@ from ..core.database import db_transaction
 from ..core.errors import ApiError
 from ..core.security import hash_password
 from ..domain.rules import VALID_ROLES, is_super_admin, validate_email_format
-from .workspace_store import _read_workspace_on_cursor, next_revision
+from .workspace_store import _read_workspace_on_cursor, next_revision, rebuild_reporting_lines
+
+
+def _clean_manager_ids(cur: Any, target_id: str | None, manager_ids: list[str] | None, role: str) -> str | None:
+    """Validate the chosen direct managers. Returns the column value, or None to fall back to the old name text."""
+    if manager_ids is None:
+        return None
+    ids = [str(i) for i in dict.fromkeys(manager_ids) if str(i).strip()]
+    if not ids:
+        return ""
+    if role == "Admin":
+        raise ApiError("Akun Admin tidak masuk struktur tim, jadi tidak punya atasan.", 400, field="managerIds")
+    cur.execute("SELECT id, name, role, is_active, manager_ids, reports_to FROM users")
+    rows = {r["id"]: r for r in cur.fetchall()}
+    for mid in ids:
+        m = rows.get(mid)
+        if not m:
+            raise ApiError("Atasan yang dipilih tidak ditemukan.", 400, field="managerIds")
+        if mid == target_id:
+            raise ApiError("Seseorang tidak bisa menjadi atasan dirinya sendiri.", 400, field="managerIds")
+        if m["role"] == "Admin":
+            raise ApiError("Admin sistem tidak bisa dipilih sebagai atasan.", 400, field="managerIds")
+        if not m["is_active"]:
+            raise ApiError(f"{m['name']} sudah nonaktif, tidak bisa dipilih sebagai atasan.", 400, field="managerIds")
+    if target_id:
+        # No loops: a manager may not sit anywhere below the person in the reporting line.
+        parents = {
+            uid: [p for p in str(r["manager_ids"] or "").split(",") if p] for uid, r in rows.items()
+        }
+        below, frontier = set(), [target_id]
+        while frontier:
+            current = frontier.pop()
+            for uid, ps in parents.items():
+                if current in ps and uid not in below:
+                    below.add(uid)
+                    frontier.append(uid)
+        for mid in ids:
+            if mid in below:
+                raise ApiError(
+                    f"{rows[mid]['name']} adalah bawahan (langsung atau tidak langsung) dari akun ini, jadi tidak bisa menjadi atasannya.",
+                    400,
+                    field="managerIds",
+                )
+    return ",".join(ids)
 
 def create_user_account(
     actor: dict[str, Any],
@@ -23,6 +66,7 @@ def create_user_account(
     title: str = "",
     channel: str = "",
     reports_to: str = "",
+    manager_ids: list[str] | None = None,
     settings: DbSettings | None = None,
 ) -> dict[str, Any]:
     if not is_super_admin(actor):
@@ -64,10 +108,11 @@ def create_user_account(
             cur.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM users")
             next_order = int(cur.fetchone()["next_order"])
             effective_title = title.strip() or role
+            managers_value = _clean_manager_ids(cur, None, manager_ids, role)
             cur.execute(
                 """
-                INSERT INTO users (id, username, email, password_hash, name, title, role, channel, site, reports_to, is_active, sort_order)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1, %s)
+                INSERT INTO users (id, username, email, password_hash, name, title, role, channel, site, reports_to, manager_ids, is_active, sort_order)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1, %s)
                 """,
                 (
                     new_id,
@@ -80,9 +125,11 @@ def create_user_account(
                     channel.strip(),
                     clean_site,
                     reports_to.strip(),
+                    managers_value,
                     next_order,
                 ),
             )
+            rebuild_reporting_lines(cur)
             next_revision(cur)
             ws = _read_workspace_on_cursor(cur)
             return {"createdId": new_id, "workspace": ws}
@@ -99,6 +146,7 @@ def update_user_account(
     title: str = "",
     channel: str = "",
     reports_to: str = "",
+    manager_ids: list[str] | None = None,
     settings: DbSettings | None = None,
 ) -> dict[str, Any]:
     if not is_super_admin(actor):
@@ -134,6 +182,12 @@ def update_user_account(
                 raise ApiError(f'Email "{clean_email}" sudah dipakai akun lain.', 409, field="email")
 
             effective_title = title.strip() or role
+            managers_value = _clean_manager_ids(cur, target_user_id, manager_ids, role)
+            if managers_value is None:
+                # Old client sent only the name text: re-resolve it to account IDs.
+                cur.execute("UPDATE users SET manager_ids = NULL WHERE id = %s", (target_user_id,))
+            else:
+                cur.execute("UPDATE users SET manager_ids = %s WHERE id = %s", (managers_value, target_user_id))
             cur.execute(
                 """
                 UPDATE users
@@ -152,6 +206,7 @@ def update_user_account(
                     target_user_id,
                 ),
             )
+            rebuild_reporting_lines(cur)
             next_revision(cur)
             return _read_workspace_on_cursor(cur)
 
@@ -330,6 +385,7 @@ def delete_user_account(
             cur.execute("DELETE FROM users WHERE id = %s", (target_user_id,))
 
             now_iso = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            rebuild_reporting_lines(cur)
             next_revision(cur)
             return _read_workspace_on_cursor(cur)
 

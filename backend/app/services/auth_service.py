@@ -189,6 +189,10 @@ def update_own_profile(
                     "UPDATE users SET name = %s, email = %s, avatar_url = %s WHERE id = %s",
                     (clean_name, clean_email, clean_avatar, user_id),
                 )
+            # A renamed manager keeps their team: refresh the displayed "atasan" names.
+            from .workspace_store import rebuild_reporting_lines
+
+            rebuild_reporting_lines(cur)
             next_revision(cur)
 
             cur.execute(

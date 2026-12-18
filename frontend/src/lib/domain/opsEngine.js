@@ -548,12 +548,27 @@ export function reportsToNames(text) {
     .filter(Boolean);
 }
 
-/** Active, non-admin users whose "melapor ke" names this manager. */
+/** Old free-text "melapor ke" (names) -> account IDs. */
+export function resolveManagerNames(text, users, selfId = null) {
+  const byName = new Map(users.map((u) => [String(u.name || '').trim().toLowerCase(), u.id]));
+  const ids = [];
+  for (const name of reportsToNames(text)) {
+    const id = byName.get(name);
+    if (id && id !== selfId && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** Atasan langsung as account IDs (stored), falling back to the old name text when not converted yet. */
+export function managerIdsOf(user, users) {
+  if (Array.isArray(user?.managerIds)) return user.managerIds;
+  return resolveManagerNames(user?.reportsTo, users, user?.id);
+}
+
+/** Active, non-admin users whose direct manager (atasan langsung) is this person. */
 export function directReports(users, manager) {
-  if (!manager) return [];
-  const name = String(manager.name || '').trim().toLowerCase();
-  if (!name) return [];
-  return users.filter((u) => u.id !== manager.id && u.isActive !== false && u.role !== 'Admin' && reportsToNames(u.reportsTo).includes(name));
+  if (!manager?.id) return [];
+  return users.filter((u) => u.id !== manager.id && u.isActive !== false && u.role !== 'Admin' && managerIdsOf(u, users).includes(manager.id));
 }
 
 /** The manager plus everyone below them in the reporting line (Koordinator → TL/Support → …). */

@@ -13,6 +13,7 @@ from pathlib import Path
 from .core.config import DbSettings, WORKSPACE_JSON_PATH
 from .core.database import apply_sql_migrations, db_transaction
 from .core.security import hash_password
+from .services.workspace_store import rebuild_reporting_lines
 from .domain.rules import KNOWN_USERNAMES, derive_username, validate_workspace_payload
 from .services.workspace_store import _persist_workspace_records
 
@@ -88,6 +89,8 @@ def bootstrap_mysql_from_json(settings: DbSettings | None = None) -> dict[str, i
             existing_users_count = int(cur.fetchone()["cnt"])
 
             if existing_users_count > 0:
+                # Atasan langsung: convert old name text to account IDs once, keep display names fresh.
+                rebuild_reporting_lines(cur)
                 # Ensure dedicated Super Admin account ('sys-admin' / username 'admin') exists
                 cur.execute("SELECT id FROM users WHERE id = 'sys-admin' OR username = 'admin'")
                 admin_added = False
@@ -145,6 +148,7 @@ def bootstrap_mysql_from_json(settings: DbSettings | None = None) -> dict[str, i
             ).replace("+00:00", "Z")
 
             _persist_workspace_records(cur, validated, rev, pw_hash, sync_users=True)
+            rebuild_reporting_lines(cur)
             write_local_accounts_guide(validated["users"], initial_pw)
 
             return {
