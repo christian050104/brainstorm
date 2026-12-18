@@ -1,30 +1,47 @@
 import Pagination, { usePagination } from '@/components/ui/Pagination';
 import React, { useState } from 'react';
-import { CalendarCheck, CheckCircle2, Clock, TrendingUp } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, TrendingUp } from 'lucide-react';
 import {
-  CADENCE_OPTIONS,
   canManageIssue,
   computeEvaluationHealth,
   computeIssueProgress,
   findUser,
+  hasMeasurableTarget,
   isEvaluationDue,
+  isTargetMet,
 } from '@/lib/domain/opsEngine';
-import {
-  CadenceBadge,
-  DualProgressBar,
-  DueBadge,
-  IssueStatusBadge,
-  PriorityBadge,
-} from '@/components/ui/Badge';
+import { formatKpiNumber, kpiValue } from '@/lib/domain/kpiLive';
+import { CadenceBadge, DualProgressBar, DueBadge, IssueStatusBadge, PriorityBadge } from '@/components/ui/Badge';
 
-export default function CadenceEvaluationView({
-  state,
-  actor,
-  today,
-  onOpenIssue,
-  onEvaluate,
-}) {
-  const [selectedRhythm, setSelectedRhythm] = useState('all'); // 'all' | 'daily' | 'weekly' | 'biweekly'
+const RHYTHM_GUIDES = [
+  {
+    cadence: 1,
+    title: 'Harian · 10–15 menit',
+    agenda: ['Cek checklist yang jatuh tempo hari ini & kemarin.', 'Angkat blocker mendadak (tools, data, absensi).'],
+  },
+  {
+    cadence: 7,
+    title: 'Mingguan · 30–45 menit',
+    agenda: ['Bandingkan angka aktual dengan baseline & minggu lalu.', 'Putuskan: lanjutkan atau revisi action.'],
+  },
+  {
+    cadence: 14,
+    title: '2 Mingguan · 45–60 menit',
+    agenda: ['Tinjau dampak ke KPI secara menyeluruh & eskalasi yang perlu.', 'Verifikasi bukti dan setujui pengajuan close.'],
+  },
+];
+
+/** Nilai Data Live terbaru untuk issue yang terhubung ke KPI, plus apakah sudah memenuhi target. */
+function liveFor(issue, kpi) {
+  if (!issue.kpiKey) return null;
+  const v = kpiValue(kpi, issue.kpiKey, issue.kpiScope);
+  if (!v || !Number.isFinite(v.value)) return null;
+  const unit = kpi?.catalog?.find((k) => k.key === issue.kpiKey)?.unit;
+  return { text: formatKpiNumber(v.value, unit), met: hasMeasurableTarget(issue) ? isTargetMet(issue, { actual: v.value }) : null };
+}
+
+export default function CadenceEvaluationView({ state, actor, today, kpi = null, onOpenIssue, onEvaluate }) {
+  const [selectedRhythm, setSelectedRhythm] = useState(null); // null | 1 | 7 | 14
 
   const evalHealth = computeEvaluationHealth(state, today);
   const activeIssues = state.issues.filter((i) => i.status !== 'closed');
@@ -42,169 +59,76 @@ export default function CadenceEvaluationView({
     ...(hasTeamScope ? [['all', `Seluruh tim (${activeIssues.length})`]] : []),
   ];
 
-  const horizonIssues = scopeIssues
-    .filter((i) => {
-      if (selectedRhythm === 'daily') {
-        return i.cadence === 1;
-      }
-      if (selectedRhythm === 'weekly') {
-        return i.cadence === 7;
-      }
-      if (selectedRhythm === 'biweekly') {
-        return i.cadence === 14;
-      }
-      return true;
-    })
+  const listIssues = scopeIssues
+    .filter((i) => !selectedRhythm || i.cadence === selectedRhythm)
     .sort((a, b) => a.nextReview.localeCompare(b.nextReview));
 
-  const pagination = usePagination(horizonIssues, `${selectedRhythm}:${effectiveScope}`);
-
-  const rhythmGuides = [
-    {
-      key: 'daily',
-      cadence: 1,
-      title: 'Daily Check-in (Harian)',
-      audience: 'Team Leader (TL) & Agent / PIC',
-      duration: '10–15 Menit Pagi/Sore',
-      agenda: [
-        'Cek checklist action yang jatuh tempo hari ini & kemarin.',
-        'Identifikasi blocker mendadak di lapangan (tools, data, absensi).',
-        'Pastikan disiplin eksekusi harian (misal pencatatan tanggal PTP).',
-      ],
-    },
-    {
-      key: 'weekly',
-      cadence: 7,
-      title: 'Weekly Evaluation (Mingguan)',
-      audience: 'Supervisor (SPV) & Team Leader',
-      duration: '30–45 Menit Mingguan',
-      agenda: [
-        'Ukur perubahan angka aktual indikator dibanding baseline & minggu lalu.',
-        'Evaluasi apakah action efektif: Lanjutkan atau Revisi/Tambah Action.',
-        'Kawal pemenuhan lintas fungsi (misal SLA kandidat SDM ke HR).',
-      ],
-    },
-    {
-      key: 'biweekly',
-      cadence: 14,
-      title: 'Biweekly Strategic Review (2 Mingguan)',
-      audience: 'Operation Manager (Bang Jolly) & SPV',
-      duration: '45–60 Menit Dua Mingguan',
-      agenda: [
-        'Review dampak improvement terhadap KPI Collection secara menyeluruh.',
-        'Putuskan eskalasi manajemen (IT/HR/Klien) untuk issue yang terhambat.',
-        'Verifikasi bukti hasil & setujui pengajuan Close pada issue yang tuntas.',
-      ],
-    },
-  ];
+  const pagination = usePagination(listIssues, `${selectedRhythm}:${effectiveScope}`);
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-            Solusi Pain Point #3 · Menjaga Jadwal Evaluasi Terkendali
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900 mt-0.5">
-            Evaluasi Berkala: Daily, Weekly &amp; Biweekly
-          </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Evaluasi dijadwalkan secara disiplin agar setiap action diukur dampaknya terhadap baseline &amp; target —
-            menyelesaikan checklist saja tidak otomatis menutup issue sebelum target terbukti tercapai.
-          </p>
-        </div>
-
-        {/* Rhythm Selector */}
-        <div className="inline-flex flex-wrap rounded-lg border border-slate-300 bg-white p-1 text-xs font-semibold gap-1 no-print">
-          {[
-            ['all', 'Semua Ritme'],
-            ['daily', 'Daily (TL/PIC)'],
-            ['weekly', 'Weekly (SPV)'],
-            ['biweekly', 'Biweekly (OM)'],
-          ].map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setSelectedRhythm(k)}
-              className={`rounded-md px-3 py-1.5 transition ${
-                selectedRhythm === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Evaluasi Berkala</h1>
+        <p className="text-sm text-slate-600 mt-1 max-w-3xl">
+          Catat angka terbaru setiap issue sesuai ritmenya. Checklist selesai belum berarti issue close — target harus terbukti tercapai.
+        </p>
       </div>
 
-      <p className="text-xs text-slate-500">Persentase dihitung dari issue berjalan yang jadwalnya belum terlambat; bukan ukuran kepatuhan historis. Issue menunggu verifikasi dipantau terpisah.</p>
-      {/* Evaluation schedule health */}
+      {/* Ringkasan jadwal; kartu ritme sekaligus jadi filter */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
-          <div className="text-xs font-bold uppercase text-indigo-800">Jadwal Evaluasi Terkendali</div>
+          <div className="text-xs font-bold uppercase text-indigo-800">Jadwal Tepat Waktu</div>
           <div className="mt-2 text-3xl font-extrabold text-indigo-950">{evalHealth.consistencyPct}%</div>
           <p className="mt-1 text-xs text-indigo-800">
-            {evalHealth.onScheduleCount} dari {evalHealth.activeTotal} issue berjalan belum melewati jadwal
+            {evalHealth.onScheduleCount} dari {evalHealth.activeTotal} issue berjalan belum lewat jadwal
           </p>
         </div>
 
-        {evalHealth.byCadence.map((c) => (
-          <button
-            key={c.cadence}
-            onClick={() => setSelectedRhythm(c.key)}
-            className={`text-left rounded-xl border p-4 transition ${
-              selectedRhythm === c.key
-                ? 'border-indigo-500 bg-white ring-2 ring-indigo-500/20'
-                : 'border-slate-200 bg-white hover:border-indigo-300'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <CadenceBadge cadence={c.cadence} />
-              <span className="text-lg font-extrabold text-slate-900">{c.total} Issue</span>
-            </div>
-            <div className="mt-2 text-xs text-slate-600">
-              {c.overdue > 0 ? (
-                <span className="font-bold text-rose-700">{c.overdue} evaluasi terlambat</span>
-              ) : (
-                <span className="font-semibold text-emerald-700">0 terlambat</span>
-              )}{' '}
-              · {c.dueSoon} jatuh tempo dekat
-            </div>
-            <div className="mt-1 text-[11px] text-slate-500">{c.full}</div>
-          </button>
-        ))}
+        {evalHealth.byCadence.map((c) => {
+          const active = selectedRhythm === c.cadence;
+          return (
+            <button
+              key={c.cadence}
+              type="button"
+              aria-pressed={active}
+              title={active ? 'Klik lagi untuk tampilkan semua ritme' : 'Tampilkan ritme ini saja'}
+              onClick={() => setSelectedRhythm(active ? null : c.cadence)}
+              className={`text-left rounded-xl border p-4 transition ${
+                active ? 'border-indigo-500 bg-white ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-indigo-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <CadenceBadge cadence={c.cadence} />
+                <span className="text-lg font-extrabold text-slate-900">{c.total} Issue</span>
+              </div>
+              <div className="mt-2 text-xs text-slate-600">
+                {c.overdue > 0 ? <span className="font-bold text-rose-700">{c.overdue} terlambat</span> : <span className="font-semibold text-emerald-700">0 terlambat</span>} ·{' '}
+                {c.dueSoon} jatuh tempo dekat
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Scheduled Evaluation Table */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <CalendarCheck className="h-4 w-4 text-indigo-600" />
-              Daftar Antrean Evaluasi &amp; Verifikasi Hasil ({horizonIssues.length} Issue)
-              {effectiveScope !== 'due' && (
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${dueIssues.length ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                  {dueIssues.length ? `${dueIssues.length} perlu dievaluasi` : 'semua tepat waktu'}
-                </span>
-              )}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Diurutkan dari jadwal paling awal, jadi yang terlambat selalu di atas.
-            </p>
-          </div>
-          <div
-            role="group"
-            aria-label="Cakupan daftar evaluasi"
-            className="inline-flex flex-wrap rounded-lg border border-slate-300 bg-white p-1 text-xs font-semibold gap-1 no-print"
-          >
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <CalendarCheck className="h-4 w-4 text-indigo-600" />
+            Antrean Evaluasi ({listIssues.length} Issue)
+            {effectiveScope !== 'due' && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${dueIssues.length ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                {dueIssues.length ? `${dueIssues.length} perlu dievaluasi` : 'semua tepat waktu'}
+              </span>
+            )}
+          </h2>
+          <div role="group" aria-label="Cakupan daftar evaluasi" className="inline-flex flex-wrap rounded-lg border border-slate-300 bg-white p-1 text-xs font-semibold gap-1 no-print">
             {scopeOptions.map(([k, label]) => (
               <button
                 key={k}
                 type="button"
                 aria-pressed={effectiveScope === k}
                 onClick={() => setScope(k)}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  effectiveScope === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-                }`}
+                className={`rounded-md px-3 py-1.5 transition ${effectiveScope === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
                 {label}
               </button>
@@ -212,28 +136,27 @@ export default function CadenceEvaluationView({
           </div>
         </div>
 
-        {horizonIssues.length === 0 ? (
+        {listIssues.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-500">
-            {effectiveScope === 'due' && selectedRhythm === 'all'
-              ? 'Semua evaluasi Anda tepat waktu. Tidak ada yang perlu dicatat hari ini.'
-              : 'Tidak ada jadwal evaluasi pada filter ini.'}
+            {effectiveScope === 'due' && !selectedRhythm ? 'Semua evaluasi Anda tepat waktu. Tidak ada yang perlu dicatat hari ini.' : 'Tidak ada jadwal evaluasi pada filter ini.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 pr-3">Jadwal Evaluasi</th>
-                  <th className="py-2.5 px-2">Issue &amp; Lokasi</th>
-                  <th className="py-2.5 px-2">PIC Pemilik &amp; Pemeriksa</th>
-                  <th className="py-2.5 px-2">Progres Checklist vs Indikator</th>
-                  <th className="py-2.5 pl-2">Status &amp; Tindak Lanjut</th>
+                  <th className="py-2.5 pr-3">Jadwal</th>
+                  <th className="py-2.5 px-2">Issue</th>
+                  <th className="py-2.5 px-2">Pemilik</th>
+                  <th className="py-2.5 px-2">Progres</th>
+                  <th className="py-2.5 pl-2">Tindak Lanjut</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {pagination.rows.map((issue) => {
                   const prog = computeIssueProgress(state, issue.id);
                   const manage = canManageIssue(issue, actor) && !['review', 'closed'].includes(issue.status);
+                  const live = liveFor(issue, kpi);
                   return (
                     <tr key={issue.id} className="hover:bg-slate-50 transition">
                       <td className="py-3.5 pr-3 align-top whitespace-nowrap space-y-1">
@@ -248,8 +171,10 @@ export default function CadenceEvaluationView({
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className="font-mono font-bold text-slate-500">{issue.id}</span>
                           <PriorityBadge issue={issue} />
+                          <IssueStatusBadge status={issue.status} />
                         </div>
                         <button
+                          type="button"
                           onClick={() => onOpenIssue(issue.id)}
                           className="text-left font-bold text-sm text-slate-900 hover:text-indigo-700 hover:underline leading-snug"
                         >
@@ -257,45 +182,38 @@ export default function CadenceEvaluationView({
                         </button>
                         <div className="text-[11px] text-slate-500 mt-0.5">{issue.location}</div>
                       </td>
-                      <td className="py-3.5 px-2 align-top whitespace-nowrap">
-                        <div className="font-semibold text-slate-800">
-                          Pemilik: {findUser(state.users, issue.owner).name}
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          Pemeriksa: {findUser(state.users, issue.reviewer).name}
-                        </div>
-                      </td>
+                      <td className="py-3.5 px-2 align-top whitespace-nowrap font-semibold text-slate-800">{findUser(state.users, issue.owner).name}</td>
                       <td className="py-3.5 px-2 align-top">
                         <DualProgressBar progress={prog} issue={issue} />
+                        {live && (
+                          <div className={`mt-1 text-[11px] font-semibold ${live.met ? 'text-emerald-700' : 'text-teal-800'}`}>
+                            Data Live: {live.text}
+                            {live.met ? ' ✓ target tercapai' : ''}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-3.5 pl-2 align-top space-y-2 whitespace-nowrap">
-                        <div>
-                          <IssueStatusBadge status={issue.status} />
-                        </div>
-                        <div className="no-print">
-                          {issue.status === 'review' ? (
-                            <button
-                              onClick={() => onOpenIssue(issue.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Periksa Close
-                            </button>
-                          ) : manage ? (
-                            <button
-                              onClick={() => onEvaluate(issue.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
-                            >
-                              <TrendingUp className="h-3.5 w-3.5" /> Catat Evaluasi
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => onOpenIssue(issue.id)}
-                              className="text-xs font-semibold text-teal-700 hover:underline"
-                            >
-                              Buka Detail →
-                            </button>
-                          )}
-                        </div>
+                      <td className="py-3.5 pl-2 align-top whitespace-nowrap no-print">
+                        {issue.status === 'review' ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenIssue(issue.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Periksa Close
+                          </button>
+                        ) : manage ? (
+                          <button
+                            type="button"
+                            onClick={() => onEvaluate(issue.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                          >
+                            <TrendingUp className="h-3.5 w-3.5" /> Catat Evaluasi
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => onOpenIssue(issue.id)} className="text-xs font-semibold text-teal-700 hover:underline">
+                            Buka Detail →
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -307,26 +225,24 @@ export default function CadenceEvaluationView({
         <Pagination {...pagination} />
       </section>
 
-      {/* Playbook Panduan Ritme Review */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {rhythmGuides.map((g) => (
-          <div key={g.key} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <CadenceBadge cadence={g.cadence} />
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                <Clock className="h-3 w-3" /> {g.duration}
-              </span>
+      <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs no-print">
+        <summary className="cursor-pointer text-sm font-bold text-slate-800">Panduan ritme evaluasi</summary>
+        <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {RHYTHM_GUIDES.map((g) => (
+            <div key={g.cadence}>
+              <div className="flex items-center gap-2">
+                <CadenceBadge cadence={g.cadence} />
+                <span className="text-xs font-bold text-slate-800">{g.title}</span>
+              </div>
+              <ul className="mt-2 space-y-1 text-xs text-slate-600 list-disc pl-4">
+                {g.agenda.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <h3 className="mt-2.5 text-sm font-bold text-slate-900">{g.title}</h3>
-            <p className="text-xs font-semibold text-teal-700 mt-0.5">{g.audience}</p>
-            <ul className="mt-3 space-y-1.5 text-xs text-slate-600 list-disc pl-4">
-              {g.agenda.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

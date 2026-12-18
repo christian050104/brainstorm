@@ -1,0 +1,47 @@
+import { formatKpiNumber, scopeLabel } from '@/lib/domain/kpiLive';
+import { hasNumber } from '@/lib/domain/opsEngine';
+
+export const DECISIONS = [
+  { value: 'continue', label: 'Lanjutkan', help: 'Action berjalan sesuai jalur.' },
+  { value: 'change', label: 'Revisi action', help: 'Dampak belum terasa, ubah atau tambah action.' },
+  { value: 'request', label: 'Ajukan close', help: 'Checklist selesai & hasil tercapai.' },
+];
+
+/** Shortcut jadwal evaluasi berikutnya; ritme issue selalu ada di daftar. */
+export function nextReviewOptions(cadence) {
+  const days = [1, 7, 14];
+  if (cadence && !days.includes(Number(cadence))) days.push(Number(cadence));
+  return days.sort((a, b) => a - b).map((d) => ({ days: d, label: d === 1 ? 'Besok' : `+${d} hari`, isCadence: Number(cadence) === d }));
+}
+
+/** Arah perubahan dibanding evaluasi sebelumnya: 'better' | 'worse' | 'same' | null. */
+export function trendVsLast(issue, actual, lastEval) {
+  if (!hasNumber(actual) || !lastEval || !hasNumber(lastEval.actual)) return null;
+  const diff = Number(actual) - Number(lastEval.actual);
+  if (Math.abs(diff) < 1e-9) return { dir: 'same', diff: 0 };
+  const improving = issue.direction === 'down' ? diff < 0 : diff > 0;
+  return { dir: improving ? 'better' : 'worse', diff };
+}
+
+/**
+ * Saran keputusan dari data yang sudah ada, supaya pengguna tinggal konfirmasi.
+ * Syarat close terpenuhi → ajukan close; hasil memburuk → revisi; selain itu lanjutkan.
+ */
+export function suggestDecision({ closeReady, trend }) {
+  if (closeReady) return 'request';
+  if (trend?.dir === 'worse') return 'change';
+  return 'continue';
+}
+
+/** Teks bukti otomatis bila pengguna tidak menulis sendiri. Kosong berarti pengguna wajib mengisi. */
+export function autoEvidence({ fromKpi, kpiLabel, scope, period, fileCount }) {
+  const parts = [];
+  if (fromKpi) parts.push(`Data Live: ${kpiLabel} · ${scopeLabel(scope)}${period ? ` · periode ${period}` : ''}`);
+  if (fileCount) parts.push(`${fileCount} lampiran bukti`);
+  return parts.join('; ');
+}
+
+export function formatDiff(diff, unit) {
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : '±';
+  return `${sign}${formatKpiNumber(Math.abs(diff), unit)}`;
+}

@@ -147,7 +147,7 @@ describe('form modal checks', () => {
     render(<EvaluationModal state={state} issue={issue} today={today} onClose={vi.fn()} onSave={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/^Hasil Aktual/), { target: { value: String(issue.baseline) } });
     expect(screen.getByText(/Belum mencapai target \(progres 0%/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Keputusan Tindak Lanjut/), { target: { value: 'request' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Ajukan close/ }));
     expect(screen.getByText('Belum bisa diajukan close:')).toBeTruthy();
   });
   it('evaluation form: an issue without a measurable target needs no actual value', () => {
@@ -158,8 +158,39 @@ describe('form modal checks', () => {
     render(<EvaluationModal state={next} issue={issue} today={today} onClose={vi.fn()} onSave={vi.fn()} />);
     expect(screen.getByText('Tanpa target terukur')).toBeTruthy();
     expect(screen.getByLabelText(/^Hasil Aktual/).required).toBe(false);
-    fireEvent.change(screen.getByLabelText(/^Keputusan Tindak Lanjut/), { target: { value: 'request' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Ajukan close/ }));
     expect(screen.getByText('Belum bisa diajukan close:')).toBeTruthy();
     expect(screen.queryByText(/belum mencapai target/i)).toBeNull();
+  });
+  it('evaluation form fills the actual value from Data Live and builds the evidence text', async () => {
+    const state = createDemoSeed(today);
+    const base = state.issues.find((i) => i.status !== 'closed' && state.actions.some((a) => a.issue === i.id));
+    const issue = { ...base, kpiKey: 'pranpc.rr', kpiScope: 'branch:MEDAN' };
+    const kpi = {
+      catalog: [{ key: 'pranpc.rr', label: 'Recovery Rate', unit: '%' }],
+      values: { 'pranpc.rr': { 'branch:MEDAN': { value: 12.5, period: '2026-12', pulledAt: '2026-12-11T08:00:00Z' } } },
+    };
+    const onSave = vi.fn();
+    render(<EvaluationModal state={state} issue={issue} today={today} kpi={kpi} onClose={vi.fn()} onSave={onSave} />);
+    expect(screen.getByLabelText(/^Hasil Aktual/).value).toBe('12.5');
+    expect(screen.getByText(/Otomatis dari Data Live/)).toBeTruthy();
+    // a suggested decision is preselected, so the user only writes a note
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/^Catatan Evaluasi/), { target: { value: 'Naik setelah caring ulang' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
+    fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ actual: 12.5, fromKpi: true, decision: 'continue', evidence: expect.stringMatching(/^Data Live: Recovery Rate · Branch MEDAN · periode 2026-12/) });
+  });
+  it('evaluation form asks for evidence when there is no system value or attachment', async () => {
+    const state = createDemoSeed(today);
+    const issue = state.issues.find((i) => i.status !== 'closed' && !i.kpiKey && state.actions.some((a) => a.issue === i.id));
+    const onSave = vi.fn();
+    render(<EvaluationModal state={state} issue={issue} today={today} onClose={vi.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText(/^Hasil Aktual/), { target: { value: String(issue.baseline) } });
+    fireEvent.change(screen.getByLabelText(/^Catatan Evaluasi/), { target: { value: 'uji' } });
+    fireEvent.submit(screen.getByLabelText(/^Catatan Evaluasi/).closest('form'));
+    expect(await screen.findByText(/Sebutkan sumber bukti/)).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

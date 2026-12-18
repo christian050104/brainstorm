@@ -49,18 +49,19 @@ describe('EvaluationModal with evidence', () => {
     render(<EvaluationModal state={state} issue={issue} today={today} onClose={vi.fn()} onSave={onSave} />);
 
     await user.type(screen.getByPlaceholderText(/Angka dalam/), '42');
-    await user.type(screen.getByPlaceholderText(/Apakah action/), 'Naik setelah briefing');
-    await user.type(screen.getByPlaceholderText(/Rekap Roster/), 'Rekap dashboard');
+    await user.type(screen.getByLabelText(/^Catatan Evaluasi/), 'Naik setelah briefing');
+    await user.type(screen.getByLabelText(/^Sumber Bukti/), 'Rekap dashboard');
     fireEvent.change(screen.getByTestId('evidence-input'), { target: { files: [file('foto lapangan.jpg', 500, 'image/jpeg'), file('virus.exe', 10, 'application/x-msdownload')] } });
 
     expect(screen.getByText('foto lapangan.jpg')).toBeTruthy();
     expect(screen.queryByText('virus.exe')).toBeNull();
     expect(screen.getByText(/virus.exe.*tidak didukung/)).toBeTruthy();
 
+    await user.click(screen.getByRole('radio', { name: /Lanjutkan/ }));
     await user.click(screen.getByRole('button', { name: /Simpan Evaluasi/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const [payload, files] = onSave.mock.calls[0];
-    expect(payload.actual).toBe(42);
+    expect(payload).toMatchObject({ actual: 42, evidence: 'Rekap dashboard', decision: 'continue' });
     expect(files.map((f) => f.name)).toEqual(['foto lapangan.jpg']);
   });
 });

@@ -293,7 +293,7 @@ describe('Momentum Operational Improvement Engine', () => {
         onEvaluate: noop,
       })
     );
-    expect(cadenceHtml).toContain('Daily, Weekly');
+    expect(cadenceHtml).toContain('Evaluasi Berkala');
 
     const aiHtml = renderToString(
       React.createElement(ReminderCenterView, {
@@ -337,7 +337,7 @@ describe('Momentum Operational Improvement Engine', () => {
           onSave: noop,
         })
       )
-    ).toContain('Catat Evaluasi Hasil');
+    ).toContain('Catat Evaluasi (');
     expect(
       renderToString(
         React.createElement(DecisionModal, {

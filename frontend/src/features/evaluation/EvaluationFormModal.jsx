@@ -13,26 +13,36 @@ import {
   shiftDay,
   validDay,
 } from '@/lib/domain/opsEngine';
+import { DECISIONS, autoEvidence, formatDiff, nextReviewOptions, suggestDecision, trendVsLast } from '@/lib/domain/evaluationForm';
 
 export default function EvaluationModal({ state, issue, today, kpi = null, onClose, onSave }) {
-  const [actual, setActualRaw] = useState('');
-  // fromKpi = angka aktual diambil dari data sistem; server mengisi ulang angkanya dari snapshot terbaru.
-  const [fromKpi, setFromKpi] = useState(false);
+  const linkedKpi = issue.kpiKey ? findKpi(kpi, issue.kpiKey) : null;
+  const liveKpi = issue.kpiKey ? kpiValue(kpi, issue.kpiKey, issue.kpiScope) : null;
+  const liveAvailable = Boolean(liveKpi && Number.isFinite(liveKpi.value));
+
+  // Bila Data Live tersedia, angka aktual langsung terisi dari sistem; server mengunci angka dari snapshot terbaru.
+  const [actual, setActualRaw] = useState(liveAvailable ? String(liveKpi.value) : '');
+  const [fromKpi, setFromKpi] = useState(liveAvailable);
   const setActual = (value) => {
     setActualRaw(value);
     setFromKpi(false);
   };
-  const linkedKpi = issue.kpiKey ? findKpi(kpi, issue.kpiKey) : null;
-  const liveKpi = issue.kpiKey ? kpiValue(kpi, issue.kpiKey, issue.kpiScope) : null;
+  const useSystemValue = () => {
+    setActualRaw(String(liveKpi.value));
+    setFromKpi(true);
+  };
+
   const [nextReview, setNextReview] = useState(shiftDay(today, issue.cadence));
   const [observation, setObservation] = useState('');
   const [evidence, setEvidence] = useState('');
-  const [decision, setDecision] = useState('continue');
+  const [decisionChoice, setDecisionChoice] = useState(null); // null = ikuti saran
   const [files, setFiles] = useState([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Bagian bukti terbuka di awal hanya bila belum ada bukti otomatis (Data Live); setelah itu pengguna yang mengatur.
+  const [evidenceOpen, setEvidenceOpen] = useState(!liveAvailable);
 
-  // Issues without an indikator hasil terukur are evaluated on evidence only, so the actual value is optional there.
+  // Issue tanpa indikator hasil terukur dinilai dari bukti saja, jadi angka aktual opsional.
   const measurable = hasMeasurableTarget(issue);
   const numericActual = Number(actual);
   const hasActual = actual !== '' && Number.isFinite(numericActual);
@@ -41,72 +51,44 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
   const previewMet = hasActual ? isTargetMet(issue, { actual: numericActual }) : false;
   const previewPct = hasActual ? computeOutcomeProgressPct(issue, { actual: numericActual }) : 0;
   const lastEval = useMemo(() => getLatestEvaluation(state, issue.id), [state, issue.id]);
+  const trend = trendVsLast(issue, actualValue, lastEval);
 
-  // What would still block "Ajukan Verifikasi Close" if it were chosen right now (shown live, not only on submit).
+  const evidenceText =
+    evidence.trim() ||
+    autoEvidence({ fromKpi, kpiLabel: linkedKpi?.label || issue.kpiKey, scope: issue.kpiScope, period: liveKpi?.period, fileCount: files.length });
+
+  // Apa yang masih menghalangi "Ajukan close" — dihitung terus, bukan hanya saat simpan.
   const closeBlockers = useMemo(() => {
-    if (measurable && !hasActual) return [];
+    if (measurable && !hasActual) return ['Isi angka aktual terlebih dahulu.'];
     const candidate = {
       ...state,
       evaluations: [
         ...state.evaluations,
-        {
-          id: 'EVA-TEMP',
-          issue: issue.id,
-          actual: actualValue,
-          evidence: evidence.trim() || '-',
-          observation: observation.trim(),
-          decision: 'request',
-          nextReview,
-          createdAt: '9999-12-31T23:59:59Z',
-        },
+        { id: 'EVA-TEMP', issue: issue.id, actual: actualValue, evidence: evidenceText || '-', observation: observation.trim(), decision: 'request', nextReview, createdAt: '9999-12-31T23:59:59Z' },
       ],
     };
     return getClosingErrors(candidate, issue.id);
-  }, [state, issue.id, measurable, hasActual, actualValue, evidence, observation, nextReview]);
+  }, [state, issue.id, measurable, hasActual, actualValue, evidenceText, observation, nextReview]);
+
+  const suggested = suggestDecision({ closeReady: closeBlockers.length === 0, trend });
+  const decision = decisionChoice || suggested;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      if (measurable && !hasActual) throw new Error('Nilai aktual indikator harus diisi dengan angka yang valid.');
+      if (measurable && !hasActual) throw new Error('Isi angka aktual indikator dengan angka yang valid.');
       if (actual !== '' && !hasActual) throw new Error('Nilai aktual harus berupa angka (atau dikosongkan).');
-      if (!validDay(nextReview) || nextReview <= today) {
-        throw new Error('Jadwal evaluasi berikutnya harus setelah hari ini.');
+      if (!validDay(nextReview) || nextReview <= today) throw new Error('Jadwal evaluasi berikutnya harus setelah hari ini.');
+      if (!observation.trim()) throw new Error('Tulis catatan singkat hasil evaluasi.');
+      if (!evidenceText) {
+        setEvidenceOpen(true);
+        throw new Error('Sebutkan sumber bukti atau lampirkan file.');
       }
-      if (!observation.trim() || !evidence.trim()) {
-        throw new Error('Catatan hasil pengamatan dan bukti pengukuran wajib diisi.');
-      }
-
-      if (decision === 'request') {
-        const simulatedEval = {
-          id: 'EVA-TEMP',
-          issue: issue.id,
-          actual: actualValue,
-          evidence: evidence.trim(),
-          observation: observation.trim(),
-          decision: 'request',
-          nextReview,
-          createdAt: '9999-12-31T23:59:59Z',
-        };
-        const candidateState = {
-          ...state,
-          evaluations: [...state.evaluations, simulatedEval],
-        };
-        const errs = getClosingErrors(candidateState, issue.id);
-        if (errs.length) {
-          throw new Error(errs.join(' '));
-        }
-      }
+      if (decision === 'request' && closeBlockers.length) throw new Error(closeBlockers.join(' '));
 
       setSaving(true);
-      await onSave({
-        actual: actualValue,
-        fromKpi,
-        nextReview,
-        observation: observation.trim(),
-        evidence: evidence.trim(),
-        decision,
-      }, files);
+      await onSave({ actual: actualValue, fromKpi, nextReview, observation: observation.trim(), evidence: evidenceText, decision }, files);
     } catch (err) {
       setSaving(false);
       setError(err.message);
@@ -114,104 +96,153 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
   };
 
   return (
-    <ConfirmationModal
-      title={`Catat Evaluasi Hasil (${issue.id})`}
-      subtitle={issue.title}
-      onClose={onClose}
-      maxWidth="max-w-xl"
-    >
+    <ConfirmationModal title={`Catat Evaluasi (${issue.id})`} subtitle={issue.title} onClose={onClose} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit}>
         <div className="p-6 space-y-4 text-xs">
+          {/* Ringkasan: target, data sistem, evaluasi terakhir */}
           <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-indigo-950">
             {measurable ? (
               <>
                 <div className="font-bold">{issue.metric || 'Indikator hasil'}</div>
                 <div className="mt-1">
-                  Baseline Awal: <strong>{hasNumber(issue.baseline) ? `${issue.baseline}${unit}` : '—'}</strong> → Target:{' '}
+                  Awal <strong>{hasNumber(issue.baseline) ? `${issue.baseline}${unit}` : '—'}</strong> → Target{' '}
                   <strong>
-                    {issue.direction === 'up' ? 'Minimal ≥' : 'Maksimal ≤'} {issue.target}{unit}
+                    {issue.direction === 'up' ? '≥' : '≤'} {issue.target}
+                    {unit}
                   </strong>
                 </div>
               </>
             ) : (
               <>
                 <div className="font-bold">{issue.metric || 'Tanpa target terukur'}</div>
-                <div className="mt-1">
-                  Issue ini tidak memakai target angka. Close dinilai dari penyelesaian action &amp; checklist serta bukti evaluasi.
-                </div>
+                <div className="mt-1">Close dinilai dari action &amp; checklist yang selesai serta bukti evaluasi.</div>
               </>
             )}
             {lastEval && (
               <div className="mt-2 border-t border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
-                Evaluasi terakhir ({String(lastEval.createdAt).slice(0, 10)})
+                Evaluasi terakhir {String(lastEval.createdAt).slice(0, 10)}
                 {hasNumber(lastEval.actual) ? (
-                  <>: aktual <strong>{lastEval.actual}{unit}</strong></>
+                  <>
+                    : <strong>{lastEval.actual}{unit}</strong>
+                  </>
                 ) : ''}
                 {lastEval.observation ? ` — ${lastEval.observation.length > 90 ? `${lastEval.observation.slice(0, 90)}…` : lastEval.observation}` : ''}
               </div>
             )}
           </div>
 
-          {error && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">
-              {error}
-            </div>
-          )}
+          {error && <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">{error}</div>}
 
-          {issue.kpiKey && (
-            <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-900">
-              <div className="font-bold">
-                Data sistem: {linkedKpi?.label || issue.kpiKey} · {scopeLabel(issue.kpiScope)}
-              </div>
-              {liveKpi && Number.isFinite(liveKpi.value) ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span>
-                    Nilai terbaru <strong>{formatKpiNumber(liveKpi.value, linkedKpi?.unit)}</strong> (periode {liveKpi.period}, ditarik{' '}
-                    {formatPulledAt(liveKpi.pulledAt)})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActualRaw(String(liveKpi.value));
-                      setFromKpi(true);
-                    }}
-                    className="rounded-md bg-teal-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-teal-700"
-                  >
-                    Pakai nilai sistem
-                  </button>
-                  {fromKpi && <span className="font-bold text-teal-700">✓ Dicatat sebagai data sistem (terkunci saat disimpan)</span>}
-                </div>
-              ) : (
-                <div className="mt-1">Belum ada nilai dari sistem. Isi angka aktual secara manual.</div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* 1. Angka aktual */}
+          <div>
             <label className="block font-semibold text-slate-700">
-              {measurable ? `Hasil Aktual Saat Ini${issue.unit ? ` (${issue.unit})` : ''} *` : `Hasil Aktual${issue.unit ? ` (${issue.unit})` : ''} — opsional`}
+              {measurable ? `Hasil Aktual${issue.unit ? ` (${issue.unit})` : ''} *` : `Hasil Aktual${issue.unit ? ` (${issue.unit})` : ''} — opsional`}
               <input
                 type="number"
                 step="any"
                 value={actual}
                 onChange={(e) => setActual(e.target.value)}
-                placeholder={issue.unit ? `Angka dalam ${issue.unit}...` : 'Angka hasil (jika ada)...'}
+                placeholder={issue.unit ? `Angka dalam ${issue.unit}` : 'Angka hasil (jika ada)'}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900"
                 required={measurable}
               />
-              {measurable && hasActual && (
-                <span
-                  className={`mt-1 inline-block text-[11px] font-bold ${
-                    previewMet ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {previewMet ? '✅ Memenuhi ambang target' : `⚠️ Belum mencapai target (progres ${previewPct}% dari baseline)`}
-                </span>
-              )}
             </label>
+            {issue.kpiKey && (
+              <p className="mt-1 text-[11px] text-teal-800">
+                {liveAvailable ? (
+                  fromKpi ? (
+                    <>
+                      ✓ Otomatis dari Data Live: {linkedKpi?.label || issue.kpiKey} · {scopeLabel(issue.kpiScope)} · periode {liveKpi.period} (ditarik{' '}
+                      {formatPulledAt(liveKpi.pulledAt)}). Ubah angka bila ingin isi manual.
+                    </>
+                  ) : (
+                    <>
+                      Data Live: <strong>{formatKpiNumber(liveKpi.value, linkedKpi?.unit)}</strong>{' '}
+                      <button type="button" onClick={useSystemValue} className="font-bold text-teal-700 underline">
+                        Pakai nilai sistem
+                      </button>
+                    </>
+                  )
+                ) : (
+                  'Data Live untuk KPI ini belum ada, isi angka manual.'
+                )}
+              </p>
+            )}
+            {(measurable && hasActual) || trend ? (
+              <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] font-bold">
+                {measurable && hasActual && (
+                  <span className={previewMet ? 'text-emerald-700' : 'text-amber-700'}>
+                    {previewMet ? '✅ Target tercapai' : `⚠️ Belum mencapai target (progres ${previewPct}% dari baseline)`}
+                  </span>
+                )}
+                {trend && (
+                  <span className={trend.dir === 'better' ? 'text-emerald-700' : trend.dir === 'worse' ? 'text-rose-700' : 'text-slate-500'}>
+                    {trend.dir === 'same' ? 'Sama dengan evaluasi lalu' : `${formatDiff(trend.diff, issue.unit)} vs evaluasi lalu (${trend.dir === 'better' ? 'membaik' : 'memburuk'})`}
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </div>
 
+          {/* 2. Catatan */}
+          <label className="block font-semibold text-slate-700">
+            Catatan Evaluasi *
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={observation}
+              onChange={(e) => setObservation(e.target.value)}
+              placeholder="Apa yang berubah sejak evaluasi lalu? Action mana yang efektif, apa kendalanya?"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              required
+            />
+          </label>
+
+          {/* 3. Keputusan */}
+          <fieldset>
+            <legend className="font-semibold text-slate-700">Keputusan Tindak Lanjut *</legend>
+            <div role="radiogroup" aria-label="Keputusan Tindak Lanjut" className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {DECISIONS.map((d) => {
+                const active = decision === d.value;
+                return (
+                  <button
+                    key={d.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setDecisionChoice(d.value)}
+                    className={`rounded-lg border px-3 py-2 text-left transition ${active ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white hover:border-indigo-300'}`}
+                  >
+                    <span className="block font-bold text-slate-900">
+                      {d.label}
+                      {d.value === suggested && <span className="ml-1 rounded bg-teal-100 px-1 text-[10px] font-bold text-teal-800">saran</span>}
+                    </span>
+                    <span className="block text-[11px] font-normal text-slate-500">{d.help}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {decision === 'request' &&
+              (closeBlockers.length ? (
+                <div role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+                  <p className="font-bold">Belum bisa diajukan close:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {closeBlockers.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p role="status" className="mt-2 text-[11px] font-bold text-emerald-700">
+                  ✅ Semua syarat close terpenuhi.
+                </p>
+              ))}
+          </fieldset>
+
+          {/* 4. Jadwal berikutnya */}
+          <div>
             <label className="block font-semibold text-slate-700">
-              Jadwal Evaluasi Berikutnya *
+              Evaluasi Berikutnya *
               <input
                 type="date"
                 value={nextReview}
@@ -220,89 +251,60 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 required
               />
-              <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                Default mengikuti ritme evaluasi issue ({issue.cadence} hari).
-              </span>
             </label>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {nextReviewOptions(issue.cadence).map((o) => {
+                const day = shiftDay(today, o.days);
+                return (
+                  <button
+                    key={o.days}
+                    type="button"
+                    onClick={() => setNextReview(day)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${nextReview === day ? 'border-indigo-500 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-indigo-300'}`}
+                  >
+                    {o.label}
+                    {o.isCadence ? ' (ritme)' : ''}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <label className="block font-semibold text-slate-700">
-            Evaluasi Dampak, Konteks Pengukuran &amp; Pembelajaran *
-            <textarea
-              rows={3}
-              maxLength={4000}
-              value={observation}
-              onChange={(e) => setObservation(e.target.value)}
-              placeholder="Apakah action yang dilakukan efektif menggerakkan angka? Apa kendala yang tersisa?"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-              required
-            />
-          </label>
-
-          <label className="block font-semibold text-slate-700">
-            Bukti / Sumber Data Hasil (Tanpa Data Pribadi Nasabah) *
-            <input
-              type="text"
-              maxLength={4000}
-              value={evidence}
-              onChange={(e) => setEvidence(e.target.value)}
-              placeholder="Contoh: Rekap Roster Lokasi A / Laporan Sampling PTP 5 Hari"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-              required
-            />
-          </label>
-
-          <div className="font-semibold text-slate-700">
-            <EvidenceFilePicker
-              files={files}
-              onChange={setFiles}
-              disabled={saving}
-              hint={`Foto lapangan, screenshot dashboard, rekap Excel, atau notulen. ${EVIDENCE_ACCEPT_LABEL}. Jangan unggah data pribadi nasabah.`}
-            />
-          </div>
-
-          <label className="block font-semibold text-slate-700">
-            Keputusan Tindak Lanjut Evaluasi *
-            <select
-              value={decision}
-              onChange={(e) => setDecision(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold"
-            >
-              <option value="continue">Lanjutkan Action (Masih berjalan sesuai jalur)</option>
-              <option value="change">Revisi / Tambah Action Baru (Dampak belum optimal)</option>
-              <option value="request">
-                {measurable ? 'Ajukan Verifikasi Close (Checklist 100% & Target Tercapai)' : 'Ajukan Verifikasi Close (Checklist 100% & Bukti Lengkap)'}
-              </option>
-            </select>
-            {decision === 'request' && (hasActual || !measurable) && (
-              closeBlockers.length ? (
-                <div role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 font-normal text-amber-900">
-                  <p className="font-bold">Belum bisa diajukan close:</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                    {closeBlockers.map((m) => <li key={m}>{m}</li>)}
-                  </ul>
-                </div>
-              ) : (
-                <p role="status" className="mt-2 text-[11px] font-bold text-emerald-700">✅ Semua syarat close terpenuhi.</p>
-              )
-            )}
-          </label>
+          {/* 5. Bukti — opsional bila sudah ada Data Live atau lampiran */}
+          <details className="rounded-lg border border-slate-200 bg-slate-50/60 p-3" open={evidenceOpen} onToggle={(e) => setEvidenceOpen(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-semibold text-slate-700">
+              Bukti &amp; lampiran {evidenceText ? <span className="font-normal text-slate-500">— {evidenceText}</span> : <span className="text-rose-700">*</span>}
+            </summary>
+            <div className="mt-2 space-y-3">
+              <label className="block font-semibold text-slate-700">
+                Sumber Bukti
+                <input
+                  type="text"
+                  maxLength={4000}
+                  value={evidence}
+                  onChange={(e) => setEvidence(e.target.value)}
+                  placeholder={evidenceText || 'Contoh: Rekap roster cabang / Laporan sampling PTP 5 hari'}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                />
+              </label>
+              <div className="font-semibold text-slate-700">
+                <EvidenceFilePicker
+                  files={files}
+                  onChange={setFiles}
+                  disabled={saving}
+                  hint={`Foto lapangan, screenshot dashboard, rekap Excel, atau notulen. ${EVIDENCE_ACCEPT_LABEL}. Jangan unggah data pribadi nasabah.`}
+                />
+              </div>
+            </div>
+          </details>
         </div>
 
         <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          >
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
             Batal
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {saving ? (files.length ? 'Menyimpan & mengunggah…' : 'Menyimpan…') : 'Simpan Evaluasi'}
+          <button type="submit" disabled={saving} className="rounded-lg bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
+            {saving ? (files.length ? 'Menyimpan & mengunggah…' : 'Menyimpan…') : decision === 'request' ? 'Simpan & Ajukan Close' : 'Simpan Evaluasi'}
           </button>
         </div>
       </form>
