@@ -14,8 +14,9 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { CADENCE_OPTIONS, canEditAction, findUser, formatDateID, generateReminders, remindersForUser } from '@/lib/domain/opsEngine';
-import { buildPicTasks, countPicTasks } from '@/lib/domain/picTasks';
+import { CADENCE_OPTIONS, canEditAction, findUser, formatDateID, generateReminders, hasMeasurableTarget, isTargetMet, remindersForUser } from '@/lib/domain/opsEngine';
+import { buildPicTasks, countPicTasks, picAccess } from '@/lib/domain/picTasks';
+import { formatKpiNumber, kpiValue } from '@/lib/domain/kpiLive';
 import { activeSnoozes, canSnooze, groupReminders, issueFlags, primaryActionFor, snoozeUntil, summarizeAchievements } from '@/lib/domain/myWork';
 import { IssueStatusBadge, PriorityBadge } from '@/components/ui/Badge';
 import Pagination, { usePagination } from '@/components/ui/Pagination';
@@ -32,7 +33,6 @@ const FILTERS = [
 
 const SEVERITY_STYLE = ['border-l-rose-500', 'border-l-amber-500', 'border-l-indigo-400'];
 const BADGE_STYLE = ['bg-rose-100 text-rose-800', 'bg-amber-100 text-amber-800', 'bg-indigo-100 text-indigo-800'];
-const MANAGER_ROLES = ['Admin', 'OM', 'Management', 'Analyst', 'SPV'];
 const SNOOZE_PREFIX = 'momentum:snooze:';
 
 function ReminderRow({ group, state, actor, today, showPic, onAct, onRemindPic, onQuickStatus, onExtendDecide, onSnooze }) {
@@ -113,7 +113,7 @@ function StatTile({ icon: Icon, label, value, tone, active, onClick }) {
   );
 }
 
-export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluate, onNewAction, onOpenChecklist, onOpenTask, onOpenTeamSummary, onQuickStatus, onExtendDecide, onRemindPic, onNewIssue }) {
+export default function MyWorkView({ state, actor, today, kpi = null, onOpenIssue, onEvaluate, onNewAction, onOpenChecklist, onOpenTask, onOpenTeamSummary, onQuickStatus, onExtendDecide, onRemindPic, onNewIssue }) {
   const [filter, setFilter] = useState('all');
   const [snoozed, setSnoozed] = useState({});
   const [showSnoozed, setShowSnoozed] = useState(false);
@@ -147,6 +147,9 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
   const visibleMine = activeMine.filter((group) => matches(group, filter));
   const visibleTeam = teamGroups.filter((group) => matches(group, filter));
   const firstName = actor.name.split(' ')[0];
+  // Ringkasan Tim mengikuti garis lapor (punya bawahan, atau Analyst/Admin pemantau area), bukan daftar role.
+  const canSeeTeam = useMemo(() => picAccess(state.users, actor).canSeeTeam, [state.users, actor]);
+  const showTeam = canSeeTeam || teamGroups.length > 0;
 
   const focus = filter === 'all' && visibleMine.length > 3 ? visibleMine.slice(0, 3) : [];
   const listed = focus.length ? visibleMine.slice(3) : visibleMine;
@@ -160,19 +163,25 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
     else if (type === 'open-task' && onOpenTask) onOpenTask(item.picId, item.actionId);
     else onOpenIssue(item.issueId);
   };
+  const live = (issue) => {
+    if (!issue.kpiKey) return null;
+    const v = kpiValue(kpi, issue.kpiKey, issue.kpiScope);
+    if (!v || !Number.isFinite(v.value)) return null;
+    const unit = kpi?.catalog?.find((k) => k.key === issue.kpiKey)?.unit;
+    return { text: formatKpiNumber(v.value, unit), met: hasMeasurableTarget(issue) && isTargetMet(issue, { actual: v.value }) };
+  };
   const rowProps = { state, actor, today, onAct: act, onRemindPic, onQuickStatus, onExtendDecide, onSnooze: snooze };
 
   return (
     <div className="space-y-5">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Beranda · {formatDateID(today)}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">{formatDateID(today)}</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Halo {firstName}, ini yang perlu Anda tindak lanjuti</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-500">Action dan checklist Anda, evaluasi, persetujuan, serta pekerjaan tim yang terlambat atau terhambat.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onOpenChecklist} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            <ListChecks size={15} /> Checklist saya ({openChecks} tersisa)
+            <ListChecks size={15} /> Checklist saya · {taskCounts.work} action, {openChecks} langkah tersisa
           </button>
           {onNewIssue && (
             <button type="button" onClick={onNewIssue} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700">
@@ -182,37 +191,28 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
         </div>
       </header>
 
-      <section aria-label="Ringkasan tanggung jawab" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+      <section aria-label="Ringkasan tanggung jawab" className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${showTeam ? 'xl:grid-cols-7' : 'xl:grid-cols-6'}`}>
         <StatTile icon={OctagonAlert} label="Terlambat" value={count(['overdue'])} tone="rose" active={filter === 'late'} onClick={() => setFilter(filter === 'late' ? 'all' : 'late')} />
         <StatTile icon={CalendarClock} label="Tenggat ≤ 2 hari" value={count(['due_soon'])} tone="amber" active={filter === 'soon'} onClick={() => setFilter(filter === 'soon' ? 'all' : 'soon')} />
         <StatTile icon={AlertTriangle} label="Terhambat" value={count(['blocked'])} tone="rose" active={filter === 'blocked'} onClick={() => setFilter(filter === 'blocked' ? 'all' : 'blocked')} />
         <StatTile icon={ClipboardCheck} label="Evaluasi jatuh tempo" value={count(['eval_due'])} tone="indigo" active={filter === 'eval'} onClick={() => setFilter(filter === 'eval' ? 'all' : 'eval')} />
         <StatTile icon={ShieldCheck} label="Menunggu persetujuan saya" value={count(['approval_waiting', 'extension_request'])} tone="teal" active={filter === 'approval'} onClick={() => setFilter(filter === 'approval' ? 'all' : 'approval')} />
         <StatTile icon={ClipboardList} label="Perlu dilengkapi" value={count(['no_action', 'stale_update'])} tone="amber" active={filter === 'setup'} onClick={() => setFilter(filter === 'setup' ? 'all' : 'setup')} />
-        <StatTile icon={Users} label="Tim perlu dibantu" value={teamGroups.length} tone="slate" active={false} onClick={() => document.getElementById('team-watch')?.scrollIntoView({ behavior: 'smooth' })} />
+        {showTeam && <StatTile icon={Users} label="Tim perlu dibantu" value={teamGroups.length} tone="slate" active={false} onClick={() => document.getElementById('team-watch')?.scrollIntoView({ behavior: 'smooth' })} />}
       </section>
-
-      <nav aria-label="Filter tindak lanjut" className="flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((f) => {
-          const total = f.key === 'all' ? activeMine.length : activeMine.filter((group) => matches(group, f.key)).length;
-          return (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold ${filter === f.key ? 'border-teal-600 bg-teal-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
-            >
-              {f.label} <span className="ml-1 opacity-75">{total}</span>
-            </button>
-          );
-        })}
-      </nav>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <section aria-label="Perlu tindakan Anda" className="space-y-3 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900">Perlu tindakan Anda ({visibleMine.length})</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              Perlu tindakan Anda ({visibleMine.length})
+              {filter !== 'all' && <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">{FILTERS.find((f) => f.key === filter)?.label}</span>}
+            </h2>
+            {filter !== 'all' && (
+              <button type="button" onClick={() => setFilter('all')} className="text-xs font-semibold text-teal-700 hover:underline">
+                Tampilkan semua ({activeMine.length})
+              </button>
+            )}
             {hiddenMine.length > 0 && (
               <button type="button" onClick={() => setShowSnoozed(!showSnoozed)} className="text-xs font-semibold text-teal-700 hover:underline">
                 {showSnoozed ? 'Sembunyikan yang ditunda' : `${hiddenMine.length} item ditunda sampai besok · tampilkan`}
@@ -246,19 +246,16 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
             </div>
           )}
 
-          <div id="team-watch" className="space-y-3 pt-2">
+          {showTeam && <div id="team-watch" className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">Pantau tim Anda ({visibleTeam.length})</h2>
-              {MANAGER_ROLES.includes(actor.role) && onOpenTeamSummary && (
+              {canSeeTeam && onOpenTeamSummary && (
                 <button type="button" onClick={onOpenTeamSummary} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
                   Buka Ringkasan Tim <ArrowRight size={13} />
                 </button>
               )}
             </div>
-            <p className="text-xs text-slate-500">
-              Action PIC lain pada issue yang Anda pegang atau periksa, yang terlambat, terhambat, atau lama tidak diperbarui. Bantu
-              buka blocker atau kirim pengingat agar tidak ada yang terlewat.
-            </p>
+            <p className="text-xs text-slate-500">Action tim yang terlambat, terhambat, atau lama tidak diupdate. Bantu buka kendalanya atau kirim pengingat.</p>
             {visibleTeam.length ? (
               <>
                 <ul className="space-y-3">
@@ -268,25 +265,13 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
               </>
             ) : (
               <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-500">
-                Tidak ada eskalasi dari tim saat ini.{MANAGER_ROLES.includes(actor.role) && onOpenTeamSummary ? ' Lihat beban seluruh PIC di Ringkasan Tim.' : ''}
+                Tidak ada eskalasi dari tim saat ini.{canSeeTeam && onOpenTeamSummary ? ' Lihat beban seluruh PIC di Ringkasan Tim.' : ''}
               </p>
             )}
-          </div>
+          </div>}
         </section>
 
         <aside className="space-y-4">
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-bold text-slate-900">Checklist saya sebagai PIC</h2>
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">Action aktif</dt><dd className="text-lg font-bold text-slate-900">{taskCounts.work}</dd></div>
-              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">Checklist tersisa</dt><dd className="text-lg font-bold text-slate-900">{openChecks}</dd></div>
-              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">Menunggu verifikasi</dt><dd className="text-lg font-bold text-slate-900">{taskCounts.review}</dd></div>
-              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">Action selesai</dt><dd className="text-lg font-bold text-slate-900">{taskCounts.done}</dd></div>
-            </dl>
-            <button type="button" onClick={onOpenChecklist} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
-              Buka checklist saya <ArrowRight size={13} />
-            </button>
-          </section>
 
           <section aria-label="Capaian 7 hari terakhir" className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <h2 className="flex items-center gap-2 text-sm font-bold text-emerald-900"><Trophy size={16} /> Capaian 7 hari terakhir</h2>
@@ -316,6 +301,11 @@ export default function MyWorkView({ state, actor, today, onOpenIssue, onEvaluat
                           <span className="flex flex-wrap items-center gap-2"><PriorityBadge issue={issue} /><IssueStatusBadge status={issue.status} /><span className="font-mono text-[11px] text-slate-500">{issue.id}</span></span>
                           <span className="mt-1 block text-xs font-semibold text-slate-800">{issue.title}</span>
                           {flags.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{flags.map((flag) => <span key={flag} className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">{flag}</span>)}</span>}
+                          {live(issue) && (
+                            <span className={`mt-1 block text-[11px] font-semibold ${live(issue).met ? 'text-emerald-700' : 'text-teal-800'}`}>
+                              Data Live {live(issue).text}{hasMeasurableTarget(issue) ? ` · target ${issue.direction === 'down' ? '≤' : '≥'} ${issue.target}` : ''}{live(issue).met ? ' ✓' : ''}
+                            </span>
+                          )}
                           <span className={`mt-1 block text-[11px] ${issue.nextReview < today && issue.status !== 'review' ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
                             Evaluasi {CADENCE_OPTIONS[issue.cadence]?.label}: {formatDateID(issue.nextReview)}
                           </span>

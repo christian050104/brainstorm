@@ -602,6 +602,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               state={state}
               actor={actor}
               today={today}
+              kpi={kpiFeed.kpi}
               onOpenIssue={openIssueDetail}
               onEvaluate={(issueId) => setModalState({ type: 'evaluate', issueId })}
               onNewAction={(issueId) => setModalState({ type: 'action', issueId })}

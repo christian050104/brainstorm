@@ -58,7 +58,9 @@ describe('Tugas Saya view', () => {
     expect(within(focus).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getAllByText(/Action uji 1$/)).toHaveLength(1);
     expect(screen.getByRole('navigation', { name: 'Halaman tindak lanjut' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Perlu dilengkapi/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Perlu dilengkapi/ })).toBeTruthy();
+    // one control per filter: the stat tiles (no duplicate chip row)
+    expect(screen.queryByRole('navigation', { name: 'Filter tindak lanjut' })).toBeNull();
   });
 
   it('opens the exact checklist card and resolves a blocker inline', async () => {
@@ -127,5 +129,30 @@ describe('PIC checklist focus request', () => {
     expect(consumed).toHaveBeenCalled();
     const card = screen.getByRole('article', { name: 'Tugas ACT-919' });
     expect(within(card).getByRole('list', { name: /^Item checklist/ })).toBeTruthy();
+  });
+});
+
+describe('Beranda trimmed to what matters', () => {
+  it('hides the team section for someone without a team or escalations, and filters from the tiles', async () => {
+    const state = world();
+    const user = userEvent.setup();
+    const solo = state.users.find((u) => u.id === 'leader-apul');
+    render(<MyWorkView state={state} actor={solo} today={today} {...handlers()} />);
+    if (!screen.queryByText(/Pantau tim Anda/)) expect(screen.queryByRole('button', { name: /Tim perlu dibantu/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Terhambat/ }));
+    expect(screen.getByRole('button', { name: /^Tampilkan semua/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Tampilkan semua/ }));
+    expect(screen.queryByRole('button', { name: /^Tampilkan semua/ })).toBeNull();
+  });
+
+  it('shows the Data Live value next to issues the user holds', () => {
+    const state = world();
+    const owner = state.users.find((u) => u.id === 'leader-apul');
+    const issue = state.issues[0]; // ISS-900, held by Apul
+    issue.kpiKey = 'pranpc.rr';
+    issue.kpiScope = 'area';
+    const kpi = { catalog: [{ key: 'pranpc.rr', unit: '%' }], values: { 'pranpc.rr': { area: { value: 12.5 } } } };
+    render(<MyWorkView state={state} actor={owner} today={today} kpi={kpi} {...handlers()} />);
+    expect(screen.getByText(/^Data Live 12,50%/)).toBeTruthy();
   });
 });
