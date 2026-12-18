@@ -620,6 +620,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
             <DashboardView
               state={state}
               today={today}
+              kpi={kpiFeed.kpi}
               onNavigate={navigate}
               onOpenIssue={openIssueDetail}
               onNewIssue={newIssue}

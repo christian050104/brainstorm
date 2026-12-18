@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
-  Layers,
+  MapPin,
   Plus,
   Sparkles,
   TrendingUp,
@@ -21,23 +21,26 @@ import {
   computeIssuePriority,
   computeIssueProgress,
   computeIssueScore,
-  computePicSummary,
   findUser,
   generateReminders,
+  hasMeasurableTarget,
+  isTargetMet,
 } from '@/lib/domain/opsEngine';
+import { buildPicTasks, STALE_DAYS, summarizePicWorkload } from '@/lib/domain/picTasks';
+import { formatKpiNumber, kpiValue } from '@/lib/domain/kpiLive';
 import {
   CadenceBadge,
   DualProgressBar,
   DueBadge,
   IssueStatusBadge,
   PriorityBadge,
-  RoleBadge,
   SourceBadge,
 } from '@/components/ui/Badge';
 
 export default function DashboardView({
   state,
   today,
+  kpi = null,
   onNavigate,
   onOpenIssue,
   onNewIssue,
@@ -53,8 +56,36 @@ export default function DashboardView({
   const quickWinActions = openActions.filter((a) => classifyActionQuadrant(a).key === 'quick_win');
 
   const evalHealth = computeEvaluationHealth(state, today);
-  const picSummaries = computePicSummary(state, today);
   const reminders = generateReminders(state, today);
+
+  // Hanya PIC yang perlu dibantu (terlambat, terhambat, atau lama tidak update). Rincian lengkap ada di Checklist per PIC.
+  const tasks = buildPicTasks(state, today);
+  const picsNeedingHelp = [...new Set(tasks.map((t) => t.action.pic))]
+    .map((id) => ({ user: findUser(state.users, id), counts: summarizePicWorkload(tasks.filter((t) => t.action.pic === id)) }))
+    .filter(({ counts }) => counts.overdue || counts.blocked || counts.stale)
+    .sort((a, b) => b.counts.overdue - a.counts.overdue || b.counts.blocked - a.counts.blocked || b.counts.stale - a.counts.stale || a.user.name.localeCompare(b.user.name));
+
+  // Nilai Data Live terbaru per issue yang terhubung ke KPI.
+  const liveFor = (issue) => {
+    if (!issue.kpiKey) return null;
+    const v = kpiValue(kpi, issue.kpiKey, issue.kpiScope);
+    if (!v || !Number.isFinite(v.value)) return null;
+    const unit = kpi?.catalog?.find((k) => k.key === issue.kpiKey)?.unit;
+    return { text: formatKpiNumber(v.value, unit), met: hasMeasurableTarget(issue) && isTargetMet(issue, { actual: v.value }) };
+  };
+  const liveMet = activeIssues.filter((i) => liveFor(i)?.met).length;
+
+  // Sebaran issue aktif per region (issue lama tanpa region dikelompokkan terpisah).
+  const regionRows = Object.entries(
+    activeIssues.reduce((acc, i) => {
+      const key = i.region || 'Tanpa region';
+      acc[key] = acc[key] || { total: 0, p1: 0, late: 0 };
+      acc[key].total += 1;
+      if (computeIssuePriority(i) === 'P1') acc[key].p1 += 1;
+      if (i.due < today) acc[key].late += 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
 
   const stageCounts = [
     {
@@ -117,10 +148,6 @@ export default function DashboardView({
       {/* Page Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-xs font-semibold text-teal-800 mb-2">
-            <Layers className="h-3.5 w-3.5" />
-            Alur Operasional Collection: Issue → Action Improvement → Evaluasi
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Dashboard Monitoring &amp; Operasional
           </h1>
@@ -155,20 +182,6 @@ export default function DashboardView({
         </div>
       </div>
 
-      <section className="ops-workflow" aria-label="Alur kerja operasional">
-        {[
-          ['01', 'Petakan issue', 'Sumber, pemilik, baseline & target', 'issues'],
-          ['02', 'Jalankan action', 'Prioritas, PIC, tenggat & checklist', 'matrix'],
-          ['03', 'Evaluasi hasil', 'Ukur aktual; lanjutkan atau revisi', 'cadence'],
-          ['04', 'Verifikasi & close', 'Target terbukti, disetujui pemeriksa', 'issues'],
-        ].map(([number, label, detail, page]) => (
-          <button key={number} onClick={() => onNavigate(page, number === '04' ? { status: 'review' } : {})}>
-            <span className="ops-step-number">{number}</span>
-            <span><strong>{label}</strong><small>{detail}</small></span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        ))}
-      </section>
       {/* 4 Actionable KPI Cards */}
       <div className="ops-kpis grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <button
@@ -188,7 +201,8 @@ export default function DashboardView({
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            {closedIssues.length} issue sudah tuntas &amp; terverifikasi close
+            {liveMet > 0 && <span className="font-semibold text-emerald-700">{liveMet} sudah capai target (Data Live) · </span>}
+            {closedIssues.length} sudah close
           </p>
         </button>
 
@@ -294,10 +308,8 @@ export default function DashboardView({
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Daftar Issue Aktif Berdasarkan Prioritas &amp; Dampak</h2>
-                <p className="text-xs text-slate-500">
-                  Urutan prioritas dihitung dari (Impact + Urgency + Kesiapan) ÷ Effort agar fokus tim tidak terpecah.
-                </p>
+                <h2 className="text-base font-bold text-slate-900">Issue Aktif per Prioritas</h2>
+                <p className="text-xs text-slate-500">P1 di atas, lalu skor tertinggi dan tenggat terdekat.</p>
               </div>
               <button
                 onClick={() => onNavigate('issues')}
@@ -316,10 +328,10 @@ export default function DashboardView({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                      <th className="py-2.5 pr-3">Issue, Lokasi &amp; Sumber</th>
+                      <th className="py-2.5 pr-3">Issue &amp; Lokasi</th>
                       <th className="py-2.5 px-2">Prioritas</th>
-                      <th className="py-2.5 px-2">PIC &amp; Ritme</th>
-                      <th className="py-2.5 px-2">Checklist vs Hasil Bisnis</th>
+                      <th className="py-2.5 px-2">Pelaksana</th>
+                      <th className="py-2.5 px-2">Progres &amp; Data Live</th>
                       <th className="py-2.5 pl-2">Tenggat &amp; Status</th>
                     </tr>
                   </thead>
@@ -327,6 +339,7 @@ export default function DashboardView({
                     {issuePagination.rows.map((issue) => {
                       const prog = computeIssueProgress(state, issue.id);
                       const owner = findUser(state.users, issue.owner);
+                      const live = liveFor(issue);
                       return (
                         <tr key={issue.id} className="hover:bg-slate-50/80 transition">
                           <td className="py-3.5 pr-3 align-top max-w-xs">
@@ -355,6 +368,13 @@ export default function DashboardView({
                           </td>
                           <td className="py-3.5 px-2 align-top">
                             <DualProgressBar progress={prog} issue={issue} />
+                            {live && (
+                              <div className={`mt-1 text-[11px] font-semibold ${live.met ? 'text-emerald-700' : 'text-teal-800'}`}>
+                                Data Live {live.text}
+                                {hasMeasurableTarget(issue) ? ` · target ${issue.direction === 'down' ? '≤' : '≥'} ${issue.target}` : ''}
+                                {live.met ? ' ✓' : ''}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 pl-2 align-top space-y-1.5">
                             <div>
@@ -374,97 +394,39 @@ export default function DashboardView({
             <Pagination {...issuePagination} />
           </section>
 
-          {/* Per-PIC Accountability & Open/Closed Checklists */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          {/* PIC yang perlu dibantu */}
+          <section aria-label="PIC perlu dibantu" className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Users className="h-4 w-4 text-teal-700" />
-                  Monitoring Progres &amp; Checklist per PIC
+                  PIC Perlu Dibantu ({picsNeedingHelp.length})
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Klik nama PIC untuk melihat detail checklist apa saja yang masih terbuka vs sudah close.
-                </p>
+                <p className="text-xs text-slate-500">Hanya PIC dengan action terlambat, terhambat, atau tidak diupdate ≥ {STALE_DAYS} hari.</p>
               </div>
-              <button
-                onClick={() => onNavigate('pic-checklists')}
-                className="text-xs font-semibold text-teal-700 hover:underline"
-              >
-                Buka Workspace PIC →
+              <button onClick={() => onNavigate('pic-checklists')} className="text-xs font-semibold text-teal-700 hover:underline">
+                Ringkasan semua PIC →
               </button>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 pr-3">Nama PIC &amp; Site</th>
-                    <th className="py-2.5 px-2">Action Aktif</th>
-                    <th className="py-2.5 px-2">Checklist Belum Close</th>
-                    <th className="py-2.5 px-2">Checklist Sudah Close</th>
-                    <th className="py-2.5 px-2">Terlambat / Blocked</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {picSummaries
-                    .filter((s) => s.totalActions > 0 || s.ownedIssuesCount > 0 || s.user.role !== 'Analyst')
-                    .map((s) => (
-                      <tr key={s.user.id} className="hover:bg-slate-50 transition">
-                        <td className="py-3 pr-3">
-                          <button
-                            onClick={() => onSelectPicTasks(s.user.id)}
-                            className="font-bold text-slate-900 hover:text-teal-700 hover:underline inline-flex items-center gap-2"
-                          >
-                            {s.user.name}
-                            <RoleBadge role={s.user.role} />
-                          </button>
-                          <div className="text-[11px] text-slate-500">{s.user.site}</div>
-                        </td>
-                        <td className="py-3 px-2 font-semibold text-slate-800">
-                          {s.activeActionsCount} aktif
-                          {s.highImpactCount > 0 && (
-                            <span className="ml-1.5 text-[11px] text-emerald-700 font-medium">
-                              ({s.highImpactCount} dampak besar)
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-2">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-bold ${
-                              s.openChecks > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
-                            {s.openChecks} belum
-                          </span>
-                        </td>
-                        <td className="py-3 px-2">
-                          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
-                            {s.closedChecks} close
-                          </span>
-                        </td>
-                        <td className="py-3 px-2">
-                          {s.overdueCount > 0 || s.blockedCount > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {s.overdueCount > 0 && (
-                                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
-                                  {s.overdueCount} terlambat
-                                </span>
-                              )}
-                              {s.blockedCount > 0 && (
-                                <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                                  {s.blockedCount} blocked
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-emerald-700 font-medium">Terkendali</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+            {picsNeedingHelp.length === 0 ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">Semua PIC terkendali: tidak ada action terlambat, terhambat, atau lama tidak diupdate.</div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {picsNeedingHelp.map(({ user, counts }) => (
+                  <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <button onClick={() => onSelectPicTasks(user.id)} className="text-left">
+                      <span className="block text-sm font-bold text-slate-900 hover:text-teal-700 hover:underline">{user.name}</span>
+                      <span className="block text-[11px] text-slate-500">{user.title || user.role} · {counts.work} action berjalan · checklist {counts.progress}%</span>
+                    </button>
+                    <span className="flex flex-wrap gap-1">
+                      {counts.overdue > 0 && <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">{counts.overdue} terlambat</span>}
+                      {counts.blocked > 0 && <span className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-800">{counts.blocked} terhambat</span>}
+                      {counts.stale > 0 && <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{counts.stale} tidak diupdate</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
 
@@ -479,7 +441,6 @@ export default function DashboardView({
                 </span>
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Reminder &amp; Eskalasi Hari Ini</h2>
-                  <p className="text-[11px] text-slate-600">Mencegah lupa follow-up di tim kecil</p>
                 </div>
               </div>
               <button
@@ -542,37 +503,34 @@ export default function DashboardView({
             </button>
           </section>
 
-          {/* Operational Mapping Summary: Data/Tools vs Operational Interviews */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-sm font-bold text-slate-900">Peta Sumber Temuan Issue</h2>
-            <p className="text-xs text-slate-500 mt-0.5 mb-4">
-              Kombinasi pemanfaatan data/tools eksisting &amp; interview operasional (SPV, TL, Agent)
-            </p>
-            <div className="space-y-3">
-              {[
-                { key: 'data_tools', label: 'Data & Tools (OBC/PTP/Payment/Mobile)' },
-                { key: 'interview_spv', label: 'Hasil Interview SPV' },
-                { key: 'interview_tl', label: 'Hasil Interview Team Leader (TL)' },
-                { key: 'interview_agent', label: 'Hasil Interview Agent' },
-                { key: 'audit_qc', label: 'Observasi Briefing & QC' },
-              ].map((row) => {
-                const count = state.issues.filter((i) => i.sourceType === row.key).length;
-                const pct = state.issues.length ? Math.round((count / state.issues.length) * 100) : 0;
-                return (
-                  <div key={row.key}>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="text-slate-700 font-medium">{row.label}</span>
-                      <span className="font-bold text-slate-900">
-                        {count} issue <span className="text-slate-400 font-normal">({pct}%)</span>
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-teal-600" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Sebaran issue aktif per region */}
+          <section aria-label="Issue aktif per region" className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><MapPin className="h-4 w-4 text-teal-700" /> Issue Aktif per Region</h2>
+            <p className="text-xs text-slate-500 mt-0.5 mb-4">Klik region untuk membuka issue-nya di Papan Issue.</p>
+            {regionRows.length === 0 ? (
+              <p className="text-xs text-slate-500">Belum ada issue aktif.</p>
+            ) : (
+              <div className="space-y-3">
+                {regionRows.map(([region, r]) => {
+                  const pct = Math.round((r.total / activeIssues.length) * 100);
+                  return (
+                    <button key={region} onClick={() => onNavigate('issues', region === 'Tanpa region' ? {} : { search: region })} className="block w-full text-left">
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-medium text-slate-700">{region}</span>
+                        <span className="font-bold text-slate-900">
+                          {r.total} issue
+                          {r.p1 > 0 && <span className="ml-1.5 font-semibold text-rose-700">{r.p1} P1</span>}
+                          {r.late > 0 && <span className="ml-1.5 font-semibold text-amber-700">{r.late} lewat tenggat</span>}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-teal-600" style={{ width: `${pct}%` }} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       </div>

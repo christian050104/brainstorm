@@ -103,13 +103,6 @@
 .ops-content td { line-height: 1.5; }
 .ops-content .shadow-xs { box-shadow: 0 2px 6px #0b2d4004; }
 .ops-content .rounded-xl { border-radius: 12px; }
-.ops-workflow { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; border: 1px solid #dce5ef; border-radius: 12px; overflow: hidden; background: #dce5ef; }
-.ops-workflow button { display: flex; align-items: center; gap: 12px; padding: 18px 14px; text-align: left; background: white; min-width: 0; }
-.ops-workflow button:hover { background: #f4f9f9; }
-.ops-step-number { color: #0b9188; background: #e7f5f3; font-size: 11px; font-weight: 800; border-radius: 9px; padding: 8px; }
-.ops-workflow strong { display: block; font-size: 12px; color: #0b2d40; }
-.ops-workflow small { display: block; font-size: 10px; color: #647a93; margin-top: 4px; }
-.ops-workflow svg { margin-left: auto; flex-shrink: 0; color: #8b9db0; }
 .ops-kpis > button { border-top: 3px solid #245b96; }
 .ops-kpis > button:nth-child(2) { border-top-color: #0b9188; }
 .ops-kpis > button:nth-child(3) { border-top-color: #df2335; }
@@ -122,14 +115,11 @@
 [role="dialog"] { align-items: flex-start; padding-top: max(16px, 4vh); }
 [role="dialog"] > div { max-height: 90dvh; overflow-y: auto; margin-block: 0; }
 [role="dialog"] form > div:last-child { position: sticky; bottom: 0; z-index: 1; background: white; }
-@media (max-width: 1279px) { .ops-workflow { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 639px) {
   .ops-topbar { gap: 14px; padding: 14px 16px; }
   .ops-toolbar { width: 100%; gap: 7px; }
   .ops-toolbar > div { flex: 1; min-width: 0; }
   .ops-toolbar select { max-width: 100%; }
-  .ops-workflow button { padding: 13px 10px; gap: 8px; }
-  .ops-workflow svg { display: none; }
   .ops-content { overflow-wrap: anywhere; }
   .ops-content .overflow-x-auto { overflow-wrap: normal; }
   .ops-content th, .ops-content td { padding-right: 12px; }
@@ -137,7 +127,7 @@
   [role="dialog"] > div { max-height: calc(100dvh - 20px); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
-@media print { .ops-sidebar, .ops-workflow { display: none; } .ops-content table { min-width: 0; } }
+@media print { .ops-sidebar { display: none; } .ops-content table { min-width: 0; } }
 
 /* Size issue filters against the panel, including when the sidebar is visible. */
 .issue-filter-panel { container-type: inline-size; }

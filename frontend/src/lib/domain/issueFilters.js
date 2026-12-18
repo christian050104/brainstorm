@@ -16,7 +16,7 @@ export function buildIssueSearchIndex(state) {
   return new Map(state.issues.map((issue) => {
     const related = actions.get(issue.id);
     return [issue.id, {
-      text: normalizeIssueQuery([issue.id, issue.id.replace(/[^a-z0-9]/gi, ''), issue.title, issue.location, issue.category, issue.rootCause,
+      text: normalizeIssueQuery([issue.id, issue.id.replace(/[^a-z0-9]/gi, ''), issue.title, issue.location, issue.region, issue.branch, issue.channel, issue.category, issue.rootCause,
         issue.metric, SOURCE_TYPES[issue.sourceType]?.label, issue.sourceDetail, ISSUE_STATUS[issue.status]?.label,
         users.get(issue.owner), users.get(issue.reviewer), ...(related?.text || [])].filter(Boolean).join(' ')),
       pics: new Set([issue.owner, issue.reviewer, ...(related?.pics || [])]),
