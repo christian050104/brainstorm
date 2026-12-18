@@ -16,7 +16,7 @@ function fixture() {
   return state;
 }
 function setup({ state = fixture(), actor = state.users.find((u) => u.role === 'OM'), selected = 'leader-apul' } = {}) {
-  const callbacks = { onOpenIssue: vi.fn(), onEditAction: vi.fn(), onToggleChecklist: vi.fn(), onAddChecklistItem: vi.fn(), onJumpAiReminder: vi.fn(), onSelectPic: vi.fn() };
+  const callbacks = { onOpenIssue: vi.fn(), onNewAction: vi.fn(), onEditAction: vi.fn(), onToggleChecklist: vi.fn(), onAddChecklistItem: vi.fn(), onJumpAiReminder: vi.fn(), onSelectPic: vi.fn() };
   function Wrapper() {
     const [pic, setPic] = useState(selected);
     return <PicChecklistView state={state} actor={actor} today={today} selectedPicId={pic} {...callbacks} onSelectPic={(id) => { callbacks.onSelectPic(id); setPic(id); }} />;
@@ -149,7 +149,7 @@ describe('focused PIC workspace', () => {
     state.issues = [...state.issues, { ...state.issues[0], id: 'ISS-NEW', title: 'Issue baru dari OM', owner: 'koord-harry', reviewer: 'om-jolly', status: 'open', createdAt: '2026-12-01T08:00:00Z' }];
     setup({ state, actor: harry, selected: 'koord-harry' });
     const notice = screen.getByRole('region', { name: 'Issue belum ada action' });
-    expect(within(notice).getByRole('button', { name: /ISS-NEW/ })).toBeTruthy();
+    expect(within(notice).getByRole('button', { name: /^ISS-NEW · / })).toBeTruthy();
     cleanup();
     const om = state.users.find((u) => u.id === 'om-jolly');
     state.issues = [...state.issues, { ...state.issues[0], id: 'ISS-REV', title: 'Siap diverifikasi', owner: 'koord-harry', reviewer: 'om-jolly', status: 'review' }];
@@ -158,9 +158,33 @@ describe('focused PIC workspace', () => {
     const expected = state.issues.filter((i) => i.status === 'review' && i.reviewer === 'om-jolly').length;
     expect(within(banner).getByText(`${expected} issue menunggu verifikasi close Anda`)).toBeTruthy();
   });
-  it('shows who executes and who verifies the issue on each task', () => {
-    setup();
-    const card = articles()[0];
-    expect(within(card).getByText(/Pelaksana issue: .+ · Pemeriksa close: .+/)).toBeTruthy();
+  it('shows the next unchecked step on collapsed cards and who to report to when the PIC is not the executor', () => {
+    const { state } = setup();
+    const card = articles()[1]; // only the first card is expanded
+    const task = state.actions.find((a) => card.getAttribute('aria-label') === `Tugas ${a.id}`);
+    const next = task.checklist.find((c) => !c.done);
+    if (next) expect(within(card).getByText(next.text)).toBeTruthy();
+    const issue = state.issues.find((i) => i.id === task.issue);
+    if (issue.owner !== task.pic) expect(within(card).getByText(/^Lapor ke pelaksana issue:/)).toBeTruthy();
+  });
+  it('creates an action straight from the "no action yet" notice', async () => {
+    const state = createBoardSeed(today);
+    const harry = state.users.find((u) => u.id === 'koord-harry');
+    state.issues = [...state.issues, { ...state.issues[0], id: 'ISS-NEW', title: 'Issue baru dari OM', owner: 'koord-harry', reviewer: 'om-jolly', status: 'open', createdAt: '2026-12-01T08:00:00Z' }];
+    const { onNewAction, user } = setup({ state, actor: harry, selected: 'koord-harry' });
+    await user.click(screen.getByRole('button', { name: 'Buat action untuk ISS-NEW' }));
+    expect(onNewAction).toHaveBeenCalledWith('ISS-NEW');
+  });
+  it('team summary leads with what needs attention and keeps only the core columns', async () => {
+    const state = createBoardSeed(today);
+    const om = state.users.find((u) => u.id === 'om-jolly');
+    const { user } = setup({ state, actor: om, selected: '' });
+    const region = screen.getByRole('region', { name: 'Ringkasan tugas tim' });
+    const attention = within(region).getByLabelText('Perlu perhatian');
+    expect(within(attention).getAllByRole('button')).toHaveLength(4);
+    const headers = within(region).getAllByRole('columnheader').map((h) => h.textContent.replace(' ↓', ''));
+    expect(headers).toEqual(['PIC / Tim', 'Perlu dikerjakan', 'Terlambat', 'Terhambat', 'Progres checklist', 'Update terakhir', 'Issue tanpa action', 'Tugas']);
+    await user.click(within(attention).getByRole('button', { name: /Action terhambat/ }));
+    expect(within(region).getByRole('columnheader', { name: /Terhambat/ }).getAttribute('aria-sort')).toBe('descending');
   });
 });

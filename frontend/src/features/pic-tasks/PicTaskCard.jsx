@@ -85,6 +85,7 @@ export default function PicTaskCard({ task, actor, today, users = [], expanded, 
   const locked = ['review','archive'].includes(task.phase);
   const editable = !locked && canEditAction(issue, action, actor);
   const percent = action.checklist.length ? Math.round(doneChecks / action.checklist.length * 100) : 0;
+  const nextCheck = action.checklist.find((check) => !check.done);
   const submit = (event) => { event.preventDefault(); if (!newCheck.trim()) return; onAddChecklistItem(action.id, newCheck.trim()); setNewCheck(''); };
   return (
     <article id={`task-${action.id}`} aria-label={`Tugas ${action.id}`} className={`overflow-hidden rounded-xl border bg-white ${expanded ? 'border-teal-300' : 'border-slate-200'}`}>
@@ -93,7 +94,8 @@ export default function PicTaskCard({ task, actor, today, users = [], expanded, 
           <span className="mb-2 flex flex-wrap items-center gap-2"><span className="font-mono text-[11px] text-slate-500">{action.id}</span><PriorityBadge issue={issue} /><ActionStatusBadge status={action.status} />{task.overdue && <span className="text-[11px] font-bold text-rose-700">Terlambat</span>}{task.soon && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Tenggat ≤ 2 hari</span>}{task.stale && <span title="Belum ada pembaruan sejak itu" className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">Tidak diupdate {task.staleDays} hari</span>}{action.extension && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">Perpanjangan diajukan</span>}</span>
           <span className="flex items-start justify-between gap-3"><span className="text-sm font-bold leading-snug text-slate-900">{action.title}</span>{expanded ? <ChevronUp size={16} className="shrink-0 text-teal-600" /> : <ChevronDown size={16} className="shrink-0 text-slate-400" />}</span>
           <span className="mt-2 block text-xs text-slate-500">{issue.id} · PIC {task.pic.name} · {issue.location}</span>
-          <span className="mt-0.5 block text-[11px] text-slate-400">Pelaksana issue: {findUser(users, issue.owner)?.name || '—'} · Pemeriksa close: {findUser(users, issue.reviewer)?.name || '—'}</span>
+          {issue.owner !== action.pic && <span className="mt-0.5 block text-[11px] text-slate-400">Lapor ke pelaksana issue: {findUser(users, issue.owner)?.name || '—'}</span>}
+          {!expanded && task.working && nextCheck && <span className="mt-1.5 block truncate text-xs text-slate-700" title={nextCheck.text}><strong className="text-teal-700">Berikutnya:</strong> {nextCheck.text}</span>}
           {task.phase === 'blocked' && action.blocker && <span className="mt-1.5 block truncate text-xs font-medium text-rose-700" title={action.blocker}>Kendala: {action.blocker}</span>}
         </button>
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
@@ -118,7 +120,7 @@ export default function PicTaskCard({ task, actor, today, users = [], expanded, 
         {editable && action.checklist.some((check) => !check.done) && <input aria-label={`Catatan langkah ${action.id}`} value={stepNote} onChange={(event) => setStepNote(event.target.value)} maxLength={300} placeholder="Catatan untuk langkah yang akan dicentang (opsional), misal nomor tiket" className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs" />}
         {editable && <form onSubmit={submit} className="flex min-w-0 gap-2"><input aria-label={`Tambah checklist ${action.id}`} value={newCheck} onChange={(event) => setNewCheck(event.target.value)} placeholder="Tambah langkah kerja..." className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs" /><button type="submit" disabled={!newCheck.trim()} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"><Plus size={14} /> Tambah</button></form>}
         {task.working && action.checklist.length === 0 && <p className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">Belum ada langkah kerja. Tambahkan langkah di atas agar progres bisa dipantau.</p>}
-        {task.working && action.checklist.length > 0 && remainingChecks === 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Checklist lengkap. Klik <strong>Tandai selesai</strong>; penutupan issue tetap memerlukan evaluasi dan verifikasi pemeriksa.</p>}
+        {task.working && action.checklist.length > 0 && remainingChecks === 0 && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">✓ Semua langkah selesai. Klik <strong>Tandai selesai</strong> di bawah. Issue baru bisa close setelah dievaluasi dan diverifikasi pemeriksa.</p>}
         <div className="flex flex-wrap items-start gap-2">
           {editable && task.working && <QuickStatus action={action} remainingChecks={remainingChecks} onQuickStatus={onQuickStatus} />}
           <ExtensionPanel task={task} actor={actor} today={today} editable={editable} onExtendRequest={onExtendRequest} onExtendDecide={onExtendDecide} />

@@ -1,16 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BellRing, ChevronDown, ChevronRight, ClipboardCheck, Search, UserCheck, Users, X } from 'lucide-react';
-import { computeIssuePriority, findUser } from '@/lib/domain/opsEngine';
+import { BellRing, ChevronDown, ChevronRight, ClipboardCheck, Plus, Search, UserCheck, Users, X } from 'lucide-react';
+import { canManageIssue, computeIssuePriority, findUser } from '@/lib/domain/opsEngine';
 import { normalizeIssueQuery } from '@/lib/domain/issueFilters';
 import { NO_ACTION_LATE_DAYS, PIC_TASK_TABS, buildPicTasks, buildTeamRollup, countPicTasks, issuesWithoutAction, matchesPicTaskTab, sortPicTasks, STALE_DAYS } from '@/lib/domain/picTasks';
 import Pagination, { usePagination } from '@/components/ui/Pagination';
 import PicTaskCard from '@/features/pic-tasks/PicTaskCard';
 
 const REMINDER_ROLES = ['Admin', 'OM', 'Analyst', 'SPV', 'TL'];
-const TEAM_COLUMNS = [['work','Perlu dikerjakan'],['soon','Segera'],['overdue','Terlambat'],['blocked','Terhambat'],['remaining','Checklist sisa'],['progress','Progres'],['idle','Update terakhir'],['noAction','Issue tanpa action']];
+// Kolom inti saja: yang menunjukkan siapa perlu dibantu. Rincian lain ada di halaman tugas tiap PIC.
+const TEAM_COLUMNS = [['work','Perlu dikerjakan'],['overdue','Terlambat'],['blocked','Terhambat'],['progress','Progres checklist'],['idle','Update terakhir'],['noAction','Issue tanpa action']];
 const PREF_KEY = 'momentum:pic-view';
+// Kelas ditulis utuh supaya Tailwind ikut membuatnya.
+const TONES = {
+  rose: { box: 'border-rose-200 bg-rose-50', text: 'text-rose-700' },
+  orange: { box: 'border-orange-200 bg-orange-50', text: 'text-orange-700' },
+  amber: { box: 'border-amber-200 bg-amber-50', text: 'text-amber-700' },
+};
 
-export default function PicChecklistView({ state, actor, today, selectedPicId, onSelectPic, onOpenIssue, onEditAction, onToggleChecklist, onAddChecklistItem, onQuickStatus, onExtendRequest, onExtendDecide, onJumpAiReminder, focusRequest, onFocusConsumed }) {
+export default function PicChecklistView({ state, actor, today, selectedPicId, onSelectPic, onOpenIssue, onEditAction, onToggleChecklist, onAddChecklistItem, onQuickStatus, onExtendRequest, onExtendDecide, onJumpAiReminder, onNewAction, focusRequest, onFocusConsumed }) {
   const tasks = useMemo(() => buildPicTasks(state,today), [state,today]);
   // Access follows the reporting line (see picAccess): managers and area monitors get the team summary and may open
   // the tasks of people below them; everyone else works only on "Tugas Saya".
@@ -90,7 +97,7 @@ export default function PicChecklistView({ state, actor, today, selectedPicId, o
   return (
     <div className="space-y-4">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div><p className="text-xs font-bold uppercase tracking-wider text-teal-700">Workspace Harian</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Monitoring Progres &amp; Checklist per PIC</h1><p className="mt-2 text-sm text-slate-500">Pilih PIC, kerjakan tugas aktif, lalu perbarui checklist dan kendalanya.</p></div>
+        <div><h1 className="text-2xl font-bold text-slate-900">Monitoring Progres &amp; Checklist per PIC</h1><p className="mt-1 text-sm text-slate-500">{view === 'team' ? 'Lihat siapa yang terlambat, terhambat, atau belum update, lalu buka tugasnya.' : 'Centang langkah yang sudah dikerjakan dan laporkan kendala bila ada.'}</p></div>
         {access.canSeeTeam && <div role="group" aria-label="Tampilan checklist" className="relative inline-grid h-11 shrink-0 grid-cols-2 self-start rounded-xl bg-slate-100 p-1 text-xs font-semibold">
           <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm ring-1 ring-slate-200 transition-transform duration-300 ease-out motion-reduce:transition-none ${view === 'team' ? 'translate-x-full' : ''}`} />
           <button type="button" onClick={() => (view === 'team' ? setView('tasks') : selectPic(actor.id))} aria-pressed={view === 'tasks'} className={`relative z-10 inline-flex min-w-36 items-center justify-center gap-2 rounded-lg px-4 transition-colors duration-300 ${view === 'tasks' ? 'text-teal-800' : 'text-slate-500 hover:text-slate-800'}`}><UserCheck size={15} /> {picId === actor.id ? 'Tugas Saya' : `Tugas ${pic.name.split(' ')[0]}`}</button>
@@ -106,8 +113,16 @@ export default function PicChecklistView({ state, actor, today, selectedPicId, o
       )}
       {view === 'team' && access.canSeeTeam ? (
         <section aria-label="Ringkasan tugas tim" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Ringkasan tanggung jawab tim</h2><p className="mt-1 text-xs text-slate-500">{access.root ? `Per bawahan langsung ${access.root.id === actor.id ? 'Anda' : access.root.name}; angka satu baris mencakup seluruh timnya. Buka ▸ untuk rincian per orang.` : 'Beban action per PIC.'}</p></div><input type="search" aria-label="Cari PIC tim" value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} placeholder="Cari nama PIC atau lokasi..." className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs sm:w-64" /></div>
-          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-slate-200 text-slate-500"><th className="px-3 py-3">PIC / Tim</th>{TEAM_COLUMNS.map(([key,label])=><th key={key} aria-sort={teamSort===key?'descending':'none'} className="px-3 py-3"><button type="button" onClick={()=>setTeamSort(key)} className={`font-semibold hover:text-slate-900 ${teamSort===key?'text-teal-700':''}`}>{label}{teamSort===key?' ↓':''}</button></th>)}<th className="px-3 py-3">Diajukan close</th><th className="px-3 py-3">Tugas</th></tr></thead>
+          <div aria-label="Perlu perhatian" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[['overdue','Action terlambat',teamTotal.overdue,'rose'],['blocked','Action terhambat',teamTotal.blocked,'orange'],['idle',`Tidak diupdate ≥ ${STALE_DAYS} hari`,teamTotal.stale,'amber'],['noAction','Issue tanpa action',teamTotal.noAction,'amber']].map(([key,label,value,tone]) => (
+              <button key={key} type="button" onClick={() => setTeamSort(key)} aria-pressed={teamSort === key} className={`rounded-xl border p-3 text-left transition ${value ? TONES[tone].box : 'border-slate-200 bg-white'} ${teamSort === key ? 'ring-2 ring-teal-500/30' : ''}`}>
+                <span className={`block text-2xl font-extrabold ${value ? TONES[tone].text : 'text-slate-400'}`}>{value}</span>
+                <span className="block text-[11px] font-semibold text-slate-600">{label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Ringkasan tanggung jawab tim</h2><p className="mt-1 text-xs text-slate-500">{access.root ? `Satu baris = satu tim di bawah ${access.root.id === actor.id ? 'Anda' : access.root.name}. Klik ▸ untuk rincian per orang, klik judul kolom untuk mengurutkan.` : 'Beban action per PIC.'}</p></div><input type="search" aria-label="Cari PIC tim" value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} placeholder="Cari nama PIC atau lokasi..." className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs sm:w-64" /></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-slate-200 text-slate-500"><th className="px-3 py-3">PIC / Tim</th>{TEAM_COLUMNS.map(([key,label])=><th key={key} aria-sort={teamSort===key?'descending':'none'} className="px-3 py-3"><button type="button" onClick={()=>setTeamSort(key)} className={`font-semibold hover:text-slate-900 ${teamSort===key?'text-teal-700':''}`}>{label}{teamSort===key?' ↓':''}</button></th>)}<th className="px-3 py-3"><span className="sr-only">Tugas</span></th></tr></thead>
             {teamPagination.rows.map((row) => {
               const hasTeam = row.members.length > 1;
               const open = hasTeam && (openRows.has(row.user.id) || teamTerms.length > 0);
@@ -129,9 +144,9 @@ export default function PicChecklistView({ state, actor, today, selectedPicId, o
                 </tbody>
               );
             })}
-            {team.length>0&&<tfoot><tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900"><td className="px-3 py-3">Total (tiap orang dihitung sekali)</td><td className="px-3 py-3">{teamTotal.work}</td><td className="px-3 py-3">{teamTotal.soon}</td><td className="px-3 py-3">{teamTotal.overdue}</td><td className="px-3 py-3">{teamTotal.blocked}</td><td className="px-3 py-3">{teamTotal.remaining}</td><td className="px-3 py-3">{teamTotal.progress}%</td><td className="px-3 py-3" /><td className={`px-3 py-3 ${teamTotal.noActionLate?'text-rose-700':''}`}>{teamTotal.noAction}</td><td className="px-3 py-3">{teamTotal.review}</td><td className="px-3 py-3" /></tr></tfoot>}</table></div>
+            {team.length>0&&<tfoot><tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900"><td className="px-3 py-3">Total</td><td className="px-3 py-3">{teamTotal.work}</td><td className="px-3 py-3">{teamTotal.overdue}</td><td className="px-3 py-3">{teamTotal.blocked}</td><td className="px-3 py-3">{teamTotal.progress}%</td><td className="px-3 py-3" /><td className={`px-3 py-3 ${teamTotal.noActionLate?'text-rose-700':''}`}>{teamTotal.noAction}</td><td className="px-3 py-3" /></tr></tfoot>}</table></div>
           {!team.length && <p className="py-8 text-center text-sm text-slate-500">{teamSearch ? 'Tidak ada PIC sesuai pencarian.' : 'Belum ada anggota tim di bawah Anda.'}</p>}
-          <p className="mt-3 text-[11px] text-slate-500">Terlambat dan Terhambat adalah penanda pada tugas yang perlu dikerjakan; satu tugas dapat memiliki keduanya. "Issue tanpa action" merah jika sudah lebih dari {NO_ACTION_LATE_DAYS} hari sejak ditugaskan. PIC yang melapor ke dua Koordinator muncul di kedua tim.</p>
+          <p className="mt-3 text-[11px] text-slate-500">Merah = perlu ditindaklanjuti (issue tanpa action merah bila lebih dari {NO_ACTION_LATE_DAYS} hari). Total menghitung tiap orang sekali.</p>
           <Pagination {...teamPagination} itemLabel="tim/PIC" ariaLabel="Halaman ringkasan PIC" />
         </section>
       ) : (
@@ -149,8 +164,13 @@ export default function PicChecklistView({ state, actor, today, selectedPicId, o
           {unplanned.length > 0 && (
             <section aria-label="Issue belum ada action" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
               <p className="font-bold">{picId === actor.id ? 'Issue yang ditugaskan ke Anda belum punya action' : `Issue ${pic.name} belum punya action`} ({unplanned.length})</p>
-              <p className="mt-0.5 text-amber-900/80">Buka issue lalu tambahkan action improvement beserta PIC dan checklist agar pekerjaan bisa dipantau.</p>
-              <ul className="mt-2 flex flex-wrap gap-2">{unplanned.map(({ issue, age, late }) => <li key={issue.id}><button type="button" onClick={() => onOpenIssue(issue.id)} className={`rounded-md border bg-white px-2 py-1 font-semibold hover:bg-amber-100 ${late ? 'border-rose-300 text-rose-800' : 'border-amber-300 text-amber-900'}`}>{issue.id} · {issue.title.length > 40 ? `${issue.title.slice(0, 40)}…` : issue.title}{age !== null ? ` · ${age} hari` : ''}</button></li>)}</ul>
+              <p className="mt-0.5 text-amber-900/80">Buat action beserta checklist-nya agar pekerjaan bisa dipantau.</p>
+              <ul className="mt-2 space-y-1.5">{unplanned.map(({ issue, age, late }) => (
+                <li key={issue.id} className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => onOpenIssue(issue.id)} className={`rounded-md border bg-white px-2 py-1 font-semibold hover:bg-amber-100 ${late ? 'border-rose-300 text-rose-800' : 'border-amber-300 text-amber-900'}`}>{issue.id} · {issue.title.length > 48 ? `${issue.title.slice(0, 48)}…` : issue.title}{age !== null ? ` · ${age} hari` : ''}</button>
+                  {onNewAction && canManageIssue(issue, actor) && <button type="button" onClick={() => onNewAction(issue.id)} aria-label={`Buat action untuk ${issue.id}`} className="inline-flex items-center gap-1 rounded-md bg-teal-600 px-2 py-1 font-semibold text-white hover:bg-teal-700"><Plus size={12} /> Buat action</button>}
+                </li>
+              ))}</ul>
             </section>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" aria-label="Hasil tugas PIC" className="text-xs text-slate-500">{visible.length} action sesuai tab dan pencarian</p>{(search||prio||sort!=='attention'||tab!=='work')&&<button type="button" onClick={reset} className="text-xs font-semibold text-teal-700 hover:underline">Reset daftar tugas</button>}</div>
@@ -167,14 +187,11 @@ function CountCells({ c }) {
   return (
     <>
       <td className="px-3 py-3 font-semibold text-slate-700">{c.work}</td>
-      <td className={`px-3 py-3 font-semibold ${c.soon?'text-amber-700':'text-slate-700'}`}>{c.soon}</td>
-      <td className={`px-3 py-3 font-semibold ${c.overdue?'text-rose-700':'text-slate-700'}`}>{c.overdue}</td>
-      <td className={`px-3 py-3 font-semibold ${c.blocked?'text-orange-700':'text-slate-700'}`}>{c.blocked}</td>
-      <td className="px-3 py-3 font-semibold text-slate-700">{c.remaining}</td>
-      <td className="px-3 py-3 font-semibold text-slate-700">{c.progress}%</td>
+      <td className={`px-3 py-3 font-semibold ${c.overdue?'text-rose-700':'text-slate-400'}`}>{c.overdue}</td>
+      <td className={`px-3 py-3 font-semibold ${c.blocked?'text-orange-700':'text-slate-400'}`}>{c.blocked}</td>
+      <td className="px-3 py-3"><div className="flex items-center gap-2"><div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${c.progress}%` }} /></div><span className="font-semibold text-slate-700">{c.progress}%</span></div></td>
       <td className={`px-3 py-3 font-semibold ${c.idleDays!==null&&c.idleDays>=STALE_DAYS?'text-rose-700':'text-slate-700'}`}>{c.idleDays===null?'—':c.idleDays===0?'Hari ini':`${c.idleDays} hari lalu`}</td>
-      <td className={`px-3 py-3 font-semibold ${c.noActionLate?'text-rose-700':c.noAction?'text-amber-700':'text-slate-700'}`} title={c.noActionLate ? `${c.noActionLate} issue lebih dari ${NO_ACTION_LATE_DAYS} hari tanpa action` : undefined}>{c.noAction}</td>
-      <td className="px-3 py-3 font-semibold text-slate-700">{c.review}</td>
+      <td className={`px-3 py-3 font-semibold ${c.noActionLate?'text-rose-700':c.noAction?'text-amber-700':'text-slate-400'}`} title={c.noActionLate ? `${c.noActionLate} issue lebih dari ${NO_ACTION_LATE_DAYS} hari tanpa action` : undefined}>{c.noAction}</td>
     </>
   );
 }

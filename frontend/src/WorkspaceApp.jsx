@@ -670,6 +670,7 @@ export default function WorkspaceApp({ initialWorkspace = null, currentUser = nu
               focusRequest={picFocus}
               onFocusConsumed={() => setPicFocus(null)}
               onJumpAiReminder={remindPic}
+              onNewAction={(issueId) => setModalState({ type: 'action', issueId })}
             />
           )}
 

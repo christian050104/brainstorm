@@ -58,6 +58,7 @@ export function summarizePicWorkload(tasks) {
     remaining: working.reduce((sum, task) => sum + task.remainingChecks, 0),
     progress: checks ? Math.round(done / checks * 100) : 0,
     idleDays: idle.length ? Math.max(...idle) : null,
+    stale: working.filter((task) => task.stale).length,
   };
 }
 
