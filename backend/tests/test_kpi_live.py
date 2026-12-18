@@ -149,3 +149,22 @@ def test_prev_cutoff_same_date_last_period():
     # Periode sudah tutup -> periode lalu penuh; belum ada bayar -> tidak ada pembanding.
     assert prev_cutoff(d(2026, 11, 6), d(2026, 12, 5), d(2026, 10, 6), d(2026, 11, 5), d(2026, 12, 5), d(2026, 12, 18)) == d(2026, 11, 5)
     assert prev_cutoff(d(2026, 12, 6), d(2027, 1, 5), d(2026, 11, 6), d(2026, 12, 5), None, d(2026, 12, 8)) is None
+
+
+def test_compute_snapshots_target_and_prev():
+    from backend.app.services.kpi_sources import SOURCES, compute_snapshots
+
+    rows = [
+        {"region": "R1", "branch": "A", "wo": 100, "paid": 10, "unpaid": 90, "contacted": 30,
+         "prev_wo": 100, "prev_paid": 12, "target_ssl": 30},
+        {"region": "R1", "branch": "B", "wo": 300, "paid": 30, "unpaid": 270, "contacted": 90,
+         "prev_wo": 200, "prev_paid": 10},  # tanpa target branch
+    ]
+    snaps = {(s["kpi_key"], s["scope"]): s for s in compute_snapshots(SOURCES["pranpc"], rows)}
+    a = snaps[("pranpc.rr", "branch:A")]
+    assert (a["value"], a["prev_value"], a["target_value"]) == (10.0, 12.0, 30.0)
+    assert snaps[("pranpc.rr", "branch:B")]["target_value"] is None
+    # Area: Target SSL dibagi seluruh Total SND (KAMUS PraNPC), prev = 22 / 300.
+    area = snaps[("pranpc.rr", "area")]
+    assert (area["value"], area["prev_value"], area["target_value"]) == (10.0, 7.33, 7.5)
+    assert snaps[("pranpc.contacted", "area")]["target_value"] is None

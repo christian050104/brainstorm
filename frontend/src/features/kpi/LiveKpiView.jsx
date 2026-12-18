@@ -44,6 +44,8 @@ function Sparkline({ points, direction }) {
   );
 }
 
+const isFiniteNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+
 export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
   const { kpi, error, pulling, pullNow } = kpiFeed;
   const [scope, setScope] = useState('area');
@@ -92,9 +94,15 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
     ? scopeOptions(kpi, selected.key)
         .filter((s) => s !== 'area')
         .map((s) => ({ scope: s, ...kpiValue(kpi, selected.key, s) }))
-        .sort((a, b) => (selected.direction === 'down' ? (b.value ?? 0) - (a.value ?? 0) : (a.value ?? 0) - (b.value ?? 0)))
+        .map((r) => ({ ...r, gap: isFiniteNum(r.targetValue) && isFiniteNum(r.value) ? Number(r.value) - Number(r.targetValue) : null }))
+        // Ada target: urut selisih terhadap target (paling jauh di atas). Tanpa target: urut nilai.
+        .sort((a, b) => {
+          const key = (r) => (r.gap !== null ? r.gap : Number(r.value ?? 0));
+          return selected.direction === 'down' ? key(b) - key(a) : key(a) - key(b);
+        })
     : [];
-  const maxBreakdown = Math.max(1, ...breakdown.map((r) => Number(r.value) || 0));
+  const maxBreakdown = Math.max(1, ...breakdown.map((r) => Math.max(Number(r.value) || 0, Number(r.targetValue) || 0)));
+  const hasTarget = breakdown.some((r) => isFiniteNum(r.targetValue));
 
   return (
     <div className="space-y-5">
@@ -223,6 +231,16 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
                           </span>
                         </div>
                       )}
+                      {v && isFiniteNum(v.targetValue) && (
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          target {formatKpiNumber(v.targetValue, k.unit)} ·{' '}
+                          {(k.direction === 'down' ? v.value <= v.targetValue : v.value >= v.targetValue) ? (
+                            <span className="font-bold text-emerald-700">tercapai</span>
+                          ) : (
+                            <span className="font-bold text-rose-700">kurang {formatPp(Math.abs(v.value - v.targetValue)).slice(1)}</span>
+                          )}
+                        </div>
+                      )}
                       {trend && trend.delta !== 0 && (
                         <div className={`mt-0.5 text-[11px] font-bold ${trend.good ? 'text-emerald-700' : 'text-rose-700'}`}>
                           {trend.delta > 0 ? '▲' : '▼'} {Math.abs(trend.delta).toLocaleString('id-ID')} sejak penarikan sebelumnya
@@ -246,7 +264,8 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
       {selected && (
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <h3 className="text-sm font-extrabold text-slate-900">
-            {selected.label} per region & branch <span className="font-normal text-slate-500">· terburuk di atas</span>
+            {selected.label} per region & branch{' '}
+            <span className="font-normal text-slate-500">· {hasTarget ? 'paling jauh dari target di atas, garis hitam = target' : 'terburuk di atas'}</span>
           </h3>
           <p className="mt-0.5 text-[11px] text-slate-500">{selected.description}</p>
           <div className="mt-3 max-h-[420px] overflow-y-auto">
@@ -256,14 +275,35 @@ export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
                   <tr key={r.scope} className="border-t border-slate-100">
                     <td className="py-1.5 pr-3 whitespace-nowrap font-semibold text-slate-700">{scopeLabel(r.scope)}</td>
                     <td className="w-full py-1.5 pr-3">
-                      <div className="h-2 rounded-full bg-slate-100">
+                      <div className="relative h-2 rounded-full bg-slate-100">
                         <div
-                          className="h-2 rounded-full bg-teal-500"
+                          className={`h-2 rounded-full ${r.gap !== null && (selected.direction === 'down' ? r.gap > 0 : r.gap < 0) ? 'bg-rose-400' : 'bg-teal-500'}`}
                           style={{ width: `${Math.max(2, ((Number(r.value) || 0) / maxBreakdown) * 100)}%` }}
                         />
+                        {isFiniteNum(r.targetValue) && (
+                          <div
+                            className="absolute -top-1 h-4 w-0.5 bg-slate-800"
+                            style={{ left: `${(Number(r.targetValue) / maxBreakdown) * 100}%` }}
+                            title={`Target ${formatKpiNumber(r.targetValue, selected.unit)}`}
+                          />
+                        )}
                       </div>
                     </td>
                     <td className="py-1.5 text-right whitespace-nowrap font-bold text-slate-900">{formatKpiNumber(r.value, selected.unit)}</td>
+                    {hasTarget && (
+                      <td className="py-1.5 pl-3 text-right whitespace-nowrap text-slate-500">
+                        {isFiniteNum(r.targetValue) ? (
+                          <>
+                            target {formatKpiNumber(r.targetValue, selected.unit)}{' '}
+                            <span className={`font-bold ${(selected.direction === 'down' ? r.gap <= 0 : r.gap >= 0) ? 'text-emerald-700' : 'text-rose-700'}`}>
+                              ({formatPp(r.gap)})
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

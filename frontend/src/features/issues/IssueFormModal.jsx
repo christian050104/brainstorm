@@ -352,6 +352,9 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
                 unit: linked.unit,
                 direction: linked.direction,
                 baseline: live && Number.isFinite(live.value) ? live.value : f.baseline,
+                // Target resmi sistem (mis. Target RR branch PraNPC, 30% Mobile) hanya mengisi target yang masih kosong.
+                target:
+                  String(f.target ?? '').trim() === '' && live && Number.isFinite(live.targetValue) ? live.targetValue : f.target,
               }));
             };
             return (
@@ -402,13 +405,18 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
                       <>
                         <span className="text-[11px] text-slate-600">
                           Nilai sekarang: <strong>{live ? formatKpiNumber(live.value, linked.unit) : 'belum ada data'}</strong>
+                          {live && Number.isFinite(live.targetValue) && (
+                            <> · target resmi <strong>{formatKpiNumber(live.targetValue, linked.unit)}</strong></>
+                          )}
                         </span>
                         <button
                           type="button"
                           onClick={fillFromSystem}
                           className="mt-1 rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
                         >
-                          Isi indikator &amp; baseline dari sistem
+                          {live && Number.isFinite(live.targetValue)
+                            ? 'Isi indikator, baseline & target dari sistem'
+                            : 'Isi indikator & baseline dari sistem'}
                         </button>
                       </>
                     )}

@@ -56,6 +56,10 @@ class Kpi:
     # Pembanding "bulan lalu, tanggal sama": kolom hasil Source.prev_query (opsional).
     prev_numerator: str | None = None
     prev_denominator: str | None = None
+    # Target resmi: rasio kolom (mis. target_ssl / wo) atau angka tetap (mis. 30%). Opsional.
+    target_numerator: str | None = None
+    target_denominator: str | None = None
+    target_fixed: float | None = None
 
 
 @dataclass(frozen=True)
@@ -70,16 +74,23 @@ class Source:
     format_period: Callable[[Any], str]
     # Query periode sebelumnya s/d tanggal setara -> baris (region, branch, prev_*). Opsional.
     prev_query: Callable[[dict[str, Any]], tuple[str, tuple] | None] | None = None
+    # Query target per BRANCH (kolom branch + kolom target). Digabung ke baris lewat nama branch.
+    target_query: Callable[[dict[str, Any]], tuple[str, tuple]] | None = None
 
 
 KPIS: list[Kpi] = [
     Kpi("pranpc.rr", "pranpc", "% Paid PraNPC (RR)", "%", "up", "rate", "paid", "wo",
         "SND berstatus bayar PAID dibagi seluruh SND serah periode aktif (siklus tgl 6 s/d 5).",
-        prev_numerator="prev_paid", prev_denominator="prev_wo"),
+        prev_numerator="prev_paid", prev_denominator="prev_wo",
+        target_numerator="target_ssl", target_denominator="wo"),
     Kpi("pranpc.contacted", "pranpc", "% Contacted PraNPC", "%", "up", "rate", "contacted", "wo",
         "SND dengan Status_Caring = Contacted dibagi seluruh SND serah."),
     Kpi("pranpc.unpaid", "pranpc", "SND belum bayar (PraNPC)", "SND", "down", "sum", "unpaid", None,
         "Jumlah SND serah yang belum berstatus PAID."),
+    Kpi("mobile.rr", "mobile", "%RR Mobile (rupiah)", "%", "up", "rate", "diakui", "osb",
+        "Paid Amount (dibayar_diakui: cicilan ikut, dibatasi setinggi tagihan, nol bila kena adjustment) "
+        "dibagi Outstanding (osbalance). Target 30% dari Outstanding, sama dengan dashboard mobile.",
+        prev_numerator="prev_diakui", prev_denominator="prev_osb", target_fixed=30.0),
     Kpi("mobile.paid", "mobile", "% Paid Collection Mobile", "%", "up", "rate", "paid", "total",
         "Pelanggan is_paid = 1 dibagi seluruh pelanggan serah mobile periode aktif (Paid Rate, cacah MSISDN).",
         prev_numerator="prev_paid", prev_denominator="prev_total"),
@@ -136,7 +147,9 @@ def _mobile_query(ctx: dict[str, Any]) -> tuple[str, tuple]:
           COUNT(*) AS total,
           SUM(COALESCE(is_paid, 0) = 1) AS paid,
           SUM(COALESCE(is_contacted, 0) = 1) AS contacted,
-          SUM(COALESCE(visit, 0) = 1) AS visited
+          SUM(COALESCE(visit, 0) = 1) AS visited,
+          SUM(COALESCE(dibayar_diakui, 0)) AS diakui,
+          SUM(COALESCE(osbalance, 0)) AS osb
         FROM coll_mobile_fact
         WHERE periode = %s
         GROUP BY 1, 2
@@ -241,6 +254,15 @@ def _pranpc_prev_query(ctx: dict[str, Any]) -> tuple[str, tuple] | None:
     )
 
 
+def _pranpc_target_query(ctx: dict[str, Any]) -> tuple[str, tuple]:
+    first = _to_date(ctx["period"]).replace(day=1)
+    return (
+        """SELECT UPPER(TRIM(`BRANCH`)) AS branch, SUM(`Target_SSL`) AS target_ssl
+           FROM target_pranpc_branch WHERE `Periode` = %s GROUP BY 1""",
+        (first.isoformat(),),
+    )
+
+
 def _mobile_prev_query(ctx: dict[str, Any]) -> tuple[str, tuple] | None:
     first = _to_date(ctx["period"]).replace(day=1)
     cur_end = _shift_month(first, 1) - dt.timedelta(days=1)
@@ -256,12 +278,14 @@ def _mobile_prev_query(ctx: dict[str, Any]) -> tuple[str, tuple] | None:
           COALESCE(NULLIF(TRIM(regional), ''), '(tanpa region)') AS region,
           COALESCE(NULLIF(TRIM(branch_final), ''), '(tanpa branch)') AS branch,
           COUNT(*) AS prev_total,
-          SUM(COALESCE(is_paid, 0) = 1 AND tgl_bayar <= %s) AS prev_paid
+          SUM(COALESCE(is_paid, 0) = 1 AND tgl_bayar <= %s) AS prev_paid,
+          SUM(CASE WHEN tgl_bayar <= %s THEN COALESCE(dibayar_diakui, 0) ELSE 0 END) AS prev_diakui,
+          SUM(COALESCE(osbalance, 0)) AS prev_osb
         FROM coll_mobile_fact
         WHERE periode = %s
         GROUP BY 1, 2
         """,
-        (cutoff.isoformat(), prev_first.isoformat()),
+        (cutoff.isoformat(), cutoff.isoformat(), prev_first.isoformat()),
     )
 
 
@@ -283,6 +307,7 @@ SOURCES: dict[str, Source] = {
         freshness_sql="SELECT MAX(`Tgl Bayar`) FROM db_collection WHERE `Periode` = %s",
         format_period=lambda p: str(p)[:7],
         prev_query=_pranpc_prev_query,
+        target_query=_pranpc_target_query,
     ),
     "mobile": Source(
         id="mobile",
@@ -401,6 +426,13 @@ def fetch_source(source: Source, today: dt.date | None = None) -> dict[str, Any]
             if prev:
                 cur.execute(*prev)
                 rows = _merge_rows(rows, [dict(r) for r in cur.fetchall()])
+            if source.target_query:
+                cur.execute(*source.target_query(ctx))
+                targets = {str(r["branch"]).strip().upper(): r for r in cur.fetchall()}
+                for row in rows:
+                    t = targets.get(str(row["branch"]).strip().upper())
+                    if t:
+                        row.update({k: v for k, v in t.items() if k != "branch"})
     finally:
         conn.close()
     return {
@@ -454,8 +486,13 @@ def compute_snapshots(source: Source, rows: list[dict[str, Any]]) -> list[dict[s
                 prev_den = acc.get(kpi.prev_denominator, 0.0)
                 if prev_den:
                     prev_value = round(acc.get(kpi.prev_numerator, 0.0) / prev_den * 100, 2)
+            target_value = kpi.target_fixed
+            if kpi.target_numerator and kpi.target_denominator:
+                t_den = acc.get(kpi.target_denominator, 0.0)
+                t_num = acc.get(kpi.target_numerator, 0.0)
+                target_value = round(t_num / t_den * 100, 2) if t_den and t_num else None
             out.append({"kpi_key": kpi.key, "scope": scope, "value": value, "numerator": num,
-                        "denominator": den, "prev_value": prev_value})
+                        "denominator": den, "prev_value": prev_value, "target_value": target_value})
     return out
 
 
@@ -498,7 +535,7 @@ def pull_now(trigger: str = "manual", triggered_by: str | None = None, settings:
                 result["kpiValues"] = len(computed)
                 snapshots += [
                     (run_id, started, s["kpi_key"], s["scope"], result["period"], s["value"], s["numerator"],
-                     s["denominator"], s.get("prev_value"))
+                     s["denominator"], s.get("prev_value"), s.get("target_value"))
                     for s in computed
                 ]
             detail[source.id] = result
@@ -511,8 +548,9 @@ def pull_now(trigger: str = "manual", triggered_by: str | None = None, settings:
                 if snapshots:
                     cur.executemany(
                         """INSERT INTO kpi_snapshots
-                           (run_id, pulled_at, kpi_key, scope, period, value, numerator, denominator, prev_value)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                           (run_id, pulled_at, kpi_key, scope, period, value, numerator, denominator,
+                            prev_value, target_value)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                         snapshots,
                     )
                 cur.execute(
@@ -577,7 +615,7 @@ def kpi_overview(actor: dict[str, Any], settings: DbSettings | None = None) -> d
             last_good = cur.fetchone()
             # Nilai terbaru per KPI: dari penarikan terakhir yang berhasil untuk sumber KPI itu.
             cur.execute(
-                """SELECT s.kpi_key, s.scope, s.period, s.value, s.numerator, s.denominator, s.prev_value, s.pulled_at
+                """SELECT s.kpi_key, s.scope, s.period, s.value, s.numerator, s.denominator, s.prev_value, s.target_value, s.pulled_at
                    FROM kpi_snapshots s
                    JOIN (SELECT kpi_key, MAX(run_id) AS run_id FROM kpi_snapshots GROUP BY kpi_key) m
                      ON m.kpi_key = s.kpi_key AND m.run_id = s.run_id"""
@@ -600,6 +638,7 @@ def kpi_overview(actor: dict[str, Any], settings: DbSettings | None = None) -> d
             "numerator": r["numerator"],
             "denominator": r["denominator"],
             "prevValue": r["prev_value"],
+            "targetValue": r["target_value"],
             "period": r["period"],
             "pulledAt": _iso(r["pulled_at"]),
         }
