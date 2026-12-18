@@ -242,3 +242,24 @@
 @keyframes laju-blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 .laju-eyes { transform-box: fill-box; transform-origin: center; animation: laju-blink 5s infinite; }
 @media (prefers-reduced-motion: reduce) { .laju-pop, .laju-ring, .laju-eyes { animation: none; } }
+
+/* Bagan struktur tim: garis penghubung atas-bawah (tingkat 1–2) dan cabang menurun (tingkat 3+). */
+.org-tree ul { position: relative; display: flex; justify-content: center; padding-top: 22px; margin: 0; }
+.org-tree > ul { padding-top: 0; }
+.org-tree li { position: relative; list-style: none; padding: 22px 10px 0; display: flex; flex-direction: column; align-items: center; }
+.org-tree > ul > li { padding-top: 0; }
+.org-tree li::before, .org-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 22px; border-top: 2px solid #cbd5e1; }
+.org-tree li::after { right: auto; left: 50%; border-left: 2px solid #cbd5e1; }
+.org-tree li:only-child::before, .org-tree li:only-child::after { display: none; }
+.org-tree li:only-child { padding-top: 0; }
+.org-tree li:first-child::before, .org-tree li:last-child::after { border: 0 none; }
+.org-tree li:last-child::before { border-right: 2px solid #cbd5e1; border-radius: 0 8px 0 0; }
+.org-tree li:first-child::after { border-radius: 8px 0 0 0; }
+.org-tree ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid #cbd5e1; }
+.org-branch { position: relative; margin-top: 10px; margin-left: 14px; padding-left: 16px; border-left: 2px solid #cbd5e1; align-self: stretch; }
+.org-branch::before { content: ''; position: absolute; top: -10px; left: -2px; height: 10px; border-left: 2px solid #cbd5e1; }
+.org-branch > * { position: relative; }
+.org-branch > * + * { margin-top: 8px; }
+.org-branch > *::before { content: ''; position: absolute; top: 20px; left: -16px; width: 14px; border-top: 2px solid #cbd5e1; }
+.org-branch > *:last-child::after { content: ''; position: absolute; top: 22px; bottom: 0; left: -18px; border-left: 4px solid white; }
+@media print { .org-tree li::before, .org-tree li::after, .org-tree ul ul::before, .org-branch, .org-branch > *::before { border-color: #94a3b8 !important; } }

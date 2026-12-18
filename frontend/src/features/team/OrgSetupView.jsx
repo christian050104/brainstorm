@@ -3,71 +3,57 @@ import { Network, Shield } from 'lucide-react';
 import { computePicSummary, directReports, managerIdsOf } from '@/lib/domain/opsEngine';
 import AccessPanel from '@/features/team/AccessPanel';
 
-function OrgNode({ person, summary, isActiveActor, onSelectPicChecklist, accent = 'slate' }) {
+// Warna kartu mengikuti peran supaya level jabatan terbaca sekilas.
+const ROLE_TONE = {
+  OM: { card: 'border-slate-800 bg-slate-900 text-white', avatar: 'bg-teal-500 text-white', sub: 'text-slate-300', link: 'text-teal-300' },
+  Management: { card: 'border-slate-800 bg-slate-900 text-white', avatar: 'bg-teal-500 text-white', sub: 'text-slate-300', link: 'text-teal-300' },
+  SPV: { card: 'border-teal-300 bg-teal-50 text-slate-900', avatar: 'bg-teal-600 text-white', sub: 'text-slate-600', link: 'text-teal-700' },
+  TL: { card: 'border-sky-200 bg-white text-slate-900', avatar: 'bg-sky-600 text-white', sub: 'text-slate-500', link: 'text-teal-700' },
+  Support: { card: 'border-amber-200 bg-amber-50/60 text-slate-900', avatar: 'bg-amber-500 text-white', sub: 'text-slate-500', link: 'text-teal-700' },
+  staff: { card: 'border-violet-200 bg-violet-50/70 text-slate-900', avatar: 'bg-violet-600 text-white', sub: 'text-slate-600', link: 'text-teal-700' },
+};
+const toneOf = (role) => ROLE_TONE[role] || ROLE_TONE.staff;
+const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+function OrgNode({ person, summary, isActiveActor, onSelectPicChecklist, shared = '', width = 'w-52' }) {
   if (!person) return null;
-
-  const accentStyles = {
-    dark: 'border-slate-700 bg-slate-900 text-white hover:border-teal-400',
-    violet: 'border-violet-300 bg-violet-50/80 text-slate-900 hover:border-violet-500',
-    teal: 'border-teal-300 bg-teal-50/70 text-slate-900 hover:border-teal-500',
-    amber: 'border-amber-300 bg-amber-50/70 text-slate-900 hover:border-amber-500',
-    slate: 'border-slate-200 bg-white text-slate-900 hover:border-teal-400',
-  }[accent];
-
-  const openChecks = summary?.openChecks || 0;
-  const activeActions = summary?.activeActionsCount || 0;
-
+  const tone = toneOf(person.role);
+  const actions = summary?.activeActionsCount || 0;
+  const checks = summary?.openChecks || 0;
+  const late = summary?.overdueCount || 0;
   return (
     <div
-      className={`rounded-xl border p-3 shadow-2xs transition relative ${accentStyles} ${
-        isActiveActor ? 'ring-2 ring-teal-500' : ''
-      }`}
+      className={`${width} rounded-xl border p-2.5 text-left shadow-sm ${tone.card} ${shared ? 'border-dashed' : ''} ${isActiveActor ? 'ring-2 ring-teal-500 ring-offset-1' : ''}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-xs font-extrabold leading-snug">{person.name}</div>
-          <div
-            className={`text-[11px] leading-snug mt-0.5 ${
-              accent === 'dark' ? 'text-slate-300' : 'text-slate-600'
-            }`}
-          >
-            {person.title || person.role}
-            {person.username && (
-              <span className="ml-1.5 font-mono text-[10px] opacity-75">@{person.username}</span>
-            )}
+      <div className="flex items-start gap-2">
+        <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${tone.avatar}`}>{initials(person.name)}</span>
+        <div className="min-w-0">
+          <div className="truncate text-xs font-extrabold leading-snug" title={person.name}>
+            {person.name}
+            {isActiveActor && <span className="ml-1 rounded bg-teal-500 px-1 text-[9px] font-bold uppercase text-white">Anda</span>}
           </div>
+          <div className={`line-clamp-2 text-[10px] leading-snug ${tone.sub}`} title={person.title || person.role}>{person.title || person.role}</div>
         </div>
-        {isActiveActor && (
-          <span className="rounded-full bg-teal-500 px-2 py-0.5 text-[9px] font-bold uppercase text-white shrink-0">
-            Aktif
-          </span>
-        )}
       </div>
-
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-black/10 text-[10px]">
-        <button
-          type="button"
-          onClick={() => onSelectPicChecklist(person.id)}
-          className={`font-semibold hover:underline ${
-            accent === 'dark' ? 'text-teal-300' : 'text-teal-700'
-          }`}
-        >
-          {activeActions} action · {openChecks} checklist terbuka
-        </button>
-
-      </div>
+      {shared && <div className={`mt-1 text-[10px] italic ${tone.sub}`}>{shared}</div>}
+      <button
+        type="button"
+        onClick={() => onSelectPicChecklist(person.id)}
+        className={`mt-1.5 block w-full border-t border-black/10 pt-1.5 text-left text-[10px] font-semibold hover:underline ${tone.link}`}
+        title="Buka tugas & checklist orang ini"
+      >
+        {actions} action · {checks} checklist{late > 0 && <span className="ml-1 font-bold text-rose-600">· {late} terlambat</span>}
+      </button>
     </div>
   );
 }
 
+const REGION_ORDER = ['SUMBAGUT', 'SUMBAGTENG', 'SUMBAGSEL', 'LAINNYA'];
+
 function detectRegion(user) {
   const hay = `${user.site || ''} ${user.title || ''}`.toUpperCase();
-  if (hay.includes('SUMBAGUT')) return 'SUMBAGUT';
-  if (hay.includes('SUMBAGTENG')) return 'SUMBAGTENG';
-  if (hay.includes('SUMBAGSEL')) return 'SUMBAGSEL';
-  return 'LAINNYA';
+  return REGION_ORDER.find((r) => r !== 'LAINNYA' && hay.includes(r)) || 'LAINNYA';
 }
-
 export default function OrgSetupView({
   state,
   actor,
@@ -86,134 +72,109 @@ export default function OrgSetupView({
   const orphans = activeOperational.filter((u) => managersOf(u).length === 0 && !['OM', 'Management'].includes(u.role));
   const nameOf = (id) => state.users.find((u) => u.id === id)?.name || id;
 
-  const renderPerson = (person, accent = 'slate', note = '') => (
-    <div key={person.id}>
-      <OrgNode
-        person={person}
-        summary={sumMap.get(person.id)}
-        isActiveActor={actor.id === person.id}
-        onSelectPicChecklist={onSelectPicChecklist}
-        accent={accent}
-      />
-      {note && <div className="mt-0.5 px-1 text-[10px] text-slate-500">{note}</div>}
-    </div>
+  const node = (person, extra = {}) => (
+    <OrgNode person={person} summary={sumMap.get(person.id)} isActiveActor={actor.id === person.id} onSelectPicChecklist={onSelectPicChecklist} {...extra} />
   );
 
-  /** Members of one team, grouped by region; deeper levels are nested under their manager. */
-  const renderMembers = (manager, depth = 0) => {
-    const members = directReports(state.users, manager);
+  // Anggota satu tim: yang khusus tim ini dulu (urut region), lalu yang juga melapor ke atasan lain.
+  const sortedMembers = (manager) =>
+    directReports(state.users, manager)
+      .map((m) => ({ m, others: managersOf(m).filter((id) => id !== manager.id) }))
+      .sort((a, b) => (a.others.length > 0) - (b.others.length > 0) || REGION_ORDER.indexOf(detectRegion(a.m)) - REGION_ORDER.indexOf(detectRegion(b.m)) || a.m.name.localeCompare(b.m.name));
+
+  /** Cabang menurun untuk tingkat 3 ke bawah, supaya bagan tidak melebar. */
+  const renderBranch = (manager) => {
+    const members = sortedMembers(manager);
     if (!members.length) return null;
-    const groups = new Map();
-    for (const m of members) {
-      const reg = detectRegion(m);
-      groups.set(reg, [...(groups.get(reg) || []), m]);
-    }
     return (
-      <div className={`space-y-2 ${depth ? 'ml-3 border-l-2 border-slate-200 pl-3' : ''}`}>
-        {[...groups.entries()].map(([reg, list]) => (
-          <div key={reg} className="space-y-1.5">
-            {reg !== 'LAINNYA' && <div className="rounded bg-orange-500 px-2 py-0.5 text-[10px] font-extrabold text-white">{reg}</div>}
-            {list.map((m) => {
-              const others = managersOf(m).filter((id) => id !== manager.id);
-              return (
-                <div key={m.id} className="space-y-1.5">
-                  {renderPerson(m, m.role === 'Support' ? 'amber' : 'slate', others.length ? `Juga melapor ke ${others.map(nameOf).join(' & ')}` : '')}
-                  {renderMembers(m, depth + 1)}
-                </div>
-              );
-            })}
+      <div className="org-branch">
+        {members.map(({ m, others }) => (
+          <div key={m.id}>
+            {node(m, { shared: others.length ? `Juga melapor ke ${others.map(nameOf).join(' & ')}` : '' })}
+            {renderBranch(m)}
           </div>
         ))}
       </div>
     );
   };
 
+  const legend = [
+    ['bg-slate-900', 'Operation Manager'],
+    ['bg-teal-600', 'Koordinator'],
+    ['bg-violet-600', 'Staf langsung OM'],
+    ['bg-sky-600', 'Team Leader'],
+    ['bg-amber-500', 'Admin Support'],
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            Telkomsel Segment 3 × Infomedia · Area 1
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900 mt-0.5 flex items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-teal-700">Telkomsel Segment 3 × Infomedia · Area 1</span>
+          <h1 className="mt-0.5 flex items-center gap-2 text-2xl font-bold text-slate-900">
             <Network className="h-6 w-6 text-teal-600" />
             Struktur Tim Area 1 ({activeOperational.length} personel aktif)
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Bagan struktur organisasi aktif yang otomatis mengikuti perubahan jabatan, mutasi regional/channel, maupun
-            penambahan/pengurangan tim oleh Admin. Klik jumlah action/checklist untuk membuka workspace tugas PIC.
+          <p className="mt-1 max-w-3xl text-sm text-slate-600">
+            Bagan mengikuti atasan langsung di Manajemen Akun, jadi otomatis berubah saat ada mutasi atau anggota baru. Klik angka action di kartu untuk membuka tugas orang itu.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {actor?.role === 'Admin' && onOpenAccountMgmt && (
-            <button
-              type="button"
-              onClick={onOpenAccountMgmt}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700"
-            >
-              <Shield className="h-4 w-4" />
-              Kelola Akun &amp; Struktur Tim
-            </button>
-          )}
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs">
-            <div className="text-[10px] font-bold uppercase text-teal-700">
-              Sesi Login Aktif
-            </div>
-            <div className="font-extrabold text-slate-900 text-sm">{actor.name}</div>
-            <div className="text-teal-800 font-medium">{actor.title || actor.role}</div>
-          </div>
-        </div>
+        {actor?.role === 'Admin' && onOpenAccountMgmt && (
+          <button type="button" onClick={onOpenAccountMgmt} className="inline-flex items-center gap-1.5 self-start rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700 sm:self-auto">
+            <Shield className="h-4 w-4" />
+            Kelola Akun &amp; Struktur Tim
+          </button>
+        )}
       </div>
 
-      <AccessPanel users={state.users} isAdmin={actor?.role === 'Admin'} onOpenAccountMgmt={onOpenAccountMgmt} />
+      <section aria-label="Bagan struktur tim" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+          {legend.map(([cls, label]) => (
+            <span key={label} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${cls}`} />{label}</span>
+          ))}
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded border border-dashed border-slate-500" />Melapor ke 2 atasan</span>
+        </div>
 
-      {/* Org chart from reporting lines */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-        {roots.map((root) => {
-          const children = directReports(state.users, root);
-          const leads = children.filter((c) => directReports(state.users, c).length > 0);
-          const solos = children.filter((c) => directReports(state.users, c).length === 0);
-          return (
-            <div key={root.id} className="space-y-5">
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-                <div className="mx-auto w-full max-w-md space-y-2 lg:col-span-7">
-                  <div className="text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">{root.title || root.role}</div>
-                  {renderPerson(root, 'dark')}
-                </div>
-                {solos.length > 0 && (
-                  <div className="space-y-2.5 rounded-xl border-2 border-dashed border-violet-200 bg-violet-50/30 p-4 lg:col-span-5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-violet-800">Langsung di bawah {root.name} (tanpa bawahan)</div>
-                    {solos.map((p) => renderPerson(p, p.role === 'Analyst' ? 'violet' : 'slate'))}
-                  </div>
-                )}
+        <div className="overflow-x-auto pb-2">
+          {roots.map((root) => {
+            const children = directReports(state.users, root)
+              .slice()
+              .sort((a, b) => directReports(state.users, b).length - directReports(state.users, a).length || a.name.localeCompare(b.name));
+            return (
+              <div key={root.id} className="org-tree mx-auto w-max min-w-full py-2">
+                <ul>
+                  <li>
+                    {node(root, { width: 'w-60' })}
+                    {children.length > 0 && (
+                      <ul>
+                        {children.map((child) => {
+                          const team = directReports(state.users, child).length;
+                          return (
+                            <li key={child.id}>
+                              {team > 0 && <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-teal-800">Tim {child.name} · {team} orang</div>}
+                              {node(child)}
+                              {renderBranch(child)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                </ul>
               </div>
-              {leads.length > 0 && (
-                <div className={`grid grid-cols-1 items-start gap-4 ${leads.length === 1 ? '' : leads.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
-                  {leads.map((lead) => (
-                    <div key={lead.id} className="space-y-2.5 rounded-xl border border-teal-200 bg-teal-50/30 p-4">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                        <span className="font-bold uppercase tracking-wider text-teal-800">Tim {lead.name}</span>
-                        <span>{directReports(state.users, lead).length} orang</span>
-                      </div>
-                      {renderPerson(lead, 'teal')}
-                      {renderMembers(lead)}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
 
         {orphans.length > 0 && (
-          <div className="space-y-2.5 border-t border-slate-200 pt-4">
+          <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-4">
             <div className="text-xs font-bold text-amber-800">Belum punya atasan ({orphans.length}) — atur di Manajemen Akun</div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">{orphans.map((u) => renderPerson(u, 'amber'))}</div>
+            <div className="flex flex-wrap gap-3">{orphans.map((u) => <div key={u.id}>{node(u)}</div>)}</div>
           </div>
         )}
       </section>
+
+      <AccessPanel users={state.users} isAdmin={actor?.role === 'Admin'} onOpenAccountMgmt={onOpenAccountMgmt} />
     </div>
   );
 }
