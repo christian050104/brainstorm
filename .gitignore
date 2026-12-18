@@ -15,3 +15,6 @@ reports/
 
 # Evidence files uploaded in the app (back up together with the database)
 storage/
+
+# Kunci rahasia lokal (mis. service account Firebase untuk notifikasi push)
+secrets/

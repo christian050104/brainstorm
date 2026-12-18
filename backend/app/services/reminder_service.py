@@ -23,7 +23,9 @@ from ..core.config import DbSettings, get_bool_setting, get_setting, local_today
 from ..core.database import db_transaction
 from ..core.errors import ApiError
 from ..domain.reminders import generate_reminders, reminders_for_user
+from ..domain.notifications import daily_summary
 from .notifier import SUPPORTED_CHANNELS, make_notifier, smtp_configured
+from .push_service import notify as notify_push
 from .workspace_store import now_iso, read_workspace
 
 log = logging.getLogger("momentum.reminders")
@@ -276,6 +278,16 @@ def run_digest(
         else:
             _finish_run(run_id, "failed", counts, exc.message, settings)
         raise
+    if not redirect_to:
+        # Ringkasan yang sama juga dikirim sebagai notifikasi push ke HP (bila HP terdaftar).
+        all_reminders = generate_reminders(ws, today)
+        push_notes = []
+        for user in users:
+            split = reminders_for_user(all_reminders, user["id"])
+            summary = daily_summary(split["mine"], split["team"])
+            if summary:
+                push_notes.append({**summary, "userIds": [user["id"]]})
+        notify_push(push_notes)
     status = "done" if counts["failed"] == 0 else ("partial" if counts["sent"] else "failed")
     _finish_run(run_id, status, counts, note, settings)
     return {"runId": run_id, "date": today, "channel": channel, "status": status, **counts}

@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .api.routes import ai, attachments, auth, health, kpi, reminders, users, workspace
+from .api.routes import ai, attachments, auth, health, kpi, push, reminders, users, workspace
 from .core.errors import ApiError
 from .seed import bootstrap_mysql_from_json
 from .services.kpi_sources import kpi_scheduler, start_kpi_scheduler
@@ -40,5 +40,5 @@ async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=content)
 
 
-for router_module in (health, auth, users, workspace, attachments, reminders, ai, kpi):
+for router_module in (health, auth, users, workspace, attachments, reminders, ai, kpi, push):
     app.include_router(router_module.router)
