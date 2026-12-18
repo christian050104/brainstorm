@@ -136,7 +136,7 @@ export default function EvaluationModal({ state, issue, today, kpi = null, onClo
               )}
             </div>
             {lastEval && (
-              <div className="mt-1 text-[11px] text-indigo-900/80"> border-indigo-200 pt-2 text-[11px] text-indigo-900/80">
+              <div className="mt-1 text-[11px] text-indigo-900/80">
                 Evaluasi terakhir {String(lastEval.createdAt).slice(0, 10)}
                 {hasNumber(lastEval.actual) ? (
                   <>
