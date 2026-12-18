@@ -200,6 +200,8 @@ export default function AdminAccountView({
           body: JSON.stringify({
             name: form.name,
             username: form.username,
+            // Tanpa email, server mengganti email akun dengan username@momentum.ops.
+            email: dialog.user.email || '',
             role: form.role,
             title: form.title,
             channel: form.channel,
