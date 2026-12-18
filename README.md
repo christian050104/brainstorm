@@ -56,6 +56,7 @@ Momentum Ops membantu tim memetakan masalah operasional, menentukan action yang 
 | | **2 · Prioritas Action** | Matriks dampak × effort: action mana yang dikerjakan lebih dulu. |
 | | **3 · Evaluasi Berkala** | Agenda evaluasi Daily/Weekly/Biweekly dan pencatatan hasil. |
 | **Monitoring** | **Dashboard Tim** | Ringkasan untuk OM dan Management: issue aktif, keterlambatan, kesehatan evaluasi. |
+| | **Data Operasional Live** | KPI PraNPC, Collection Mobile, dan C3MR yang ditarik otomatis tiap 60 menit, per area/region/branch, plus issue yang dipantau dengan data sistem. Lihat [docs/DATA_LIVE.md](docs/DATA_LIVE.md). |
 | | **Reminder & Laporan** | Menyusun pesan pengingat PIC (WhatsApp) dan mengunduh laporan Excel. |
 | **Tim** | **Struktur Tim** | Bagan organisasi dan beban kerja tiap PIC. |
 | | **Manajemen Akun** *(khusus Admin)* | Menambah, mengubah, menonaktifkan, dan menghapus akun, serta mereset password. |
@@ -195,6 +196,8 @@ Detail Laragon, koneksi DBeaver, dan daftar tabel ada di [docs/MYSQL_LOCAL.md](d
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | – | Server email untuk pengingat. `SMTP_SECURITY`: `starttls`, `ssl`, atau `none`. |
 | `APP_BASE_URL` | – | Link "Buka Momentum Ops" di dalam email. Default `http://localhost:3000`. |
 | `TEST_DATABASE_URL` | – | Database khusus test. Default: nama database + `_test`. |
+| `SOURCE_PRANPC_URL`, `SOURCE_MOBILE_URL`, `SOURCE_C3MR_URL` | – | Koneksi read-only ke tiga sistem sumber untuk **Data Operasional Live**. Detail di [docs/DATA_LIVE.md](docs/DATA_LIVE.md). |
+| `KPI_PULL_MINUTES`, `KPI_PULL_ENABLED`, `KPI_RETENTION_DAYS` | – | Interval tarik KPI (default 60 menit), saklar, dan umur snapshot (default 90 hari). |
 
 **Mengaktifkan email pengingat (langkah aman):**
 1. Isi pengaturan SMTP. Untuk Gmail:
@@ -406,6 +409,7 @@ npm run test:all
 - [ ] **Hosting:** pindah ke server (MySQL Straza), HTTPS, dan proses berjalan permanen (lihat bagian akhir [docs/MYSQL_LOCAL.md](docs/MYSQL_LOCAL.md)).
 - [x] **Pengingat otomatis terjadwal (email):** ringkasan harian per PIC tanpa klik manual.
 - [ ] **Kanal WhatsApp Business API:** kanal kedua untuk pengingat otomatis. Butuh nomor bisnis dan template pesan yang disetujui Meta; tidak boleh memakai library WhatsApp tidak resmi.
+- [ ] **Data operasional live (prototipe):** KPI dari PraNPC, Mobile, dan C3MR; issue terhubung ke KPI; angka evaluasi otomatis. Menunggu keputusan PIC soal KPI, frekuensi, dan akses DB produksi.
 - [ ] **AI asisten:** ringkasan mingguan otomatis dan saran action berdasarkan riwayat evaluasi.
 - [x] Lampiran file bukti (foto/dokumen) pada evaluasi.
 - [ ] Saat hosting: pindahkan `storage/uploads` ke penyimpanan server/objek dan jadwalkan backup otomatis.

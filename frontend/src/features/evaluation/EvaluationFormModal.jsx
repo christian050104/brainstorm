@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { findKpi, formatKpiNumber, formatPulledAt, kpiValue, scopeLabel } from '@/lib/domain/kpiLive';
 import ConfirmationModal from '@/components/ui/Modal';
 import { EvidenceFilePicker } from '@/features/evaluation/EvidenceAttachments';
 import { EVIDENCE_ACCEPT_LABEL } from '@/lib/domain/attachments';
@@ -13,8 +14,16 @@ import {
   validDay,
 } from '@/lib/domain/opsEngine';
 
-export default function EvaluationModal({ state, issue, today, onClose, onSave }) {
-  const [actual, setActual] = useState('');
+export default function EvaluationModal({ state, issue, today, kpi = null, onClose, onSave }) {
+  const [actual, setActualRaw] = useState('');
+  // fromKpi = angka aktual diambil dari data sistem; server mengisi ulang angkanya dari snapshot terbaru.
+  const [fromKpi, setFromKpi] = useState(false);
+  const setActual = (value) => {
+    setActualRaw(value);
+    setFromKpi(false);
+  };
+  const linkedKpi = issue.kpiKey ? findKpi(kpi, issue.kpiKey) : null;
+  const liveKpi = issue.kpiKey ? kpiValue(kpi, issue.kpiKey, issue.kpiScope) : null;
   const [nextReview, setNextReview] = useState(shiftDay(today, issue.cadence));
   const [observation, setObservation] = useState('');
   const [evidence, setEvidence] = useState('');
@@ -92,6 +101,7 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
       setSaving(true);
       await onSave({
         actual: actualValue,
+        fromKpi,
         nextReview,
         observation: observation.trim(),
         evidence: evidence.trim(),
@@ -145,6 +155,35 @@ export default function EvaluationModal({ state, issue, today, onClose, onSave }
           {error && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 font-semibold text-rose-800">
               {error}
+            </div>
+          )}
+
+          {issue.kpiKey && (
+            <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-900">
+              <div className="font-bold">
+                Data sistem: {linkedKpi?.label || issue.kpiKey} · {scopeLabel(issue.kpiScope)}
+              </div>
+              {liveKpi && Number.isFinite(liveKpi.value) ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span>
+                    Nilai terbaru <strong>{formatKpiNumber(liveKpi.value, linkedKpi?.unit)}</strong> (periode {liveKpi.period}, ditarik{' '}
+                    {formatPulledAt(liveKpi.pulledAt)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActualRaw(String(liveKpi.value));
+                      setFromKpi(true);
+                    }}
+                    className="rounded-md bg-teal-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-teal-700"
+                  >
+                    Pakai nilai sistem
+                  </button>
+                  {fromKpi && <span className="font-bold text-teal-700">✓ Dicatat sebagai data sistem (terkunci saat disimpan)</span>}
+                </div>
+              ) : (
+                <div className="mt-1">Belum ada nilai dari sistem. Isi angka aktual secara manual.</div>
+              )}
             </div>
           )}
 

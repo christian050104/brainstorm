@@ -106,3 +106,13 @@ export function sendReminderTest(userId) {
 export function runReminderToday() {
   return request('/api/reminders/automation/run-today', { method: 'POST' });
 }
+
+// --- Data operasional live (KPI dari PraNPC, Collection Mobile, C3MR) ---------------------------
+
+export function fetchKpi() {
+  return request('/api/kpi');
+}
+
+export function pullKpiNow() {
+  return request('/api/kpi/pull', { method: 'POST' });
+}

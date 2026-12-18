@@ -199,6 +199,10 @@ def _clean_issue_fields(ws: dict[str, Any], payload: dict[str, Any], reviewer: s
             field="direction",
         )
     fields["baseline"], fields["target"], fields["direction"] = baseline, target, direction
+    # Sumber data otomatis (opsional): KPI dari PraNPC / Mobile / C3MR + cakupannya.
+    from ..services.kpi_sources import validate_issue_kpi
+
+    fields["kpiKey"], fields["kpiScope"] = validate_issue_kpi(payload)
 
     fields["due"] = _day(payload, "due", "target selesai")
     fields["nextReview"] = _day(payload, "nextReview", "evaluasi berikutnya")
@@ -591,6 +595,7 @@ def cmd_evaluation_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[
             "id": eval_id,
             "issue": issue["id"],
             "actual": actual,
+            "actualSource": (str(payload.get("actualSource") or "")[:255] or None) if payload.get("fromKpi") else None,
             "observation": observation,
             "evidence": evidence,
             "decision": decision,

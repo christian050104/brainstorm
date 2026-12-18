@@ -1,0 +1,322 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Activity, AlertTriangle, CheckCircle2, Database, Link2, RefreshCw, XCircle } from 'lucide-react';
+import {
+  findKpi,
+  formatKpiNumber,
+  formatPulledAt,
+  kpiValue,
+  liveVsTarget,
+  minutesSince,
+  scopeLabel,
+  scopeOptions,
+  trendOf,
+} from '@/lib/domain/kpiLive';
+
+const SOURCE_TONE = {
+  ok: { cls: 'border-emerald-200 bg-emerald-50 text-emerald-800', icon: CheckCircle2, text: 'Terhubung' },
+  error: { cls: 'border-rose-200 bg-rose-50 text-rose-800', icon: XCircle, text: 'Gagal ditarik' },
+  empty: { cls: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle, text: 'Data periode kosong' },
+  off: { cls: 'border-slate-200 bg-slate-50 text-slate-600', icon: Database, text: 'Belum dikonfigurasi' },
+  pending: { cls: 'border-slate-200 bg-slate-50 text-slate-600', icon: Database, text: 'Menunggu penarikan pertama' },
+};
+
+function Sparkline({ points, direction }) {
+  const values = (points || []).map((p) => p.value).filter((v) => Number.isFinite(v));
+  if (values.length < 2) return <div className="h-8 text-[10px] text-slate-400 flex items-end">Riwayat terkumpul tiap penarikan</div>;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const w = 120;
+  const h = 32;
+  const step = w / (values.length - 1);
+  const d = values.map((v, i) => `${(i * step).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(' ');
+  const rising = values[values.length - 1] >= values[0];
+  const good = direction === 'down' ? !rising : rising;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-8 w-[120px]" aria-hidden="true">
+      <polyline points={d} fill="none" strokeWidth="2" className={good ? 'stroke-emerald-500' : 'stroke-rose-500'} />
+    </svg>
+  );
+}
+
+export default function LiveKpiView({ kpiFeed, state, onOpenIssue, onToast }) {
+  const { kpi, error, pulling, pullNow } = kpiFeed;
+  const [scope, setScope] = useState('area');
+  const [selectedKey, setSelectedKey] = useState(null);
+
+  const linkedIssues = useMemo(
+    () => (state?.issues || []).filter((i) => i.kpiKey && i.status !== 'closed'),
+    [state?.issues]
+  );
+
+  const allScopes = useMemo(() => {
+    if (!kpi) return ['area'];
+    const set = new Set(['area']);
+    for (const k of kpi.catalog) for (const s of scopeOptions(kpi, k.key)) set.add(s);
+    const order = (s) => (s === 'area' ? 0 : s.startsWith('region:') ? 1 : 2);
+    return [...set].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  }, [kpi]);
+
+  if (!kpi) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        {error ? `Data live belum bisa dimuat: ${error}` : 'Memuat data operasional live…'}
+      </div>
+    );
+  }
+
+  const handlePull = async () => {
+    try {
+      const result = await pullNow();
+      const failed = Object.entries(result?.sources || {}).filter(([, d]) => d.status === 'error');
+      onToast?.(
+        failed.length
+          ? `Data ditarik sebagian: ${failed.map(([id]) => id).join(', ')} gagal.`
+          : `Data terbaru berhasil ditarik (${result?.snapshots || 0} nilai KPI).`
+      );
+    } catch (err) {
+      onToast?.(`Penarikan gagal: ${err.message}`);
+    }
+  };
+
+  const age = minutesSince(kpi.lastSuccessAt);
+  const selected = selectedKey ? findKpi(kpi, selectedKey) : null;
+  const bySource = kpi.sources.map((s) => ({ ...s, kpis: kpi.catalog.filter((k) => k.source === s.id) }));
+
+  const breakdown = selected
+    ? scopeOptions(kpi, selected.key)
+        .filter((s) => s !== 'area')
+        .map((s) => ({ scope: s, ...kpiValue(kpi, selected.key, s) }))
+        .sort((a, b) => (selected.direction === 'down' ? (b.value ?? 0) - (a.value ?? 0) : (a.value ?? 0) - (b.value ?? 0)))
+    : [];
+  const maxBreakdown = Math.max(1, ...breakdown.map((r) => Number(r.value) || 0));
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+              <Activity className="h-5 w-5 text-teal-600" /> Data Operasional Live
+            </h2>
+            <p className="mt-1 max-w-3xl text-xs text-slate-500">
+              KPI agregat ditarik otomatis (read-only) dari PraNPC, Collection Mobile, dan C3MR setiap {kpi.intervalMinutes} menit.
+              Tanpa data pribadi pelanggan. Issue yang dihubungkan ke KPI di sini bisa mengisi angka evaluasi langsung dari sistem.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs font-semibold text-slate-600">
+              Cakupan{' '}
+              <select
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                className="ml-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                {allScopes.map((s) => (
+                  <option key={s} value={s}>
+                    {scopeLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {kpi.canPull && (
+              <button
+                type="button"
+                onClick={handlePull}
+                disabled={pulling}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${pulling ? 'animate-spin' : ''}`} />
+                {pulling ? 'Menarik data…' : 'Tarik data sekarang'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+          <span>
+            Penarikan berhasil terakhir: <strong>{formatPulledAt(kpi.lastSuccessAt)}</strong>
+            {age !== null && ` (${age < 1 ? 'baru saja' : `${age} menit lalu`})`}
+          </span>
+          {kpi.enabled ? (
+            <span>Berikutnya otomatis sekitar <strong>{formatPulledAt(kpi.nextRunAt)}</strong></span>
+          ) : (
+            <span className="text-amber-700">Penarikan otomatis nonaktif (SOURCE_*_URL / KPI_PULL_ENABLED).</span>
+          )}
+        </div>
+        {kpi.stale && (
+          <div role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Angka di bawah mungkin sudah lama: penarikan terakhir yang berhasil lebih dari {kpi.intervalMinutes * 2} menit lalu.
+            Periksa status sumber di bawah.
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-3">
+          {kpi.sources.map((s) => {
+            const tone = SOURCE_TONE[s.status] || SOURCE_TONE.pending;
+            const Icon = tone.icon;
+            return (
+              <div key={s.id} className={`rounded-lg border px-3 py-2 text-xs ${tone.cls}`}>
+                <div className="flex items-center gap-1.5 font-bold">
+                  <Icon className="h-3.5 w-3.5" /> {s.label} · {tone.text}
+                </div>
+                <div className="mt-0.5 text-[11px] opacity-80">{s.system}</div>
+                {s.status === 'ok' && (
+                  <div className="mt-0.5 text-[11px]">
+                    Periode {s.period} · {s.rowCount} baris agregat · {s.elapsedMs} ms
+                    {s.dataAsOf && <> · data sumber per {String(s.dataAsOf).replace('T', ' ').slice(0, 16)}</>}
+                  </div>
+                )}
+                {s.error && s.status !== 'ok' && <div className="mt-0.5 break-words text-[11px]">{s.error}</div>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {bySource.map((src) => (
+        <section key={src.id}>
+          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{src.label}</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {src.kpis.map((k) => {
+              const v = kpiValue(kpi, k.key, scope);
+              const history = kpi.history?.[k.key] || [];
+              const trend = scope === 'area' ? trendOf(history, k.direction) : null;
+              const linked = linkedIssues.filter((i) => i.kpiKey === k.key).length;
+              const active = selectedKey === k.key;
+              return (
+                <button
+                  key={k.key}
+                  type="button"
+                  onClick={() => setSelectedKey(active ? null : k.key)}
+                  title={k.description}
+                  className={`text-left rounded-xl border bg-white p-4 shadow-xs transition hover:border-teal-400 ${
+                    active ? 'border-teal-500 ring-2 ring-teal-100' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">{k.label}</span>
+                    <span className="shrink-0 text-[10px] text-slate-400">{k.direction === 'up' ? '↑ makin tinggi makin baik' : '↓ makin rendah makin baik'}</span>
+                  </div>
+                  <div className="mt-2 flex items-end justify-between gap-2">
+                    <div>
+                      <div className="text-2xl font-extrabold text-slate-900">{v ? formatKpiNumber(v.value, k.unit) : '—'}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {v
+                          ? v.denominator
+                            ? `${Number(v.numerator).toLocaleString('id-ID')} dari ${Number(v.denominator).toLocaleString('id-ID')} · periode ${v.period}`
+                            : `periode ${v.period}`
+                          : `Tidak ada data untuk ${scopeLabel(scope)}`}
+                      </div>
+                      {trend && trend.delta !== 0 && (
+                        <div className={`mt-0.5 text-[11px] font-bold ${trend.good ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {trend.delta > 0 ? '▲' : '▼'} {Math.abs(trend.delta).toLocaleString('id-ID')} sejak penarikan sebelumnya
+                        </div>
+                      )}
+                    </div>
+                    {scope === 'area' && <Sparkline points={history} direction={k.direction} />}
+                  </div>
+                  {linked > 0 && (
+                    <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      <Link2 className="h-3 w-3" /> {linked} issue terhubung
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      {selected && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h3 className="text-sm font-extrabold text-slate-900">
+            {selected.label} per region & branch <span className="font-normal text-slate-500">· terburuk di atas</span>
+          </h3>
+          <p className="mt-0.5 text-[11px] text-slate-500">{selected.description}</p>
+          <div className="mt-3 max-h-[420px] overflow-y-auto">
+            <table className="w-full text-xs">
+              <tbody>
+                {breakdown.map((r) => (
+                  <tr key={r.scope} className="border-t border-slate-100">
+                    <td className="py-1.5 pr-3 whitespace-nowrap font-semibold text-slate-700">{scopeLabel(r.scope)}</td>
+                    <td className="w-full py-1.5 pr-3">
+                      <div className="h-2 rounded-full bg-slate-100">
+                        <div
+                          className="h-2 rounded-full bg-teal-500"
+                          style={{ width: `${Math.max(2, ((Number(r.value) || 0) / maxBreakdown) * 100)}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td className="py-1.5 text-right whitespace-nowrap font-bold text-slate-900">{formatKpiNumber(r.value, selected.unit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+          <Link2 className="h-4 w-4 text-indigo-600" /> Issue yang dipantau dengan data sistem
+        </h3>
+        {linkedIssues.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">
+            Belum ada issue yang terhubung. Saat mencatat atau mengubah issue, pilih <strong>Sumber data otomatis</strong> di bagian
+            indikator hasil terukur.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="py-1.5 pr-3">Issue</th>
+                  <th className="py-1.5 pr-3">KPI · cakupan</th>
+                  <th className="py-1.5 pr-3 text-right">Baseline</th>
+                  <th className="py-1.5 pr-3 text-right">Target</th>
+                  <th className="py-1.5 pr-3 text-right">Live</th>
+                  <th className="py-1.5">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linkedIssues.map((i) => {
+                  const k = findKpi(kpi, i.kpiKey);
+                  const v = kpiValue(kpi, i.kpiKey, i.kpiScope);
+                  const pos = liveVsTarget(i, v?.value);
+                  return (
+                    <tr key={i.id} className="border-t border-slate-100">
+                      <td className="py-1.5 pr-3">
+                        <button type="button" onClick={() => onOpenIssue?.(i.id)} className="text-left font-semibold text-teal-700 hover:underline">
+                          {i.id}
+                        </button>{' '}
+                        <span className="text-slate-700">{i.title}</span>
+                      </td>
+                      <td className="py-1.5 pr-3 whitespace-nowrap text-slate-600">
+                        {k?.label || i.kpiKey} · {scopeLabel(i.kpiScope)}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right">{i.baseline ?? '—'}</td>
+                      <td className="py-1.5 pr-3 text-right">{i.target ?? '—'}</td>
+                      <td className="py-1.5 pr-3 text-right font-bold">{v ? formatKpiNumber(v.value, k?.unit) : '—'}</td>
+                      <td className="py-1.5 whitespace-nowrap">
+                        {pos ? (
+                          <span className={`font-bold ${pos.met ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            {pos.met ? 'Target tercapai' : `Kurang ${Math.abs(pos.gap).toLocaleString('id-ID')}`}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Tanpa target</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
