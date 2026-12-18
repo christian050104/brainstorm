@@ -97,8 +97,11 @@ Momentum Ops membantu tim memetakan masalah operasional, menentukan action yang 
 |---|---|
 | **Semua pengguna** | Melihat seluruh data, melaporkan issue baru, mengunduh laporan, mengubah profil sendiri. |
 | **PIC action** | Memperbarui action miliknya: checklist, status, kendala. PIC tidak bisa memindahkan action ke PIC lain. |
-| **Pemilik issue** | Mengelola issue miliknya beserta action-nya, mencatat evaluasi, mengajukan close. |
-| **Analyst, OM, Management** | Mengelola semua issue dan action. |
+| **Pemilik issue** | Mengelola issue miliknya beserta action-nya, mencatat evaluasi, mengajukan close. PIC action hanya dirinya sendiri atau bawahan langsungnya; pelaksana tanpa bawahan mengerjakan action sendiri. |
+| **OM** | Membuat issue untuk bawahan langsung (Koordinator, Analyst, Expert, IT). Mengelola semua issue dan action. Menghapus issue. |
+| **Koordinator (SPV)** | Membuat issue turunan untuk Leader di timnya. |
+| **Analyst** | Pemantau data: melihat semua, tarik data, export, dan **menulis catatan di issue mana pun**. Tidak mengubah, menambah action, atau menghapus issue milik orang lain. |
+| **Management** | Mengelola semua issue dan action. |
 | **Pemeriksa issue, OM, Management, Admin** | Menyetujui atau mengembalikan pengajuan close (tidak boleh menyetujui pengajuan sendiri). |
 | **Admin** | Semua hal di atas, ditambah **Manajemen Akun**, impor/restore data, dan pembersihan workspace. |
 
@@ -111,7 +114,7 @@ Hak akses diperiksa di **server**, bukan hanya di tampilan. Peran diambil dari d
 - Batas: maks. **10 MB per file** dan **10 file per evaluasi**.
 - Lampiran tampil di riwayat evaluasi (**Detail issue → 3. Evaluasi Berkala**). Foto muncul sebagai gambar kecil; klik untuk membuka.
 - Bukti susulan: klik **Tambah lampiran** pada evaluasi yang sudah tercatat.
-- Yang boleh menambah lampiran: owner issue, PIC action-nya, dan pengelola (OM/Analyst/Management/Admin). Yang boleh menghapus: pengunggahnya atau pengelola issue. **Pengecualian: reviewer issue itu** hanya boleh melihat dan menilai bukti, tidak boleh menambah atau menghapus (pemisahan tugas).
+- Yang boleh menambah lampiran: owner issue, PIC action-nya, dan pengelola (OM/Management/Admin). Yang boleh menghapus: pengunggahnya atau pengelola issue. **Pengecualian: reviewer issue itu** hanya boleh melihat dan menilai bukti, tidak boleh menambah atau menghapus (pemisahan tugas).
 - Tombol tambah lampiran pada riwayat evaluasi hanya muncul di evaluasi terbaru; evaluasi lama hanya menampilkan lampirannya.
 - Setelah issue Closed, lampiran terkunci sebagai arsip.
 - **Jangan unggah data pribadi nasabah.**
@@ -329,7 +332,7 @@ brainstorm/
 | Command | Siapa | Keterangan |
 |---|---|---|
 | `issue.save` | Semua (buat) · pengelola (ubah) | Buat atau ubah issue. ID `ISS-###` dibuat server. |
-| `issue.delete` | Admin, OM, Analyst | Hanya issue yang belum closed. Alasan wajib diisi. |
+| `issue.delete` | Admin, OM | Hanya issue yang belum closed. Alasan wajib diisi. |
 | `issue.decide` | Pemeriksa / OM / Management | `approve` · `reject` · `reopen`. Pemohon tidak boleh menyetujui pengajuannya sendiri. |
 | `action.save` | Pengelola issue · PIC (action sendiri) | ID `ACT-###`. PIC tidak bisa mengganti PIC. |
 | `action.delete` | Pengelola issue | Alasan wajib diisi. |

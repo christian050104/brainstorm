@@ -84,8 +84,11 @@ def test_full_lifecycle_and_permissions(login):
     step("harry", "owner edit issue dengan alasan", cmd(harry, "issue.save", {**_issue_payload(), "issueId": iid, "reason": "rapikan target"}), 200)
     step("rahmat", "Support hapus issue", cmd(rahmat, "issue.delete", {"issueId": apul_issue, "reason": "x"}), 403)
     step("harry", "SPV hapus issue", cmd(harry, "issue.delete", {"issueId": apul_issue, "reason": "x"}), 403)
-    step("jhon", "Analyst hapus issue tanpa alasan", cmd(jhon, "issue.delete", {"issueId": apul_issue}), 400, "alasan")
-    step("jhon", "Analyst hapus issue (dengan alasan)", cmd(jhon, "issue.delete", {"issueId": apul_issue, "reason": "duplikat"}), 200)
+    step("jhon", "Analyst memberi catatan data di issue orang lain", cmd(jhon, "note.add", {"issueId": apul_issue, "text": "Angka contacted turun 3 pp minggu ini"}), 200)
+    step("jhon", "Analyst hapus issue", cmd(jhon, "issue.delete", {"issueId": apul_issue, "reason": "duplikat"}), 403, "OM atau Admin")
+    step("jhon", "Analyst mengubah issue orang lain", cmd(jhon, "issue.save", {**_issue_payload(), "issueId": iid, "reason": "x"}), 403)
+    step("jolly", "OM hapus issue tanpa alasan", cmd(jolly, "issue.delete", {"issueId": apul_issue}), 400, "alasan")
+    step("jolly", "OM hapus issue (dengan alasan)", cmd(jolly, "issue.delete", {"issueId": apul_issue, "reason": "duplikat"}), 200)
 
     # 3. Action improvement
     action_fields = {

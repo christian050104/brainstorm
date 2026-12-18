@@ -731,7 +731,7 @@ export default function IssueModal({ state, actor, today, existingIssue = null, 
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
-          {existingIssue && onDelete && existingIssue.status !== 'closed' && ['Admin', 'OM', 'Analyst'].includes(actor.role) && (
+          {existingIssue && onDelete && existingIssue.status !== 'closed' && ['Admin', 'OM'].includes(actor.role) && (
             <div className="mr-auto flex min-w-0 flex-1">
               <DeleteWithReason label="Hapus issue" onDelete={(reason) => onDelete(existingIssue.id, reason)} />
             </div>

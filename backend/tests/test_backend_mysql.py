@@ -200,7 +200,8 @@ def test_issue_to_action_to_evaluation_to_close(login):
         "nextStep": "Kirim email ke HR",
         "checklist": [{"text": "Kirim permintaan ke HR"}, {"text": "Konfirmasi jadwal onboarding"}],
     }
-    act = cmd(jhon, "action.save", issueId=issue_id, fields=action_fields)
+    assert cmd(jhon, "action.save", issueId=issue_id, fields=action_fields).status_code == 403  # Analyst hanya memantau
+    act = cmd(harry, "action.save", issueId=issue_id, fields=action_fields)
     assert act.status_code == 200, act.text
     action_id = act.json()["result"]["actionId"]
     ws = act.json()["workspace"]
@@ -251,8 +252,10 @@ def test_reminder_log_and_action_delete(login):
     res = cmd(jhon, "reminder.log", issueIds=["ISS-001", "ISS-001", "NOPE"], targetLabel="Apul")
     assert res.status_code == 200 and res.json()["result"]["logged"] == 1
 
-    assert cmd(jhon, "action.delete", actionId="ACT-006", reason="").status_code == 400
-    deleted = cmd(jhon, "action.delete", actionId="ACT-006", reason="Duplikat")
+    assert cmd(jhon, "action.delete", actionId="ACT-006", reason="Duplikat").status_code == 403
+    jolly = login("jolly")
+    assert cmd(jolly, "action.delete", actionId="ACT-006", reason="").status_code == 400
+    deleted = cmd(jolly, "action.delete", actionId="ACT-006", reason="Duplikat")
     assert deleted.status_code == 200
     assert all(a["id"] != "ACT-006" for a in deleted.json()["workspace"]["actions"])
 

@@ -192,7 +192,7 @@ export default function IssueDetailView({
   const goTo = (id) => document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 
   const notes = (state.notes || []).filter((n) => n.issue === issue.id).slice().sort((a, b) => b.at.localeCompare(a.at));
-  const involved = manage || issue.reviewer === actor.id || actions.some((a) => a.pic === actor.id);
+  const involved = manage || actor.role === 'Analyst' || issue.reviewer === actor.id || actions.some((a) => a.pic === actor.id);
   const canNote = Boolean(onAddNote) && involved && issue.status !== 'closed';
   const visibleLogs = logFilter === 'all' ? issueLogs : issueLogs.filter((log) => logKind(log.text) === logFilter);
   const related = useMemo(() => state.issues

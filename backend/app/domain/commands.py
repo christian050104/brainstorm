@@ -283,8 +283,8 @@ def cmd_issue_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str,
 
 
 def cmd_issue_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
-    if actor.get("role") not in ("Admin", "OM", "Analyst"):
-        raise ApiError("Hanya Admin, OM, atau Analyst yang dapat menghapus issue.", 403)
+    if actor.get("role") not in ("Admin", "OM"):
+        raise ApiError("Hanya OM atau Admin yang dapat menghapus issue.", 403)
     issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
     if issue["status"] == "closed":
         raise ApiError("Issue Closed adalah arsip resmi dan tidak dapat dihapus.", 409)
@@ -350,7 +350,7 @@ def cmd_action_save(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str
         if not can_edit_action(issue, existing, actor):
             raise ApiError("Anda hanya dapat memperbarui action milik Anda sendiri.", 403)
     elif not can_manage_issue(issue, actor):
-        raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat menambah action.", 403)
+        raise ApiError("Hanya pemilik issue, OM, atau Admin yang dapat menambah action.", 403)
 
     raw = payload.get("fields") or {}
     title = _text(raw, "title", required=True, label="Judul action", max_len=300)
@@ -429,7 +429,7 @@ def cmd_action_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[s
     action = _find(ws["actions"], str(payload.get("actionId") or ""), "Action")
     issue = _find(ws["issues"], action["issue"], "Issue")
     if not can_manage_issue(issue, actor):
-        raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat menghapus action.", 403)
+        raise ApiError("Hanya pemilik issue, OM, atau Admin yang dapat menghapus action.", 403)
     _ensure_unlocked(issue)
     reason = _text(payload, "reason", required=True, label="Alasan penghapusan", max_len=500)
     ws["actions"] = [a for a in ws["actions"] if a["id"] != action["id"]]
@@ -568,6 +568,7 @@ def cmd_note_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, A
     issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
     involved = (
         can_manage_issue(issue, actor)
+        or actor.get("role") == "Analyst"  # Analyst memberi masukan data di issue mana pun lewat catatan
         or issue.get("reviewer") == actor["id"]
         or any(a["issue"] == issue["id"] and a["pic"] == actor["id"] for a in ws["actions"])
     )
@@ -600,7 +601,7 @@ def cmd_note_delete(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str
 def cmd_evaluation_add(ws: dict[str, Any], payload: dict[str, Any], actor: dict[str, Any], now: str) -> dict[str, Any]:
     issue = _find(ws["issues"], str(payload.get("issueId") or ""), "Issue")
     if not can_manage_issue(issue, actor):
-        raise ApiError("Evaluasi hanya dapat dicatat oleh pemilik issue, Analyst, OM, atau Admin.", 403)
+        raise ApiError("Evaluasi hanya dapat dicatat oleh pemilik issue, OM, atau Admin.", 403)
     _ensure_unlocked(issue)
     actual = _optional_number(payload, "actual", "Nilai aktual")
     if actual is None and has_measurable_target(issue):
@@ -678,7 +679,7 @@ def cmd_issue_decide(ws: dict[str, Any], payload: dict[str, Any], actor: dict[st
         if issue["status"] != "closed":
             raise ApiError("Hanya issue Closed yang dapat dibuka kembali.", 409)
         if not can_manage_issue(issue, actor):
-            raise ApiError("Hanya pemilik issue, Analyst, OM, atau Admin yang dapat membuka kembali.", 403)
+            raise ApiError("Hanya pemilik issue, OM, atau Admin yang dapat membuka kembali.", 403)
         issue.update({"status": "active", "closure": None, "nextReview": today})
         _refresh_issue_status(ws, issue)
         _log(ws, issue["id"], actor, f"Issue dibuka kembali (Reopen): {note}", now)

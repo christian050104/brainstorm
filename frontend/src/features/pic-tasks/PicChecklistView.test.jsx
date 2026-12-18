@@ -15,7 +15,7 @@ function fixture() {
   state.actions[1].checklist.forEach((check) => { check.done = true; });
   return state;
 }
-function setup({ state = fixture(), actor = state.users[0], selected = 'leader-apul' } = {}) {
+function setup({ state = fixture(), actor = state.users.find((u) => u.role === 'OM'), selected = 'leader-apul' } = {}) {
   const callbacks = { onOpenIssue: vi.fn(), onEditAction: vi.fn(), onToggleChecklist: vi.fn(), onAddChecklistItem: vi.fn(), onJumpAiReminder: vi.fn(), onSelectPic: vi.fn() };
   function Wrapper() {
     const [pic, setPic] = useState(selected);

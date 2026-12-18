@@ -571,7 +571,8 @@ export function teamTree(users, manager) {
 
 export function canManageIssue(issue, actor) {
   if (!issue || !actor) return false;
-  return ['Admin', 'OM', 'Management', 'Analyst'].includes(actor.role) || issue.owner === actor.id;
+  // Analyst memantau data & memberi catatan, tetapi tidak mengelola issue orang lain.
+  return ['Admin', 'OM', 'Management'].includes(actor.role) || issue.owner === actor.id;
 }
 
 /**

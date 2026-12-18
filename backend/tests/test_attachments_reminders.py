@@ -121,12 +121,13 @@ def test_evidence_upload_download_and_permissions(login):
 
 
 def test_deleting_issue_removes_its_evidence_files(login):
-    harry, jhon = login("harry"), login("jhon")
-    issue_id, eval_id = _issue_with_evaluation(harry, login("jolly"))
+    harry, jolly = login("harry"), login("jolly")
+    issue_id, eval_id = _issue_with_evaluation(harry, jolly)
     att = upload(harry, issue_id, eval_id, "notulen.pdf", PDF).json()["attachment"]
     stored = next(upload_dir().rglob(f"{att['id']}.pdf"))
 
-    res = cmd(jhon, "issue.delete", issueId=issue_id, reason="Duplikat issue lain")
+    assert cmd(login("jhon"), "issue.delete", issueId=issue_id, reason="x").status_code == 403  # Analyst tidak menghapus
+    res = cmd(jolly, "issue.delete", issueId=issue_id, reason="Duplikat issue lain")
     assert res.status_code == 200, res.text
     assert all(a["id"] != att["id"] for a in res.json()["workspace"]["attachments"])
     assert not stored.exists()

@@ -64,7 +64,7 @@ describe('mapping group navigation', () => {
 
   it('keeps the issue page visible under a form dialog and returns to it after cancelling', async () => {
     const state = createDemoSeed(today);
-    render(<App initialWorkspace={state} serverToday={today} />);
+    render(<App initialWorkspace={state} serverToday={today} currentUser={{ id: 'om-jolly' }} />);
     const user = userEvent.setup();
     const issue = state.issues.find((item) => item.id === 'ISS-001');
     await user.click(screen.getByRole('button', { name: /Dashboard Tim/ }));

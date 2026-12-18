@@ -98,7 +98,8 @@ def is_super_admin(user: dict[str, Any]) -> bool:
 
 
 def is_admin_role(user: dict[str, Any]) -> bool:
-    return user.get("role") in ("Admin", "OM", "Management", "Analyst")
+    # Analyst is a data monitor: sees everything and may comment, but does not manage other people's issues.
+    return user.get("role") in ("Admin", "OM", "Management")
 
 
 # Issues are created by the OM (assigning anyone who reports directly to them) or a Koordinator (SPV, assigning their
